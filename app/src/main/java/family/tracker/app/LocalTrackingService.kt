@@ -204,8 +204,24 @@ class LocalTrackingService : Service() {
         if (MotionEvents.sessionId == id) { MotionEvents.listener = null; MotionEvents.sessionId = null }
         callback?.let { runCatching { fused.removeLocationUpdates(it) } }; callback = null
         freshRequest?.cancel(); freshRequest = null
-        transitionIntent?.let { pi -> runCatching { recognition.removeActivityTransitionUpdates(pi) }; pi.cancel() }
-        periodicIntent?.let { pi -> runCatching { recognition.removeActivityUpdates(pi) }; pi.cancel() }
+        transitionIntent?.let { pi ->
+            try {
+                recognition.removeActivityTransitionUpdates(pi)
+            } catch (_: SecurityException) {
+                // Activity recognition permission was revoked.
+            } finally {
+                pi.cancel()
+            }
+        }
+        periodicIntent?.let { pi ->
+            try {
+                recognition.removeActivityUpdates(pi)
+            } catch (_: SecurityException) {
+                // Activity recognition permission was revoked.
+            } finally {
+                pi.cancel()
+            }
+        }
         transitionIntent = null; periodicIntent = null
         cadence = null
     }
