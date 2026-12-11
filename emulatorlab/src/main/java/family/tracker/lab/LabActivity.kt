@@ -12,24 +12,29 @@ import family.tracker.core.SyntheticShareGate
 import family.tracker.core.SyntheticCadence
 import family.tracker.core.syntheticReportDue
 import family.tracker.core.nextSyntheticSlot
-import family.tracker.core.labSessionExpired
-import family.tracker.core.labNextTickDelayMs
-import family.tracker.core.labPeerDisplayFresh
-import family.tracker.core.LAB_PUBLICATION_FLOOR_MS
-import family.tracker.core.LAB_SESSION_LIMIT_MS
-import family.tracker.core.labReadBackoffMs
-import java.util.concurrent.Executors
+import family.tracker.core.labListenerExpired
+import family.tracker.core.labListenerTickDelay
+import family.tracker.core.labSampleRemainingMs
+import family.tracker.core.LAB_LISTENER_RETRY_MS
+import family.tracker.core.LAB_LISTENER_START_LIMIT
+import family.tracker.core.labCanStartListener
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.FirebaseFirestoreException
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Foreground synthetic lab only. No location permissions, sensors, saved tokens or durable queue. */
+/** Foreground synthetic lab only. No location permissions, sensors or durable write queue. */
 class LabActivity : Activity() {
-    private val client = LabClient()
-    private val worker = Executors.newSingleThreadExecutor()
+    private val sdkDelegate = lazy { LabSdk.get(applicationContext) }
+    private val sdk by sdkDelegate
+    private val client by lazy { LabClient(sdk) }
+    private val worker = LabSdk.worker
     private val main = Handler(Looper.getMainLooper())
     private val gate = SyntheticShareGate()
     private val visible = AtomicBoolean(false)
     private var busy = false // UI thread only
-    private var destroyed = false
+    @Volatile private var destroyed = false
     private var pauseQueued = false
     private var account: Account? = null // worker-owned
     private var group: Group? = null
@@ -37,12 +42,16 @@ class LabActivity : Activity() {
     private var lastSend: Long? = null
     private var cadence = SyntheticCadence.WALKING
     private var published = 0
-    private var lastPeerSlot: Int? = null // worker-owned
-    private var lastPeerChange: Long? = null
-    private var readFailures = 0
+    private var groupListener: ListenerRegistration? = null
+    private var peerListener: ListenerRegistration? = null
+    private var groupEpoch = 0L
+    private var peerEpoch = 0L
+    private var groupConfirmed = false
+    private var nextRetryAt = Long.MAX_VALUE
+    private var listenerStarts = 0L
     @Volatile private var nextTickAt = Long.MAX_VALUE
-    private var peerCheckedAt: Long? = null // UI thread only
-    private var viewGeneration = 0L // UI thread only; invalidates late display callbacks
+    private var peerDeadline: Long? = null // main thread only
+    private val viewGeneration = AtomicLong(0)
     private lateinit var email: EditText
     private lateinit var password: EditText
     private lateinit var peer: EditText
@@ -60,7 +69,7 @@ class LabActivity : Activity() {
         root = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(32,56,32,48) }
         setContentView(ScrollView(this).apply { addView(root) })
         label("Family Tracker — SYNTHETIC LAB",22f)
-        label("Development Android emulator only. Never enter real credentials. No GPS access or real location data. Two-minute server lease; pause is confirmed only when acknowledged. Test sign-in expires locally after 55 minutes.")
+        label("Development Android emulator only. Never enter real credentials. No GPS access or real location data. Two-minute server lease; pause is confirmed only when acknowledged. SDK auth refreshes tokens; four-hour test session cap. Synthetic credentials only.")
         if(!supported) { label("Unsupported device: use an Android emulator. No connection attempted."); return }
         email=field("Synthetic email @example.test")
         password=field("Synthetic password, 12+ characters").apply { inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
@@ -71,7 +80,7 @@ class LabActivity : Activity() {
         groupId=field("Invitation / group ID")
         action("Open group") { val id=groupId.text.toString().trim(); submit { check(!gate.isEnabled()); group=client.group(requireAccount(),id); "Group loaded" } }
         action("Accept invitation") { submit { val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"active"); group=client.group(a,g.id); "Invitation accepted" } }
-        action("Revoke pairing") { gate.stop(); submit { val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"revoked"); group=client.group(a,g.id); "Revoked on server" } }
+        action("Revoke pairing") { gate.stop(); invalidateDisplay(); submit { detachAll(); val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"revoked"); group=client.group(a,g.id); "Revoked on server" } }
         label("Synthetic report cadence: 60s still, 30s walking, 15s driving. Foreground test only.")
         action("Stationary · 60 sec") { submit { cadence=SyntheticCadence.STILL; "Stationary cadence" } }
         action("Walking · 30 sec") { submit { cadence=SyntheticCadence.WALKING; "Walking cadence" } }
@@ -80,14 +89,14 @@ class LabActivity : Activity() {
             if (gate.isEnabled()) { result.text="Already sharing"; return@action }
             val ticket=gate.beginEnable()
             submit {
-                check(visible.get()); val a=requireAccount(); val g=requireGroup(); check(g.status=="active")
+                check(visible.get()); val a=requireAccount(); val g=requireGroup(); check(g.status=="active" && groupConfirmed)
                 client.publish(a,g.id,true,-1,client.share(a,g.id,a.uid))
                 if(!visible.get() || !gate.confirmEnable(ticket)) { pauseServer(); "Enable canceled" }
                 else { lastSend=null; sequenceSlot=0; "Synthetic sharing enabled" }
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
-        action("Sign out") { gate.stop(); submit { val outcome=try { pauseServer() } catch(_:Exception) { "Pause not confirmed; lease expires" }; account=null; group=null; published=0; "$outcome; signed out" } }
+        action("Sign out") { gate.stop(); invalidateDisplay(); submit { detachAll(); val outcome=try { pauseServer() } catch(_:Exception) { "Pause not confirmed; lease expires" }; clearIdentity(); published=0; "$outcome; signed out" } }
         partner=label("Peer sample unavailable")
         result=label("No network calls until you sign in.")
         // Disable Android view-state persistence for synthetic credentials and account/group text.
@@ -99,25 +108,26 @@ class LabActivity : Activity() {
     private fun action(text: String, block: () -> Unit) { Button(this).apply { this.text=text; setOnClickListener { block() }; actions.add(this); root.addView(this) } }
     private fun auth(register: Boolean) {
         val e=email.text.toString().trim(); val p=password.text.toString(); password.text.clear()
-        submit { check(account==null); account=client.authenticate(e,p,register); "Authenticated" }
+        submit { check(account==null); account=client.authenticate(e,p,register); listenerStarts=0; "Authenticated" }
     }
     private fun requireAccount() = checkNotNull(account) { "Sign in first" }
+    private fun clearIdentity() {
+        gate.stop(); detachAll(); account=null; group=null; lastSend=null
+        if(sdkDelegate.isInitialized()) sdk.signOut()
+    }
     private fun expireSessionIfNeeded(): Boolean {
         val a=account ?: return false
-        if (!labSessionExpired(SystemClock.elapsedRealtime(),a.authenticatedAt)) return false
+        if (!labListenerExpired(SystemClock.elapsedRealtime(),a.authenticatedAt)) return false
         gate.stop()
         try { pauseServer() } catch(_:Exception) { /* server lease remains the fallback */ }
-        account=null; group=null; lastSend=null; lastPeerSlot=null; lastPeerChange=null
+        clearIdentity()
         return true
     }
-    private fun scheduleNext(immediate: Boolean=false) {
+    private fun scheduleNext() {
         val a=account
         val now=SystemClock.elapsedRealtime()
-        nextTickAt=if(a==null) Long.MAX_VALUE else if(immediate && group?.status in listOf("active","pending")) now
-        else now + minOf(
-            (LAB_SESSION_LIMIT_MS-(now-a.authenticatedAt)).coerceAtLeast(0),
-            maxOf(labReadBackoffMs(readFailures),labNextTickDelayMs(group?.status,now,lastPeerChange,gate.isEnabled(),lastSend,cadence,a.authenticatedAt))
-        )
+        nextTickAt=if(a==null || !visible.get()) Long.MAX_VALUE else now +
+            labListenerTickDelay(now,a.authenticatedAt,nextRetryAt,gate.isEnabled() && groupConfirmed,lastSend,cadence)
     }
     private fun requireGroup() = checkNotNull(group) { "Open a group first" }
     private fun pauseServer(): String {
@@ -129,27 +139,99 @@ class LabActivity : Activity() {
         if(current?.enabled==true) client.publish(a,g.id,false,-1,current)
         return "Sharing paused on server"
     }
-    private fun peerSample(): String {
-        val a=account ?: return "Peer sample unavailable"
-        val g=group ?: return "Peer sample unavailable"
-        group=client.group(a,g.id)
-        if(group?.status!="active") { gate.stop(); return "Pairing inactive; peer sample unavailable" }
-        val s=try { client.share(a,g.id,g.peer(a.uid)) } catch(e:LabError) { if(e.status==403 || e.status==404) null else throw e }
-        val slot=s?.takeIf { it.enabled && it.slot in 0..3 }?.slot
-        if(slot!=null && lastPeerSlot!=null && slot!=lastPeerSlot) lastPeerChange=SystemClock.elapsedRealtime()
-        lastPeerSlot=slot
-        return if(slot==null || s==null) "Peer sample unavailable / paused / expired" else "Peer synthetic point ${slot+1} · server time ${s.updatedAt} · last successful check"
+    private fun invalidateDisplay() {
+        viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
     }
-    private fun snapshot(): String = "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${client.readAttempts} · commit attempts: ${client.commitAttempts} (not billed totals)"
+    private fun reserveListener(): Boolean {
+        if(!labCanStartListener(listenerStarts)) { nextRetryAt=Long.MAX_VALUE; return false }
+        listenerStarts++
+        return true
+    }
+    private fun clearPeer() {
+        val generation=viewGeneration.get()
+        main.post { if(!destroyed && generation==viewGeneration.get()) { peerDeadline=null; partner.text="Peer sample unavailable" } }
+    }
+    private fun detachPeer() {
+        peerEpoch++; peerListener?.remove(); peerListener=null; clearPeer()
+    }
+    private fun detachAll() {
+        groupEpoch++; groupListener?.remove(); groupListener=null; detachPeer()
+        groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
+    }
+    private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean) {
+        val remaining=labSampleRemainingMs(System.currentTimeMillis(),serverTime,cached,pending)
+        val deadline=SystemClock.elapsedRealtime()+remaining
+        val generation=viewGeneration.get()
+        main.post {
+            if(!destroyed && visible.get() && generation==viewGeneration.get()) {
+                peerDeadline=if(slot!=null && slot in 0L..3L && remaining>0) deadline else null
+                partner.text=if(peerDeadline!=null && SystemClock.elapsedRealtime()<deadline) "Peer synthetic point ${slot!!+1} · server-confirmed" else "Peer sample unavailable / paused / expired"
+            }
+        }
+    }
+    private fun attachPeer() {
+        val a=account ?: return
+        val g=group ?: return
+        if(!visible.get() || destroyed || !groupConfirmed || g.status!="active" || peerListener!=null) return
+        if(!reserveListener()) return
+        val epoch=++peerEpoch
+        val view=viewGeneration.get()
+        peerListener=sdk.db.document("groups/${g.id}/testShares/${g.peer(a.uid)}")
+            .addSnapshotListener(worker, MetadataChanges.INCLUDE) { doc,error ->
+                if(epoch!=peerEpoch || view!=viewGeneration.get() || destroyed || !visible.get() || !groupConfirmed) return@addSnapshotListener
+                if(error!=null) {
+                    detachPeer()
+                    // A peer without a readable sample receives PERMISSION_DENIED under the existing rules.
+                    // Reattach no sooner than 30s; do not broaden rules merely to permit listeners.
+                    if(error.code!=FirebaseFirestoreException.Code.PERMISSION_DENIED) gate.stop()
+                    nextRetryAt=SystemClock.elapsedRealtime()+LAB_LISTENER_RETRY_MS
+                } else if(doc!=null && doc.exists() && doc.getBoolean("enabled")==true) {
+                    displayPeer(doc.getLong("slot"),doc.getTimestamp("updatedAt")?.toDate()?.time,doc.metadata.isFromCache,doc.metadata.hasPendingWrites())
+                } else clearPeer()
+                scheduleNext()
+            }
+    }
+    private fun attachGroup() {
+        val a=account ?: return
+        val g=group ?: return
+        if(!visible.get() || destroyed || groupListener!=null || g.status=="revoked") return
+        if(!reserveListener()) return
+        val epoch=++groupEpoch
+        val view=viewGeneration.get()
+        groupListener=sdk.db.document("groups/${g.id}")
+            .addSnapshotListener(worker, MetadataChanges.INCLUDE) { doc,error ->
+                if(epoch!=groupEpoch || view!=viewGeneration.get() || destroyed || !visible.get()) return@addSnapshotListener
+                if(error!=null) {
+                    gate.stop(); detachAll(); nextRetryAt=SystemClock.elapsedRealtime()+LAB_LISTENER_RETRY_MS
+                } else if(doc==null || !doc.exists() || doc.metadata.isFromCache || doc.metadata.hasPendingWrites()) {
+                    // Never treat a cache-only group snapshot as current authorization.
+                    gate.stop(); groupConfirmed=false; detachPeer()
+                } else {
+                    val owner=doc.getString("ownerUid"); val guest=doc.getString("inviteeUid"); val status=doc.getString("status")
+                    if(owner!=g.owner || guest!=g.guest || a.uid !in listOf(owner,guest) || status !in listOf("pending","active","revoked")) {
+                        gate.stop(); detachAll()
+                    } else {
+                        group=g.copy(status=checkNotNull(status)); groupConfirmed=true
+                        if(status=="active") { nextRetryAt=Long.MAX_VALUE; attachPeer() }
+                        else { gate.stop(); detachPeer(); if(status=="revoked") detachAll() }
+                    }
+                }
+                scheduleNext()
+                val text=snapshot(); val generation=viewGeneration.get()
+                main.post { if(!destroyed && visible.get() && generation==viewGeneration.get()) summary.text=text }
+            }
+    }
+    private fun snapshot(): String = "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${if(sdkDelegate.isInitialized()) client.readAttempts else 0} · commit attempts: ${if(sdkDelegate.isInitialized()) client.commitAttempts else 0} · listener starts: $listenerStarts/$LAB_LISTENER_START_LIMIT (not billed totals; sign in again if exhausted)"
     private fun requestPause() {
         gate.stop()
         if(pauseQueued || destroyed || !supported) return
         pauseQueued=true; busy=true; actions.forEach { it.isEnabled=false }
         result.text="Local reports stopped; requesting server pause."
-        viewGeneration++; peerCheckedAt=null; partner.text="Peer sample unavailable"
+        viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
         worker.execute {
+            detachAll()
             val message=try { pauseServer() } catch(_:Exception) { "Local reports stopped. Server pause unconfirmed; last sample lease expires." }
-            scheduleNext()
+            attachGroup(); scheduleNext()
             val text=snapshot()
             main.post { if(!destroyed) { summary.text=text; result.text=message; partner.text="Peer sample unavailable until refreshed"; pauseQueued=false; busy=false; actions.forEach { it.isEnabled=true } } }
         }
@@ -158,73 +240,86 @@ class LabActivity : Activity() {
     private fun submit(operation: () -> String) {
         if(busy || destroyed || !supported) return
         busy=true; actions.forEach { it.isEnabled=false }
-        viewGeneration++; peerCheckedAt=null; partner.text="Peer sample unavailable"
         worker.execute {
+            val oldAccount=account?.uid; val oldGroup=group?.id
             var message: String
             try { if(expireSessionIfNeeded()) message="Test session expired; sign in again" else message=operation() } catch(e:Exception) {
                 val wasSharing=gate.stop()
                 val paused=if(wasSharing) try { pauseServer(); true } catch(_:Exception) { false } else false
                 message="Request rejected or unavailable${if(e is LabError) " (HTTP ${e.status})" else ""}. No update queued. ${if(paused) "Server pause confirmed." else "Check account/group; lease may expire in 2 min."}"
             }
-            lastPeerSlot=null; lastPeerChange=null; readFailures=0; scheduleNext(immediate=true)
+            if(oldAccount!=account?.uid || oldGroup!=group?.id || group?.status=="revoked") detachAll()
+            if(visible.get() && !destroyed) { attachGroup(); if(groupConfirmed && peerListener==null && nextRetryAt==Long.MAX_VALUE) attachPeer() }
+            scheduleNext()
             val text=snapshot(); val id=group?.id
-            main.post { if(!destroyed) { summary.text=text; if(id!=null) groupId.setText(id); if(!pauseQueued) result.text=message; partner.text="Peer sample unavailable until refreshed"; finishOperation() } }
+            main.post { if(!destroyed) { summary.text=text; if(id!=null) groupId.setText(id); if(!pauseQueued) result.text=message; finishOperation() } }
         }
     }
     private val ticker=object: Runnable {
         override fun run() {
             if(!visible.get() || destroyed || !supported) return
             val now=SystemClock.elapsedRealtime()
-            if(!labPeerDisplayFresh(now,peerCheckedAt)) partner.text="Peer sample unavailable until refreshed"
+            if(peerDeadline?.let { now>=it } != false) { peerDeadline=null; partner.text="Peer sample unavailable" }
             if(!busy && now>=nextTickAt) {
-                busy=true; peerCheckedAt=null; partner.text="Refreshing peer sample…"; actions.forEach { it.isEnabled=false }
-                val generation=viewGeneration
+                busy=true; actions.forEach { it.isEnabled=false }
                 worker.execute {
-                    var message="Peer refresh"
-                    var sample="Peer sample unavailable"
-                    var checkedAt: Long?=null
+                    var message: String?=null
                     try {
                         if(expireSessionIfNeeded()) message="Test session expired; sign in again"
-                        else if(visible.get() && account!=null && group?.status in listOf("active","pending")) {
-                            sample=peerSample()
-                            checkedAt=SystemClock.elapsedRealtime()
-                            if(visible.get() && gate.isEnabled() && syntheticReportDue(SystemClock.elapsedRealtime(),lastSend,cadence) && (lastSend?.let { SystemClock.elapsedRealtime()-it>=LAB_PUBLICATION_FLOOR_MS } ?: true)) {
+                        else if(visible.get() && account!=null) {
+                            if(SystemClock.elapsedRealtime()>=nextRetryAt) {
+                                nextRetryAt=Long.MAX_VALUE
+                                attachGroup(); attachPeer()
+                            }
+                            if(groupConfirmed && gate.isEnabled() && syntheticReportDue(SystemClock.elapsedRealtime(),lastSend,cadence)) {
                                 val a=requireAccount(); val g=requireGroup()
                                 val previous=client.share(a,g.id,a.uid)
                                 if(visible.get() && gate.isEnabled()) {
                                     check(previous?.enabled==true)
-                                    client.publish(a,g.id,true,sequenceSlot,previous)
+                                    client.publish(a,g.id,true,sequenceSlot,previous) { visible.get() && !destroyed && gate.isEnabled() }
                                     published++; sequenceSlot=nextSyntheticSlot(sequenceSlot,cadence)
                                     lastSend=SystemClock.elapsedRealtime(); message="Synthetic report acknowledged"
                                 }
                             }
                         }
-                        readFailures=0
                     } catch(e:Exception) {
-                        readFailures=(readFailures+1).coerceAtMost(3)
                         val wasSharing=gate.stop()
                         val paused=if(wasSharing) try { pauseServer(); true } catch(_:Exception) { false } else false
-                        if(e is LabError && e.status==401) { account=null; group=null }
-                        sample="Peer unavailable; stale display cleared"
-                        checkedAt=null
-                        message="Connection interrupted; read backoff ${labReadBackoffMs(readFailures)/1000}s; no publication retry. ${if(paused) "Server pause confirmed." else "Remote lease may remain for up to 2 min."}"
+                        if(e is LabError && e.status==401) clearIdentity()
+                        clearPeer()
+                        message="Request failed; no publication retry. ${if(paused) "Server pause confirmed." else "Remote lease may remain for up to 2 min."}"
                     }
                     scheduleNext()
                     val text=snapshot()
-                    main.post { if(!destroyed) { summary.text=text; peerCheckedAt=if(visible.get() && !pauseQueued && generation==viewGeneration) checkedAt else null; partner.text=if(labPeerDisplayFresh(SystemClock.elapsedRealtime(),peerCheckedAt)) sample else "Peer sample unavailable"; if(!pauseQueued && message!="Peer refresh") result.text=message; finishOperation() } }
+                    main.post { if(!destroyed) { summary.text=text; if(!pauseQueued && message!=null) result.text=message; finishOperation() } }
                 }
             }
             main.postDelayed(this,1000)
         }
     }
-    override fun onStart() { super.onStart(); if(supported) { visible.set(true); nextTickAt=0; main.postDelayed(ticker,1000) } }
+    override fun onStart() {
+        super.onStart()
+        if(supported) {
+            visible.set(true)
+            worker.execute {
+                val expired=expireSessionIfNeeded(); attachGroup(); scheduleNext()
+                val text=snapshot()
+                main.post { if(!destroyed && visible.get()) { summary.text=text; if(expired) result.text="Test session expired; sign in again" } }
+            }
+            main.postDelayed(ticker,1000)
+        }
+    }
     override fun onStop() {
         visible.set(false); gate.stop(); main.removeCallbacks(ticker)
         if(supported) {
-            viewGeneration++; peerCheckedAt=null; partner.text="Peer sample unavailable"
-            worker.execute { try { pauseServer() } catch(_:Exception) { /* no retry; server lease expires */ } }
+            viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
+            worker.execute { detachAll(); try { pauseServer() } catch(_:Exception) { /* no retry; server lease expires */ }; scheduleNext() }
         }
         super.onStop()
     }
-    override fun onDestroy() { destroyed=true; worker.shutdown(); super.onDestroy() }
+    override fun onDestroy() {
+        destroyed=true
+        if(supported) worker.execute { clearIdentity() }
+        super.onDestroy()
+    }
 }
