@@ -32,7 +32,35 @@ service cloud.firestore {
             || (resource.data.status in ['pending', 'active'] && request.resource.data.status == 'revoked'));
       allow delete: if false;
     }
-    // No location, telemetry, history, user profiles or subcollections in 4.1/4.2.
+    // Synthetic lab only: a fixed sample index, never coordinates or telemetry.
+    function activeGroup(g) { return g.status == 'active' && participant(g); }
+    function validShare(d) {
+      return d.keys().hasAll(['enabled', 'seq', 'slot', 'updatedAt'])
+        && d.keys().hasOnly(['enabled', 'seq', 'slot', 'updatedAt'])
+        && d.enabled is bool && d.seq is int && d.seq >= 1 && d.seq <= 2147483647
+        && d.slot is int && d.slot >= -1 && d.slot <= 3
+        && (d.enabled || d.slot == -1) && d.updatedAt == request.time;
+    }
+    function fresh(d) { return request.time < d.updatedAt + duration.value(120, 's'); }
+    match /groups/{groupId}/testShares/{uid} {
+      function group() { return get(/databases/$(database)/documents/groups/$(groupId)).data; }
+      function groupAfter() { return getAfter(/databases/$(database)/documents/groups/$(groupId)).data; }
+      function self() { return signedIn() && request.auth.uid == uid; }
+      function member(g) { return uid == g.ownerUid || uid == g.inviteeUid; }
+      allow get: if activeGroup(group()) && member(group())
+        && (self() || (resource.data.enabled && resource.data.slot >= 0 && fresh(resource.data)));
+      allow list, delete: if false;
+      allow create: if self() && activeGroup(groupAfter()) && member(groupAfter())
+        && validShare(request.resource.data) && request.resource.data.seq == 1
+        && request.resource.data.enabled && request.resource.data.slot == -1;
+      allow update: if self() && activeGroup(groupAfter()) && member(groupAfter())
+        && validShare(request.resource.data) && request.resource.data.seq == resource.data.seq + 1
+        && ((!request.resource.data.enabled && request.resource.data.slot == -1)
+          || (request.resource.data.enabled && request.resource.data.slot == -1)
+          || (request.resource.data.enabled && resource.data.enabled && fresh(resource.data)
+              && request.resource.data.slot >= 0));
+    }
+    // Actual location, telemetry, history and user profiles remain denied.
     match /{document=**} { allow read, write: if false; }
   }
 }

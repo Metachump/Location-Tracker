@@ -1,0 +1,28 @@
+name: Android synthetic emulator lab
+"on": [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+      - name: Compile and lint synthetic lab
+        run: gradle --no-daemon :emulatorlab:assembleDebug :emulatorlab:lintDebug
+      - name: Upload synthetic-only APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: family-tracker-synthetic-lab
+          path: emulatorlab/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
