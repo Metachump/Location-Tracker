@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "family.tracker.app"
     compileSdk = 35
-    defaultConfig { applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 4; versionName = "0.5.0-alpha.1" }
+    defaultConfig { applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 5; versionName = "0.5.0-alpha.2" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
 }

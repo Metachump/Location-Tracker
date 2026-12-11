@@ -30,3 +30,6 @@ Synthetic lab adds SDK Auth and foreground Firestore listeners while retaining c
 
 ### Phase 5.1 family map preview (v0.5.0-alpha.1 candidate)
 The default `:app` screen is a fictional offline Family Map with selectable member markers, accuracy rings, member status, controlled time/sample scenarios, fit/zoom and Map/History/Places/Settings navigation. Existing local GPS diagnostics and policy simulator remain accessible; no real locations are fed to the map. See [Phase 5.1 design and acceptance](docs/PHASE_5_1_FAMILY_MAP.md). Geographic map integration and live authorized synthetic data are deferred. All three CI workflows must pass for the actual new commit.
+
+### Phase 5.2 geographic overview (candidate)
+The default family map now uses bundled Natural Earth country outlines with fictional member samples. Drag/pinch or use zoom buttons, fit both, select a member, follow, or switch to the original fictional grid. No street-level tiles or external network requests are used. See [Phase 5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md) for provenance and manual acceptance checks. Production Firebase and real GPS sharing remain disabled.

@@ -40,3 +40,10 @@
 - User confirmed all three Phase 4.4B workflows passed and merge completed (remote not independently inspected).
 - Add offline fictional map, member cards, selection/fit/zoom, scenario and clock controls, explicit stale/expired/paused/offline/revoked presentation, four primary navigation tabs and system theme support. History/places are placeholders. Preserve local tracker and policy simulator; force local tracking screen while service active.
 - 21 new map-model checks; expected 119 Kotlin total. No network, real GPS map rendering, new cloud integration, history storage, or production billing. Android build/lint and runtime acceptance pending.
+
+## 0.5.0-alpha.2 — Phase 5.2 candidate
+- Added provider-independent Web Mercator geographic overview and bundled Natural Earth generalized country polygons.
+- Added north-up pan/pinch, zoom, world/fit/center/follow, simulated meter-based accuracy and retained offline fictional grid.
+- Added 25 Kotlin checks; existing backend and tracking interfaces remain unchanged. No external tiles, billing, GPS uploads or new permissions.
+
+Recovery verification on 2026-12-11 confirmed GitHub and local main at c56ebfd. All 12 recovered files matched their patch hashes. Git whitespace and reverse application checks passed. All 289 outline rings passed closure, minimum size and coordinate bounds checks. The 144 Kotlin and 27 Node results above are historical. Kotlin, Java, Node and Gradle were unavailable here. Rerun core, Node, Android build/lint and Firebase emulator tests in CI before acceptance, then test gestures on Android.
