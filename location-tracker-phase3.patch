@@ -1,0 +1,892 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 3e0ae1b..a776872 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -10,3 +10,9 @@
+ - Add native consent-gated foreground location service, Fused Location Provider, motion transition and periodic activity callbacks, permission/notification gates, local-only diagnostics and stop/clear behavior. Keep simulator.
+ - Add LocalSession adapter and 12 checks; 49 total standalone checks passed. No Android build or physical device validation in authoring environment.
+ - No cloud, location database, background permission, auto-start, quiet hours, geofencing or live boost in native mode. See Phase 2 acceptance checklist.
++
++## 0.3.0 — Phase 3 adaptive tracking candidate (2026-12-11)
++- Phase 2 CI passed per user after explicit activity-recognition cleanup exception handling; physical acceptance still open.
++- Add confidence-aware activity/GPS fusion, stale-evidence acquisition fallback, optional quiet hours, local five-minute boost (canceled on low battery), three cadence presets and validated custom settings.
++- Persist numeric preferences only; retain no consent, GPS history, or motion diagnostics after stop. Show bounded transition explanations and estimated daily writes at the current session pace.
++- 70 standalone Kotlin checks passed, including 21 new Phase 3 checks. Android CI and device validation pending; no cloud provisioning or location transmission.
+diff --git a/PROJECT_STATUS.md b/PROJECT_STATUS.md
+index 169540e..b444649 100644
+--- a/PROJECT_STATUS.md
++++ b/PROJECT_STATUS.md
+@@ -1,16 +1,16 @@
+ # Project status — 2026-12-11
+-Version 0.2.0 development candidate. Phase 0 documentation drafted. User reports Phase 1 GitHub Actions green (run 48849976397); no authenticated repo access to verify logs. Keep successful Gradle 8.11.1 baseline; dependency modernization and official wrapper deferred. Pixel simulator smoke test still pending.
++Version 0.3.0 development candidate. User reported green GitHub Actions for Phase 1 (run 48849976397) and Phase 2 after the explicit SecurityException cleanup fix. No authenticated repo access to verify actual logs or merge state. Phase 1/2 build acceptance reported; physical Pixel acceptance remains open. Keep successful Gradle 8.11.1 baseline and root CI unchanged. Dependency modernization and official wrapper deferred.
+ 
+-## Phase 2 implementation (pending CI and device acceptance)
+-Local Android Fused Location Provider, activity transition/periodic recognition, consent + precise location/activity/notification permission gate, user-started location foreground service, visible Stop action, in-memory session adapter, battery-aware policy and diagnostic UI. Original synthetic simulator preserved. No direct network permission, cloud, persistent GPS history, geofence, quiet hours or auto-start. No real data collected in authoring environment. Phase 3 policy integrated early; actual movement and battery behavior unverified.
++## Phase 3 implementation (pending CI and device acceptance)
++Native service uses confidence-aware motion fusion, expires stale activity evidence, and requires two fresh accurate speed observations to override inconsistent sensor evidence. Configurable saved cadence preferences (saver, balanced, responsive), configurable low-battery threshold, optional local-clock quiet hours after two hours still, explicit five-minute local boost, bounded coordinate-free transition diagnostics and estimated writes/day. Original simulator and Phase 2 permission fix preserved. Only preferences are persisted; consent/session/coordinates are never persisted. No direct internet, cloud, history, background permission or auto-start. See docs/PHASE_3_ADAPTIVE_TRACKING.md.
+ 
+ ## Verified
+-49 standalone Kotlin checks passed (37 original + 12 local session checks) with Kotlin CLI 1.9.0/JDK 21. See docs/PHASE_2_CORE_TEST_RESULTS.txt. Full Android compilation, merged manifest, lint and Pixel behavior not verified here; no SDK or Gradle. No Firebase resources or charges.
++70 standalone Kotlin checks passed (49 regression + 21 Phase 3) with Kotlin CLI 1.9.0/JDK 21. See docs/PHASE_3_CORE_TEST_RESULTS.txt. Full Android compile/lint and real Pixel behavior not verified here. No Firebase resources or charges. Phase 2 lint warning review remains open.
+ 
+ ## Next steps
+-1. Apply Phase 2 overlay to feature branch in private repo. Keep successful root CI unchanged. Run CI, verify 49 checks, assemble, lint and artifact. Fix build issues before installing.
+-2. Test on both Pixels with each user's consent. Run docs/PHASE_2_LOCAL_TRACKING.md checklist. Confirm stop, permissions, movement, stationary cadence, screen-off, no persistence and no auto-start. Record safe diagnostics only. Finish Phase 1 smoke test and Phase 2 acceptance; then complete Phase 3 reliability gate.
+-3. Decide geofence/quiet hours, temporary local boost, battery targets and retention before implementing remaining Phase 3/6/7 features. Do not transmit real locations or provision/enable paid Firebase until explicitly approved and security gates pass.
++1. Ensure Phase 2 PR merged and remote main green; apply Phase 3 patch on a feature branch. Run CI, verify 70 checks, assemble, lint and artifact. Do not overwrite successful root CI or permission fix.
++2. Run Phase 1/2/3 device acceptance checks on both consenting Pixels. Test settings, permission changes, movement, screen-off, quiet/boost, battery, stop/clear and no restart. Review lint warnings and measure battery with baseline. Do not upload personal sensor/location data.
++3. Phase 4: design local emulator backend, authorization and mutual pairing, replay prevention, revocation and durable queue semantics. No real location transmission, production Firebase deployment or paid billing without explicit approval and security tests.
+ 
+ ## Open decisions
+-Pixel models/OS, final app ID, history retention 30 vs 90 days, quiet hours, pairing, map billing, notification behavior. Balanced default; responsive optional, not user-confirmed. No automatic restart or custom battery bypasses. No history/queue until persistence and revocation design accepted.
++Pixel models/OS, final app ID, history retention 30 vs 90 days, final quiet hours and cadence settings, geofencing, map billing, notifications, production signing. Quiet hours off by default; balanced default; saver and responsive optional. Geofences and saved places not native yet. No automatic restart or battery bypass. Movement confidence thresholds are proposed and must be field-tested. GPS fix acceptance ceiling remains 100 m; stricter accuracy applies to speed inference only.
+diff --git a/README.md b/README.md
+index 6228c0a..828479e 100644
+--- a/README.md
++++ b/README.md
+@@ -1,15 +1,15 @@
+ # Family Location Tracker
+-Private two-Pixel, mutually authorized location sharing project. Version 0.2.0 local tracking candidate; not a functioning two-phone sharing app yet.
++Private two-Pixel, mutually authorized location sharing project. Version 0.3.0 adaptive tracking candidate; not a functioning two-phone sharing app yet.
+ 
+ ## What works
+-Pure Kotlin adaptive policy and local session adapter, 49 executable checks (tested with Kotlin 1.9/JDK 21). User reported Phase 1 CI green. Phase 2 adds native local-only tracking, explicit consent, foreground notification, motion recognition and diagnostics; Android compilation and Pixel testing pending. No accounts, Firebase, direct network calls or location-history persistence. See `docs/PHASE_2_LOCAL_TRACKING.md`.
++Pure Kotlin adaptive policy and local session adapter, 70 executable checks (tested with Kotlin 1.9/JDK 21). User reported Phase 1 CI green. Phase 2 adds native local-only tracking, explicit consent, foreground notification, motion recognition and diagnostics; Phase 2 Android CI passed per user; Pixel testing pending. Phase 3 adds confidence-aware motion fusion, saved cadence settings, optional quiet hours, local boost and non-coordinate diagnostics; Phase 3 CI pending. No accounts, Firebase, direct network calls or location-history persistence. See `docs/PHASE_2_LOCAL_TRACKING.md`.
+ 
+ ## Start on another computer
+ 1. Clone private GitHub repository (or extract this ZIP). Read `PROJECT_STATUS.md` and `AGENTS.md`.
+ 2. Install Android Studio supporting AGP 8.9, Android SDK 35 and JDK 17. Open this directory, not the app subdirectory. The pinned build uses Gradle 8.11.1; no wrapper binary is included. Install Gradle 8.11.1 or generate the wrapper with that installation: `gradle wrapper --gradle-version 8.11.1`. Commit the generated wrapper after checking it. If using Android Studio first, configure Gradle to use an installed 8.11.1 distribution. Do not blindly upgrade versions.
+-3. Run `gradle :core:check :app:assembleDebug :app:lintDebug` or the equivalent wrapper command (`.\gradlew.bat` on Windows). The GitHub Actions workflow is configured to do the same, and the user reported a successful Phase 1 run. Phase 2 has not been run yet.
++3. Run `gradle :core:check :app:assembleDebug :app:lintDebug` or the equivalent wrapper command (`.\gradlew.bat` on Windows). The GitHub Actions workflow is configured to do the same, and the user reported a successful Phase 1 run. Phase 2 CI passed per user; Phase 3 CI pending.
+ 4. Install the debug APK on a consenting Pixel only after build and lint succeed. The simulator uses synthetic data; local tracking requires consent and runtime permissions.
+-5. Read `docs/DEVELOPMENT_ROADMAP.md`. Next gate: Phase 2 CI + both Pixel acceptance checks, before any cloud work.
++5. Read `docs/DEVELOPMENT_ROADMAP.md`. Next gate: Phase 3 CI + both Pixel acceptance checks. See `docs/PHASE_3_ADAPTIVE_TRACKING.md`.
+ 
+ Standalone core checks: `bash scripts/test-core.sh` or `powershell -File scripts/test-core.ps1` if Kotlin CLI and Java are installed. No Android SDK required for those checks.
+ 
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 9b2d32f..da1a82e 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -6,7 +6,7 @@ plugins {
+ android {
+     namespace = "family.tracker.app"
+     compileSdk = 35
+-    defaultConfig { applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 2; versionName = "0.2.0" }
++    defaultConfig { applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 3; versionName = "0.3.0" }
+     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+     buildFeatures { compose = true }
+ }
+diff --git a/app/src/main/java/family/tracker/app/LocalTrackingService.kt b/app/src/main/java/family/tracker/app/LocalTrackingService.kt
+index 7b62db4..18e4ebe 100644
+--- a/app/src/main/java/family/tracker/app/LocalTrackingService.kt
++++ b/app/src/main/java/family/tracker/app/LocalTrackingService.kt
+@@ -19,7 +19,8 @@ import com.google.android.gms.location.*
+ import com.google.android.gms.tasks.CancellationTokenSource
+ import family.tracker.core.Accuracy
+ import family.tracker.core.Cadence
+-import family.tracker.core.Config
++import family.tracker.core.TrackingOptions
++import java.time.LocalTime
+ import family.tracker.core.Fix
+ import family.tracker.core.LocalSession
+ import family.tracker.core.Mode
+@@ -31,6 +32,7 @@ class LocalTrackingService : Service() {
+     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
+     private val recognition by lazy { ActivityRecognition.getClient(this) }
+     private var session: LocalSession? = null
++    private var options = TrackingOptions()
+     private var id: String? = null
+     private var transitionIntent: PendingIntent? = null
+     private var periodicIntent: PendingIntent? = null
+@@ -45,21 +47,26 @@ class LocalTrackingService : Service() {
+         override fun run() {
+             if (!active) return
+             evaluate()
+-            if (active) handler.postDelayed(this, if ((cadence?.sampleSec ?: 0L) >= 60L) 60_000L else 15_000L)
++            if (active) handler.postDelayed(this, if ((cadence?.sampleSec ?: 0L) >= 60L) 30_000L else 15_000L)
+         }
+     }
+ 
+     override fun onBind(intent: Intent?): IBinder? = null
+     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+         if (intent?.action == STOP) { finish("Stopped from notification — local data cleared"); return START_NOT_STICKY }
++        if (intent?.action == BOOST || intent?.action == CANCEL_BOOST) {
++            if (active) evaluate(requestLive = intent.action == BOOST, cancelLive = intent.action == CANCEL_BOOST)
++            else stopSelf()
++            return START_NOT_STICKY
++        }
+         if (intent?.action != START || ending) { if (!active) stopSelf(); return START_NOT_STICKY }
+         if (active) return START_NOT_STICKY
+         prepareTrackingChannel()
+         trackingBlocker()?.let { finish(it); return START_NOT_STICKY }
+         try {
+             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+-            val config = if (intent.getBooleanExtra(RESPONSIVE, false)) Config.responsive() else Config()
+-            session = LocalSession(config, SystemClock.elapsedRealtime())
++            options = TrackingPreferences.read(this)
++            session = LocalSession(options.config, SystemClock.elapsedRealtime(), enhanced = true)
+             active = true
+             id = UUID.randomUUID().toString()
+             TrackingUi.status = TrackingStatus(running = true, message = "Starting local sensors — no sharing")
+@@ -93,9 +100,9 @@ class LocalTrackingService : Service() {
+     @SuppressLint("MissingPermission") // Runtime gate checked before start and during every evaluation.
+     private fun registerMotion() {
+         MotionEvents.sessionId = id
+-        MotionEvents.listener = { activity, whenMillis ->
++        MotionEvents.listener = { activity, whenMillis, confidence, transition ->
+             val s = session
+-            if (active && s != null && s.activityEvent(activity, whenMillis, SystemClock.elapsedRealtime())) evaluate()
++            if (active && s != null && s.activityEvent(activity, whenMillis, SystemClock.elapsedRealtime(), confidence, transition)) evaluate()
+         }
+         val types = listOf(DetectedActivity.IN_VEHICLE, DetectedActivity.ON_BICYCLE,
+             DetectedActivity.RUNNING, DetectedActivity.WALKING, DetectedActivity.STILL)
+@@ -125,7 +132,7 @@ class LocalTrackingService : Service() {
+         return percent to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+     }
+ 
+-    private fun evaluate(location: Location? = null) {
++    private fun evaluate(location: Location? = null, requestLive: Boolean = false, cancelLive: Boolean = false) {
+         if (!active) return
+         trackingBlocker()?.let { finish(it); return }
+         val s = session ?: return
+@@ -133,16 +140,21 @@ class LocalTrackingService : Service() {
+         val capture = location?.let { it.elapsedRealtimeNanos / 1_000_000 }
+         val fix = location?.let { Fix(it.latitude, it.longitude,
+             if (it.hasAccuracy()) it.accuracy.toDouble() else Double.NaN,
+-            it.elapsedRealtimeNanos / 1_000_000_000, if (it.hasSpeed()) it.speed.toDouble() else null) }
++            it.elapsedRealtimeNanos / 1_000_000_000, if (it.hasSpeed()) it.speed.toDouble() else null,
++            if (it.hasSpeedAccuracy()) it.speedAccuracyMetersPerSecond.toDouble() else null) }
+         val (percent, charging) = battery()
+-        val decision = s.step(now, percent, charging, fix, capture) ?: return
++        val quiet = options.inQuietWindow(LocalTime.now().hour)
++        val decision = s.step(now, percent, charging, fix, capture, quiet, requestLive, cancelLive) ?: return
+         // Publish only non-coordinate diagnostics. Samples and simulated reports are separate counters.
+         TrackingUi.status = TrackingStatus(running = true, message = "Local tracking active — no cloud connection",
+             activity = s.activity, mode = decision.state.mode, cadence = decision.cadence,
+             battery = percent, charging = charging, fixAccuracy = s.latestFix?.accuracyMeters,
+             fixElapsedMillis = s.latestFix?.capturedSec?.times(1000), samples = s.acceptedSamples,
+             rejected = s.rejectedSamples, reports = s.reports, history = s.historyPoints,
+-            transitionReady = transitionReady, periodicReady = periodicReady)
++            transitionReady = transitionReady, periodicReady = periodicReady,
++            effectiveActivity = s.effectiveActivity, explanation = s.explanation, transitions = s.recentTransitions(),
++            projectedWrites = s.projectedWrites(now), quietWindow = quiet,
++            liveAllowed = charging || percent > options.config.lowBatteryPercent)
+         if (decision.cadence != cadence) configureLocation(decision.cadence)
+         if (active && decision.requestFreshFix) requestFresh(decision.cadence)
+     }
+@@ -241,7 +253,8 @@ class LocalTrackingService : Service() {
+     companion object {
+         const val START = "family.tracker.app.START_LOCAL"
+         const val STOP = "family.tracker.app.STOP_LOCAL"
+-        const val RESPONSIVE = "responsive"
++        const val BOOST = "family.tracker.app.BOOST_LOCAL"
++        const val CANCEL_BOOST = "family.tracker.app.CANCEL_BOOST_LOCAL"
+         private const val NOTIFICATION_ID = 100
+     }
+ }
+diff --git a/app/src/main/java/family/tracker/app/MotionReceiver.kt b/app/src/main/java/family/tracker/app/MotionReceiver.kt
+index 9c5ffe8..aa6ece7 100644
+--- a/app/src/main/java/family/tracker/app/MotionReceiver.kt
++++ b/app/src/main/java/family/tracker/app/MotionReceiver.kt
+@@ -20,13 +20,13 @@ class MotionReceiver : BroadcastReceiver() {
+                 val result = ActivityTransitionResult.extractResult(intent) ?: return
+                 result.transitionEvents.sortedBy { it.elapsedRealTimeNanos }.forEach { event ->
+                     if (event.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER)
+-                        target(mapActivity(event.activityType), event.elapsedRealTimeNanos / 1_000_000)
++                        target(mapActivity(event.activityType), event.elapsedRealTimeNanos / 1_000_000, 100, true)
+                 }
+             }
+             ACTION_PERIODIC -> {
+                 val result = ActivityRecognitionResult.extractResult(intent) ?: return
+                 val best = result.mostProbableActivity
+-                target(if (best.confidence >= 60) mapActivity(best.type) else Activity.UNKNOWN, result.elapsedRealtimeMillis)
++                target(mapActivity(best.type), result.elapsedRealtimeMillis, best.confidence, false)
+             }
+         }
+     }
+@@ -37,7 +37,7 @@ class MotionReceiver : BroadcastReceiver() {
+ }
+ internal object MotionEvents {
+     var sessionId: String? = null
+-    var listener: ((Activity, Long) -> Unit)? = null
++    var listener: ((Activity, Long, Int, Boolean) -> Unit)? = null
+ }
+ private fun mapActivity(type: Int): Activity = when (type) {
+     DetectedActivity.IN_VEHICLE -> Activity.DRIVING
+diff --git a/app/src/main/java/family/tracker/app/NativeTrackingScreen.kt b/app/src/main/java/family/tracker/app/NativeTrackingScreen.kt
+index 9a36433..1cbd0b6 100644
+--- a/app/src/main/java/family/tracker/app/NativeTrackingScreen.kt
++++ b/app/src/main/java/family/tracker/app/NativeTrackingScreen.kt
+@@ -14,13 +14,41 @@ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.unit.dp
+ import kotlinx.coroutines.delay
+ import java.util.Locale
++import family.tracker.core.Config
++import family.tracker.core.Mode
++import family.tracker.core.TrackingOptions
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.ui.text.input.KeyboardType
+ 
+ @Composable
+ internal fun NativeTrackingScreen() {
+     val context = LocalContext.current
+     val status = TrackingUi.status
+     var consent by remember { mutableStateOf(false) }
+-    var responsive by remember { mutableStateOf(false) }
++    var options by remember { mutableStateOf(TrackingPreferences.read(context)) }
++    var driving by remember { mutableStateOf(options.config.drivingSec.toString()) }
++    var walking by remember { mutableStateOf(options.config.walkingSec.toString()) }
++    var active by remember { mutableStateOf(options.config.activeSec.toString()) }
++    var stationary by remember { mutableStateOf(options.config.stationarySec.toString()) }
++    var quiet by remember { mutableStateOf(options.config.quietSec.toString()) }
++    var low by remember { mutableStateOf(options.config.lowBatteryPercent.toString()) }
++    var quietEnabled by remember { mutableStateOf(options.quietEnabled) }
++    var startHour by remember { mutableStateOf(options.quietStartHour.toString()) }
++    var endHour by remember { mutableStateOf(options.quietEndHour.toString()) }
++    var settingsMessage by remember { mutableStateOf("") }
++    fun preset(value: TrackingOptions) {
++        options = value
++        driving = value.config.drivingSec.toString(); walking = value.config.walkingSec.toString()
++        active = value.config.activeSec.toString(); stationary = value.config.stationarySec.toString()
++        quiet = value.config.quietSec.toString(); low = value.config.lowBatteryPercent.toString()
++        // Keep explicit quiet-hours choice when changing cadence presets.
++        settingsMessage = "Preset selected; save or start to apply."
++    }
++    fun validated(): TrackingOptions? = runCatching {
++        TrackingOptions(Config(drivingSec = driving.toLong(), walkingSec = walking.toLong(),
++            activeSec = active.toLong(), stationarySec = stationary.toLong(), quietSec = quiet.toLong(),
++            lowBatteryPercent = low.toInt()), quietEnabled, startHour.toInt(), endHour.toInt())
++    }.getOrNull()
+     var permissionMessage by remember { mutableStateOf("") }
+     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+     val busy = status.running || status.starting
+@@ -35,7 +63,7 @@ internal fun NativeTrackingScreen() {
+     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+         verticalArrangement = Arrangement.spacedBy(12.dp)) {
+         Text("Family Tracker", style = MaterialTheme.typography.headlineMedium)
+-        Text("Phase 2 · Local device diagnostics", style = MaterialTheme.typography.titleMedium)
++        Text("Phase 3 · Adaptive tracking", style = MaterialTheme.typography.titleMedium)
+         Text("This phone collects its own location only after you start. Nothing is sent to another phone or to our cloud. No location history is saved. Stop clears the in-memory session. Android and Google Play services handle the sensor requests.")
+         Text(status.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+         if (!busy) {
+@@ -43,12 +71,36 @@ internal fun NativeTrackingScreen() {
+                 Checkbox(checked = consent, onCheckedChange = { consent = it })
+                 Text("I agree to local location and physical activity collection during this session.", modifier = Modifier.weight(1f))
+             }
++            Text("Tracking preferences (seconds)", style = MaterialTheme.typography.titleMedium)
++            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
++                TextButton(onClick = { preset(TrackingOptions.saver()) }) { Text("Saver") }
++                TextButton(onClick = { preset(TrackingOptions()) }) { Text("Balanced") }
++                TextButton(onClick = { preset(TrackingOptions.responsive()) }) { Text("Responsive") }
++            }
++            SettingNumber("Driving", driving) { driving = it }
++            SettingNumber("Walking", walking) { walking = it }
++            SettingNumber("Running / cycling", active) { active = it }
++            SettingNumber("Stationary", stationary) { stationary = it }
++            SettingNumber("Quiet hours interval", quiet) { quiet = it }
++            SettingNumber("Low battery threshold (%)", low) { low = it }
+             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                Switch(checked = responsive, onCheckedChange = { responsive = it })
+-                Text(if (responsive) "Responsive preset" else "Balanced preset")
++                Switch(checked = quietEnabled, onCheckedChange = { quietEnabled = it })
++                Text("Enable quiet hours (local clock; after 2 hours still)")
+             }
+-            Text(if (responsive) "Driving: 5s · walking: 10s · still: 1 min" else "Driving: 15s · walking: 30s · still: 10 min (report targets)")
++            if (quietEnabled) {
++                SettingNumber("Start hour (0–23)", startHour) { startHour = it }
++                SettingNumber("End hour (0–23)", endHour) { endHour = it }
++            }
++            Text("Moving: 5–300s; stationary: 60–3600s; quiet: 60–7200s and at least stationary; battery: 5–50%. Settings apply to the next session.", style = MaterialTheme.typography.bodySmall)
++            OutlinedButton(onClick = {
++                val v = validated()
++                if (v == null) settingsMessage = "Invalid settings; check ranges and use different quiet start/end hours."
++                else { TrackingPreferences.save(context, v); settingsMessage = "Preferences saved. No tracking started." }
++            }) { Text("Save preferences") }
++            if (settingsMessage.isNotBlank()) Text(settingsMessage)
+             Button(enabled = consent, modifier = Modifier.fillMaxWidth(), onClick = {
++                val selected = validated()
++                if (selected == null) { settingsMessage = "Invalid settings; correct before starting."; return@Button }
+                 val missing = context.missingTrackingPermissions()
+                 if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
+                 else {
+@@ -56,10 +108,11 @@ internal fun NativeTrackingScreen() {
+                     if (blocker != null) permissionMessage = blocker
+                     else {
+                         permissionMessage = ""
++                        TrackingPreferences.save(context, selected)
+                         TrackingUi.status = TrackingStatus(starting = true, message = "Starting local tracking…")
+                         try {
+                             context.startForegroundService(Intent(context, LocalTrackingService::class.java)
+-                                .setAction(LocalTrackingService.START).putExtra(LocalTrackingService.RESPONSIVE, responsive))
++                                .setAction(LocalTrackingService.START))
+                         } catch (_: Exception) {
+                             TrackingUi.status = TrackingStatus(message = "Start failed. Keep the app visible and check permissions.")
+                         }
+@@ -68,6 +121,15 @@ internal fun NativeTrackingScreen() {
+             }) { Text("Start local tracking / grant permissions") }
+             if (permissionMessage.isNotBlank()) Text(permissionMessage)
+         } else {
++            if (status.running) OutlinedButton(enabled = status.liveAllowed || status.mode == Mode.LIVE,
++                onClick = {
++                    try {
++                        context.startService(Intent(context, LocalTrackingService::class.java).setAction(
++                            if (status.mode == Mode.LIVE) LocalTrackingService.CANCEL_BOOST else LocalTrackingService.BOOST))
++                    } catch (_: Exception) {
++                        TrackingUi.status = TrackingUi.status.copy(message = "Boost command unavailable; use Stop if needed.")
++                    }
++                }) { Text(if (status.mode == Mode.LIVE) "End local boost" else "Boost local tracking for 5 min") }
+             Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                 consent = false
+                 context.stopService(Intent(context, LocalTrackingService::class.java))
+@@ -76,7 +138,10 @@ internal fun NativeTrackingScreen() {
+         HorizontalDivider()
+         Text("Tracking diagnostics", style = MaterialTheme.typography.titleLarge)
+         Text("Detected activity: ${status.activity}")
++        Text("Effective motion: ${status.effectiveActivity}")
+         Text("Policy mode: ${status.mode}")
++        Text(status.explanation)
++        Text("Quiet window: ${if (status.quietWindow) "Active" else "Inactive"}")
+         Text("Target GPS sampling: ${status.cadence?.sampleSec?.let { "$it s" } ?: "—"}")
+         Text("Target local report interval: ${status.cadence?.uploadSec?.let { "$it s" } ?: "—"}")
+         Text("Requested accuracy: ${status.cadence?.accuracy ?: "—"}")
+@@ -89,7 +154,17 @@ internal fun NativeTrackingScreen() {
+         if (age != null && age > (status.cadence?.sampleSec ?: 0L) + 60) Text("Location is older than expected; not a live position.", color = MaterialTheme.colorScheme.error)
+         Text("Accepted samples: ${status.samples} · rejected: ${status.rejected}")
+         Text("Local policy reports: ${status.reports} · would-be history points: ${status.history}")
++        Text("Projected writes/day (this phone, current session pace): ${status.projectedWrites ?: "Need 5 min of data"}")
++        Text("Recent mode changes (local only):", style = MaterialTheme.typography.titleMedium)
++        status.transitions.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+         Text("No cloud writes. No coordinates in logs or UI. Target intervals are not guaranteed by Android.", style = MaterialTheme.typography.bodySmall)
+         Text("After reboot, force-stop, or process loss, reopen and start a new session manually. Do not rely on this prototype for emergencies.", style = MaterialTheme.typography.bodySmall)
+     }
+ }
++
++@Composable
++private fun SettingNumber(label: String, value: String, onChange: (String) -> Unit) {
++    OutlinedTextField(value = value, onValueChange = { if (it.length <= 5 && it.all { c -> c in '0'..'9' }) onChange(it) },
++        label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
++        modifier = Modifier.fillMaxWidth())
++}
+diff --git a/app/src/main/java/family/tracker/app/TrackingPreferences.kt b/app/src/main/java/family/tracker/app/TrackingPreferences.kt
+new file mode 100644
+index 0000000..c548160
+--- /dev/null
++++ b/app/src/main/java/family/tracker/app/TrackingPreferences.kt
+@@ -0,0 +1,29 @@
++package family.tracker.app
++
++import android.content.Context
++import family.tracker.core.Config
++import family.tracker.core.TrackingOptions
++
++/** Stores numeric preferences only. Never saves location, motion evidence, or consent. */
++internal object TrackingPreferences {
++    private const val NAME = "tracking_preferences"
++    fun read(context: Context): TrackingOptions {
++        val p = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
++        return runCatching {
++            TrackingOptions(Config(stationarySec = p.getLong("stationary", 600),
++                quietSec = p.getLong("quiet", 1800), walkingSec = p.getLong("walking", 30),
++                activeSec = p.getLong("active", 15), drivingSec = p.getLong("driving", 15),
++                lowBatteryPercent = p.getInt("low", 15)),
++                p.getBoolean("quietEnabled", false), p.getInt("quietStart", 23), p.getInt("quietEnd", 7))
++        }.getOrDefault(TrackingOptions())
++    }
++    fun save(context: Context, options: TrackingOptions) {
++        val c = options.config
++        context.getSharedPreferences(NAME, Context.MODE_PRIVATE).edit()
++            .putLong("stationary", c.stationarySec).putLong("quiet", c.quietSec)
++            .putLong("walking", c.walkingSec).putLong("active", c.activeSec)
++            .putLong("driving", c.drivingSec).putInt("low", c.lowBatteryPercent)
++            .putBoolean("quietEnabled", options.quietEnabled).putInt("quietStart", options.quietStartHour)
++            .putInt("quietEnd", options.quietEndHour).apply()
++    }
++}
+diff --git a/app/src/main/java/family/tracker/app/TrackingStatus.kt b/app/src/main/java/family/tracker/app/TrackingStatus.kt
+index 198d6f5..bed87ea 100644
+--- a/app/src/main/java/family/tracker/app/TrackingStatus.kt
++++ b/app/src/main/java/family/tracker/app/TrackingStatus.kt
+@@ -24,7 +24,13 @@ internal data class TrackingStatus(
+     val reports: Long = 0,
+     val history: Long = 0,
+     val transitionReady: Boolean = false,
+-    val periodicReady: Boolean = false
++    val periodicReady: Boolean = false,
++    val effectiveActivity: Activity = Activity.UNKNOWN,
++    val explanation: String = "—",
++    val transitions: List<String> = emptyList(),
++    val projectedWrites: Long? = null,
++    val quietWindow: Boolean = false,
++    val liveAllowed: Boolean = false
+ )
+ internal object TrackingUi {
+     var status by mutableStateOf(TrackingStatus())
+diff --git a/core/src/main/kotlin/family/tracker/core/LocalSession.kt b/core/src/main/kotlin/family/tracker/core/LocalSession.kt
+index f02f918..dcd4b70 100644
+--- a/core/src/main/kotlin/family/tracker/core/LocalSession.kt
++++ b/core/src/main/kotlin/family/tracker/core/LocalSession.kt
+@@ -1,9 +1,20 @@
+ package family.tracker.core
+ 
+ /** In-memory adapter for one explicitly started session. All calls must be serialized. */
+-class LocalSession(private val config: Config, val startedMillis: Long) {
++class LocalSession(private val config: Config, val startedMillis: Long, private val enhanced: Boolean = false) {
+     private val engine = TrackingEngine(config)
+     private var state = State()
++    private val fusion = MotionFusion()
++    var effectiveActivity = Activity.UNKNOWN
++        private set
++    var explanation = "Waiting for motion evidence"
++        private set
++    private val transitions = mutableListOf<String>()
++    fun recentTransitions(): List<String> = transitions.toList()
++    fun projectedWrites(nowMillis: Long): Long? {
++        val elapsed = nowMillis - startedMillis
++        return if (!active || elapsed < 300_000) null else ((reports + historyPoints) * 86_400_000.0 / elapsed).toLong()
++    }
+     private var evidenceMillis = startedMillis - 1
+     private var lastCaptureMillis = startedMillis - 1
+     private var lastNowMillis = startedMillis
+@@ -23,16 +34,18 @@ class LocalSession(private val config: Config, val startedMillis: Long) {
+         private set
+ 
+     /** Ignore events from before consent, the future, or older than the latest evidence. */
+-    fun activityEvent(value: Activity, eventMillis: Long, nowMillis: Long): Boolean {
++    fun activityEvent(value: Activity, eventMillis: Long, nowMillis: Long, confidence: Int = 100, transition: Boolean = true): Boolean {
+         if (!active || eventMillis < startedMillis || eventMillis <= evidenceMillis ||
+             eventMillis > nowMillis || nowMillis - eventMillis > 120_000) return false
+         evidenceMillis = eventMillis
+         activity = value
++        if (enhanced) fusion.sensor(value, eventMillis, confidence, transition)
+         return true
+     }
+ 
+     fun step(nowMillis: Long, battery: Int, charging: Boolean,
+-             fix: Fix? = null, captureMillis: Long? = null): Decision? {
++             fix: Fix? = null, captureMillis: Long? = null, quietWindow: Boolean = false,
++             requestLive: Boolean = false, cancelLive: Boolean = false): Decision? {
+         if (!active || nowMillis < lastNowMillis) return null
+         lastNowMillis = nowMillis
+         val accepted = if (fix != null) {
+@@ -46,9 +59,32 @@ class LocalSession(private val config: Config, val startedMillis: Long) {
+                 fix
+             } else { rejectedSamples++; null }
+         } else null
+-        val decision = engine.step(state, Input(nowMillis / 1000, true, activity, accepted,
+-            batteryPercent = battery.coerceIn(0, 100), charging = charging))
++        if (enhanced && accepted != null && captureMillis != null && nowMillis - captureMillis <= 15_000)
++            fusion.gps(accepted, captureMillis)
++        val (motion, reason) = if (enhanced) fusion.effective(nowMillis) else activity to "Activity recognition"
++        effectiveActivity = motion
++        val previousMode = state.mode
++        // Stale evidence must not leave the device indefinitely in a slow stationary mode.
++        if (enhanced && motion == Activity.UNKNOWN && state.motionMode != Mode.ACQUIRING)
++            state = state.copy(motionMode = Mode.ACQUIRING, stillSinceSec = null)
++        // In enhanced mode only the fusion layer interprets GPS speed.
++        val policyFix = if (enhanced) accepted?.copy(speedMps = null) else accepted
++        val low = battery <= config.lowBatteryPercent && !charging
++        val decision = engine.step(state, Input(nowMillis / 1000, true, motion, policyFix,
++            quietWindow = quietWindow, batteryPercent = battery.coerceIn(0, 100), charging = charging,
++            requestLive = requestLive, cancelLive = cancelLive || (enhanced && low)))
+         state = decision.state
++        explanation = when {
++            enhanced && low -> "$reason; low battery cadence"
++            state.mode == Mode.LIVE -> "Locally requested five-minute boost"
++            state.mode == Mode.QUIET -> "$reason; quiet window and sustained stillness"
++            motion == Activity.STILL && state.mode != Mode.STATIONARY && state.mode != Mode.KNOWN_PLACE -> "$reason; waiting for stationary dwell"
++            else -> reason
++        }
++        if (previousMode != state.mode) {
++            if (transitions.size >= 12) transitions.removeAt(0)
++            transitions.add("+${(nowMillis-startedMillis)/1000}s $previousMode → ${state.mode}: $explanation")
++        }
+         if (decision.report != null) reports++
+         if (decision.report?.appendHistory == true) historyPoints++
+         return decision
+@@ -59,6 +95,9 @@ class LocalSession(private val config: Config, val startedMillis: Long) {
+         state = State()
+         latestFix = null
+         activity = Activity.UNKNOWN
++        effectiveActivity = Activity.UNKNOWN
++        explanation = "Stopped"
++        transitions.clear()
+         acceptedSamples = 0
+         rejectedSamples = 0
+         reports = 0
+diff --git a/core/src/main/kotlin/family/tracker/core/TrackingEngine.kt b/core/src/main/kotlin/family/tracker/core/TrackingEngine.kt
+index cab7687..8281fec 100644
+--- a/core/src/main/kotlin/family/tracker/core/TrackingEngine.kt
++++ b/core/src/main/kotlin/family/tracker/core/TrackingEngine.kt
+@@ -23,7 +23,7 @@ data class Config(
+     }
+     companion object { fun responsive() = Config(stationarySec=60, knownPlaceSec=60, walkingSec=10, drivingSec=5) }
+ }
+-data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Double, val capturedSec: Long, val speedMps: Double? = null) {
++data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Double, val capturedSec: Long, val speedMps: Double? = null, val speedAccuracyMps: Double? = null) {
+     fun valid(now: Long, config: Config): Boolean = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && accuracyMeters.isFinite() && accuracyMeters in 0.0..config.maxAccuracyMeters && capturedSec in 0..now && now-capturedSec <= config.maxFixAgeSec
+ }
+ data class Input(
+@@ -76,7 +76,7 @@ class TrackingEngine(private val config: Config = Config()) {
+         }
+         val liveUntil = when {
+             input.cancelLive -> null
+-            input.requestLive && input.batteryPercent > config.lowBatteryPercent -> now+300
++            input.requestLive && (input.batteryPercent > config.lowBatteryPercent || input.charging) -> now+300
+             previous.liveUntilSec != null && now < previous.liveUntilSec -> previous.liveUntilSec
+             else -> null
+         }
+diff --git a/core/src/main/kotlin/family/tracker/core/TrackingOptions.kt b/core/src/main/kotlin/family/tracker/core/TrackingOptions.kt
+new file mode 100644
+index 0000000..046e79f
+--- /dev/null
++++ b/core/src/main/kotlin/family/tracker/core/TrackingOptions.kt
+@@ -0,0 +1,70 @@
++package family.tracker.core
++
++/** User preferences only; no consent, locations, or session data are persisted. */
++data class TrackingOptions(
++    val config: Config = Config(),
++    val quietEnabled: Boolean = false,
++    val quietStartHour: Int = 23,
++    val quietEndHour: Int = 7
++) {
++    init {
++        require(quietStartHour in 0..23 && quietEndHour in 0..23 && quietStartHour != quietEndHour)
++        require(config.drivingSec in 5..300 && config.walkingSec in 5..300 && config.activeSec in 5..300)
++        require(config.stationarySec in 60..3600 && config.quietSec in 60..7200 && config.quietSec >= config.stationarySec)
++        require(config.lowBatteryPercent in 5..50)
++    }
++    fun inQuietWindow(hour: Int): Boolean {
++        require(hour in 0..23)
++        return quietEnabled && if (quietStartHour < quietEndHour) hour in quietStartHour until quietEndHour
++        else hour >= quietStartHour || hour < quietEndHour
++    }
++    companion object {
++        fun saver() = TrackingOptions(Config(stationarySec = 900, knownPlaceSec = 900, quietSec = 3600,
++            walkingSec = 60, activeSec = 30, drivingSec = 30))
++        fun responsive() = TrackingOptions(Config.responsive())
++    }
++}
++
++/** Confidence-aware activity evidence, independent of the original policy. Times are monotonic ms. */
++class MotionFusion {
++    private var sensor = Activity.UNKNOWN
++    private var sensorAt = -1L
++    private var speedCandidate = Activity.UNKNOWN
++    private var speedAt = -1L
++    private var speedCount = 0
++    private var confirmedSpeed = Activity.UNKNOWN
++    private var confirmedAt = -1L
++    fun sensor(value: Activity, at: Long, confidence: Int, transition: Boolean) {
++        if (value == Activity.UNKNOWN || (!transition && confidence < 75)) return
++        sensor = value; sensorAt = at
++        // A credible new classification invalidates older GPS evidence, not newer evidence.
++        if (value != Activity.STILL && transition) {
++            if (at >= confirmedAt) { confirmedSpeed = Activity.UNKNOWN; confirmedAt = -1L }
++            if (at >= speedAt) { speedCandidate = Activity.UNKNOWN; speedCount = 0; speedAt = -1L }
++        }
++    }
++    fun gps(fix: Fix, at: Long) {
++        val speed = fix.speedMps ?: return
++        val uncertainty = fix.speedAccuracyMps ?: return
++        if (!speed.isFinite() || !uncertainty.isFinite() || uncertainty < 0 || speed < 0 || fix.accuracyMeters > 30) return
++        val lower = speed - uncertainty
++        val candidate = when {
++            uncertainty <= 2 && lower >= 8 -> Activity.DRIVING
++            uncertainty <= 0.75 && lower >= 1.5 -> Activity.WALKING
++            else -> Activity.UNKNOWN
++        }
++        if (candidate == Activity.UNKNOWN) { speedCandidate = candidate; speedCount = 0; speedAt = at; return }
++        speedCount = if (candidate == speedCandidate && at - speedAt in 1..30_000) speedCount + 1 else 1
++        speedCandidate = candidate; speedAt = at
++        if (speedCount >= 2) { confirmedSpeed = candidate; confirmedAt = at }
++    }
++    fun effective(now: Long): Pair<Activity, String> {
++        val freshSensor = sensorAt >= 0 && now - sensorAt in 0..180_000
++        val freshGps = confirmedAt >= 0 && now - confirmedAt in 0..45_000
++        // GPS driving can override STILL. GPS walking must not downgrade a credible driving/cycling/running signal.
++        if (freshGps && (!freshSensor || sensor == Activity.STILL || (confirmedSpeed == Activity.DRIVING && sensor == Activity.WALKING)))
++            return confirmedSpeed to "Two accurate GPS speed observations"
++        if (freshSensor) return sensor to "Recent confident activity recognition"
++        return Activity.UNKNOWN to "No recent reliable motion evidence; reacquiring"
++    }
++}
+diff --git a/core/src/test/kotlin/family/tracker/core/EngineChecks.kt b/core/src/test/kotlin/family/tracker/core/EngineChecks.kt
+index 2461a9e..43aabcc 100644
+--- a/core/src/test/kotlin/family/tracker/core/EngineChecks.kt
++++ b/core/src/test/kotlin/family/tracker/core/EngineChecks.kt
+@@ -46,5 +46,6 @@ fun main() {
+     test("invalid settings rejected") { check(runCatching{Config(drivingSec=0)}.isFailure) }
+     test("distance sanity") { check(distanceMeters(fix(0),fix(0,0.001)) in 110.0..112.0) }
+     localSessionChecks(::test)
++    phase3Checks(::test)
+     println("$count checks passed")
+ }
+diff --git a/core/src/test/kotlin/family/tracker/core/Phase3Checks.kt b/core/src/test/kotlin/family/tracker/core/Phase3Checks.kt
+new file mode 100644
+index 0000000..e5d8d65
+--- /dev/null
++++ b/core/src/test/kotlin/family/tracker/core/Phase3Checks.kt
+@@ -0,0 +1,128 @@
++package family.tracker.core
++
++fun phase3Checks(test: (String, () -> Unit) -> Unit) {
++    fun session(c: Config = Config()) = LocalSession(c, 100_000, enhanced = true)
++    fun fix(ms: Long, speed: Double?, speedAccuracy: Double? = 0.3, accuracy: Double = 5.0) =
++        Fix(0.0, 0.0, accuracy, ms / 1000, speed, speedAccuracy)
++    fun sample(s: LocalSession, ms: Long, speed: Double?, uncertainty: Double? = 0.3, accuracy: Double = 5.0) =
++        s.step(ms, 80, false, fix(ms, speed, uncertainty, accuracy), ms)!!
++    fun motion(s: LocalSession, ms: Long, a: Activity, confidence: Int = 100, transition: Boolean = true): Decision {
++        check(s.activityEvent(a, ms, ms, confidence, transition)); return s.step(ms, 80, false)!!
++    }
++    test("phase3 presets preserve baseline and add saver") {
++        check(TrackingOptions().config == Config()); check(TrackingOptions.responsive().config == Config.responsive())
++        check(TrackingOptions.saver().config.drivingSec == 30L)
++        check(TrackingOptions.saver().config.stationarySec == 900L)
++    }
++    test("phase3 settings reject invalid or incompatible intervals") {
++        check(runCatching { TrackingOptions(Config(drivingSec = 1)) }.isFailure)
++        check(runCatching { TrackingOptions(Config(stationarySec = 900, quietSec = 600)) }.isFailure)
++        check(runCatching { TrackingOptions(Config(lowBatteryPercent = 90)) }.isFailure)
++        check(runCatching { TrackingOptions(quietStartHour = 7, quietEndHour = 7) }.isFailure)
++    }
++    test("phase3 quiet window across midnight and exact endpoints") {
++        val o = TrackingOptions(quietEnabled = true)
++        check(o.inQuietWindow(23) && o.inQuietWindow(0) && o.inQuietWindow(6) && !o.inQuietWindow(7) && !o.inQuietWindow(22))
++    }
++    test("phase3 quiet window same day and disabled") {
++        val o = TrackingOptions(quietEnabled = true, quietStartHour = 10, quietEndHour = 12)
++        check(o.inQuietWindow(10) && !o.inQuietWindow(12) && !o.inQuietWindow(0))
++        check(!o.copy(quietEnabled = false).inQuietWindow(11))
++    }
++    test("phase3 low confidence periodic evidence cannot trigger movement") {
++        val s = session(); check(motion(s,100_000,Activity.DRIVING,60,false).state.mode == Mode.ACQUIRING)
++        check(motion(s,101_000,Activity.DRIVING,80,false).state.mode == Mode.DRIVING)
++    }
++    test("phase3 confident transition escalates immediately") {
++        val s = session(); check(motion(s,100_000,Activity.WALKING).state.mode == Mode.WALKING)
++    }
++    test("phase3 stale stationary evidence re-enters acquisition") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        motion(s,220_000,Activity.STILL,90,false)
++        check(s.step(280_000,80,false)!!.state.mode == Mode.STATIONARY)
++        check(s.step(401_000,80,false)!!.state.mode == Mode.ACQUIRING)
++    }
++    test("phase3 stale driving evidence re-enters acquisition") {
++        val s = session(); motion(s,100_000,Activity.DRIVING)
++        check(s.step(281_000,80,false)!!.state.mode == Mode.ACQUIRING)
++    }
++    test("phase3 single GPS spike cannot trigger driving") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        check(sample(s,101_000,20.0).state.mode != Mode.DRIVING)
++    }
++    test("phase3 two recent accurate speeds override STILL") {
++        val s = session(); motion(s,100_000,Activity.STILL); sample(s,101_000,20.0)
++        check(sample(s,106_000,20.0).state.mode == Mode.DRIVING)
++        check(s.explanation.contains("GPS"))
++        check(motion(s,107_000,Activity.STILL,90,false).state.mode == Mode.DRIVING)
++    }
++    test("phase3 GPS without speed uncertainty or positional accuracy cannot override") {
++        val s = session(); sample(s,100_000,20.0,null); sample(s,105_000,20.0,null)
++        sample(s,110_000,20.0,0.3,60.0)
++        check(sample(s,115_000,20.0,0.3,60.0).state.mode == Mode.ACQUIRING)
++    }
++    test("phase3 two speed observations too far apart cannot confirm") {
++        val s = session(); sample(s,100_000,20.0)
++        check(sample(s,131_000,20.0).state.mode == Mode.ACQUIRING)
++    }
++    test("phase3 GPS driving speed does not override credible cycling") {
++        val s = session(); motion(s,100_000,Activity.CYCLING); sample(s,101_000,20.0)
++        check(sample(s,106_000,20.0).state.mode == Mode.ACTIVE)
++    }
++    test("phase3 low speed cannot downgrade a vehicle at a traffic light") {
++        val s = session(); motion(s,100_000,Activity.DRIVING); motion(s,101_000,Activity.STILL)
++        check(sample(s,102_000,0.0).state.mode == Mode.DRIVING)
++        check(s.step(200_000,80,false)!!.state.mode == Mode.DRIVING)
++    }
++    test("phase3 quiet cadence requires sustained still and exits with motion") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        for (t in 160_000L..7_300_000L step 60_000) motion(s,t,Activity.STILL,90,false)
++        check(s.step(7_300_000,80,false,quietWindow=true)!!.state.mode == Mode.QUIET)
++        check(motion(s,7_301_000,Activity.WALKING).state.mode == Mode.WALKING)
++    }
++    test("phase3 locally requested boost expires and low battery cancels") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        check(s.step(101_000,80,false,requestLive=true)!!.state.mode == Mode.LIVE)
++        check(s.step(102_000,10,false)!!.state.mode != Mode.LIVE)
++        check(s.step(103_000,10,false,requestLive=true)!!.state.mode != Mode.LIVE)
++        check(s.step(104_000,10,true,requestLive=true)!!.state.mode == Mode.LIVE)
++        check(s.step(404_000,80,false)!!.state.mode != Mode.LIVE)
++    }
++    test("phase3 custom driving cadence and threshold") {
++        val s = session(Config(drivingSec=20,lowBatteryPercent=25)); motion(s,100_000,Activity.DRIVING)
++        check(s.step(101_000,30,false)!!.cadence.uploadSec == 20L)
++        check(s.step(102_000,25,false)!!.cadence.uploadSec == 60L)
++    }
++    test("phase3 diagnostics bounded, projected writes delayed and cleared on stop") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        repeat(20) { i -> motion(s,101_000L+i*1000,if(i%2==0) Activity.WALKING else Activity.DRIVING) }
++        check(s.recentTransitions().size == 12 && s.projectedWrites(120_000) == null)
++        check(s.projectedWrites(400_000)!! > 0)
++        s.stop(); check(s.recentTransitions().isEmpty() && s.projectedWrites(400_000) == null && s.effectiveActivity == Activity.UNKNOWN)
++    }
++    test("phase3 journey: still, walk, drive, traffic, arrival, still, walk") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        motion(s,220_000,Activity.STILL,90,false)
++        check(s.step(280_000,80,false)!!.state.mode == Mode.STATIONARY)
++        check(motion(s,281_000,Activity.WALKING).cadence.uploadSec == 30L)
++        check(motion(s,300_000,Activity.DRIVING).cadence.uploadSec == 15L)
++        motion(s,310_000,Activity.STILL); check(s.step(340_000,80,false)!!.state.mode == Mode.DRIVING)
++        motion(s,350_000,Activity.DRIVING)
++        motion(s,400_000,Activity.STILL); motion(s,520_000,Activity.STILL,90,false)
++        check(s.step(580_000,80,false)!!.cadence.uploadSec == 600L)
++        check(motion(s,581_000,Activity.WALKING).cadence.uploadSec == 30L)
++    }
++    test("phase3 explicit cancel ends boost; stopping prevents subsequent boost") {
++        val s = session(); motion(s,100_000,Activity.WALKING)
++        check(s.step(101_000,80,false,requestLive=true)!!.state.mode == Mode.LIVE)
++        check(s.step(102_000,80,false,cancelLive=true)!!.state.mode == Mode.WALKING)
++        s.stop(); check(s.step(103_000,80,false,requestLive=true) == null)
++    }
++    test("phase3 quiet exit without movement resumes ordinary stationary cadence") {
++        val s = session(); motion(s,100_000,Activity.STILL)
++        for (t in 160_000L..7_300_000L step 60_000) motion(s,t,Activity.STILL,90,false)
++        check(s.step(7_300_000,80,false,quietWindow=true)!!.state.mode == Mode.QUIET)
++        check(s.step(7_301_000,80,false,quietWindow=false)!!.state.mode == Mode.STATIONARY)
++    }
++
++}
+diff --git a/docs/PHASE_3_ADAPTIVE_TRACKING.md b/docs/PHASE_3_ADAPTIVE_TRACKING.md
+new file mode 100644
+index 0000000..11d01fe
+--- /dev/null
++++ b/docs/PHASE_3_ADAPTIVE_TRACKING.md
+@@ -0,0 +1,39 @@
++# Phase 3 — Adaptive tracking refinement
++
++## Scope and safety
++Local-only prototype for two consenting Pixel users, tested independently. Same visible foreground service and permission requirements as Phase 2. No direct application network permission, external sharing, background location permission, persistent coordinates, auto-start, or changes to CI. Only preferences are stored in private SharedPreferences; the app requires consent every session. The existing synthetic simulator remains separate. No remote boost. Stop clears diagnostics, accepted fix and policy state.
++
++## Defaults and validation
++Report targets (seconds):
++
++| Mode | Saver | Balanced | Responsive |
++|---|---:|---:|---:|
++| Driving | 30 | 15 | 5 |
++| Walking | 60 | 30 | 10 |
++| Running/cycling | 30 | 15 | 15 |
++| Stationary | 900 | 600 | 60 |
++| Quiet hours | 3600 | 1800 | 1800 |
++| Local boost | 5 | 5 | 5 |
++
++Custom moving reports 5–300s, stationary 60–3600s, quiet 60–7200s and at least stationary, battery threshold 5–50%. Sampling remains separate: moving samples can be faster than reports. Config applies to next session. Battery saver at or below chosen threshold, unless charging: at least 60s moving/900s stationary; cancels boost. Quiet hours disabled by default; configurable hour endpoints, local clock (supports midnight crossing), requires two hours of continuous still evidence. Not sleep detection. Movement exits quiet mode; quiet window ending restores ordinary stationary mode. Geofences/saved-place native mode deferred.
++
++## Motion evidence
++Transition ENTER is accepted immediately as a recognized sensor event. Periodic classifications require >=75 confidence. Accepted event timestamps are monotonic, in-session, ordered and <=120s old at receipt. Sensor evidence expires after 180s. GPS fallback requires positional accuracy <=30m, known speed uncertainty, <=15s capture age at receipt, and two matching speed observations within 30s. Driving lower-bound speed >=8m/s with uncertainty <=2m/s; walking >=1.5m/s with uncertainty <=0.75m/s. Confirmed GPS evidence expires after 45s. GPS may override STILL or conflicting walking with driving, but not credible cycling/running; low speed alone does not establish stillness. With no fresh credible evidence, reacquire instead of staying indefinitely stationary. Existing 180s still dwell prevents immediate traffic-stop downgrade. Overall GPS fix acceptance ceiling stays 100m, distinct from stricter motion inference threshold. These are heuristics, not guarantees of actual mode.
++
++## Diagnostics
++Raw and effective activity, cadence, explanation, last accepted fix age/accuracy, recent 12 mode changes (relative elapsed time, no coordinates), count of would-be reports/history points. Projected writes/day = (reports + would-be history points) * 86400 / session seconds, per device, after five minutes. Short sessions are not full-day forecasts. Actual cloud writes = 0. No diagnostics persist after stop. Polling/timers are best effort and Android can delay events, quiet/boost transitions or callbacks.
++
++## CI gate
++Run `gradle --no-daemon :core:check :app:assembleDebug :app:lintDebug`. Expect 70 checks, compile, lint and APK artifact. Preserve Phase 2 permission fix; review remaining warnings. CLI test output is in PHASE_3_CORE_TEST_RESULTS.txt. No Android compile or device test was performed in authoring environment.
++
++## Device acceptance (both Pixels, independently consented)
++- Install verified debug APK (a different CI signing key may require uninstalling old debug version; do not remove an app with needed data). Verify app never starts tracking by installation, launch, restart, force-stop recovery or preference save.
++- Test all presets, custom intervals and invalid input. Save, restart UI and verify preferences persist; consent does not persist. Verify settings locked during tracking.
++- With screen off, test sitting at desk >=5 min, walking, driving (passenger or parked review only), stop at traffic light, arrival and walking again. Confirm mode changes and target intervals; note delays, no personal coordinates. Test inconsistent classifications and stale evidence when possible. Confirm old fixes not treated as new.
++- Enable a quiet window for a controlled test with two hours sustained still evidence; verify boundary behavior, movement exit and ordinary cadence after window closes. Quiet disabled by default.
++- Request local boost; verify ~5 min expiration, early cancel, low battery cancel and normal cadence restoration while charging. Confirm boost cannot initiate collection after stop. Verify notification Stop and app Stop clear diagnostics; revoke permissions and check collection stops.
++- Compare 24h baseline battery drain to 24h each preset with similar screen use/commute, repeat over several days. Log aggregate battery delta, counts, mode durations and errors only; no personal GPS, route or exact places in Git/CI. Unknown evidence fallback may increase battery use; tune only after data.
++- Verify merged manifest does not include INTERNET or ACCESS_BACKGROUND_LOCATION and no location is persisted. Review lint warnings and validate both Pixel models/Android versions before accepting device phase.
++
++## Deferred
++Mode-specific report accuracy ceilings, stronger movement classifier, geofencing, durable queues, cloud auth, real-time map, sharing, history and production deployment. Need physical tests and explicit authorization before actual location sharing or paid billing.
+diff --git a/docs/PHASE_3_CORE_TEST_RESULTS.txt b/docs/PHASE_3_CORE_TEST_RESULTS.txt
+new file mode 100644
+index 0000000..b14810a
+--- /dev/null
++++ b/docs/PHASE_3_CORE_TEST_RESULTS.txt
+@@ -0,0 +1,71 @@
++PASS disabled by default; no location request or report
++PASS start requests fresh fix if unavailable
++PASS first fresh fix recorded immediately
++PASS driving defaults 5s sample / 15s upload
++PASS walking defaults 15s sample / 30s upload
++PASS cycling active cadence
++PASS driving traffic stop does not downgrade immediately
++PASS 180 seconds of STILL settles
++PASS stationary upload every ten minutes
++PASS known place reduces cadence
++PASS known place does not override movement
++PASS movement resumes immediately
++PASS quiet requires configured window and dwell
++PASS extended still alone does not infer sleep
++PASS geofence exit wakes tracking with fresh request
++PASS five-minute live boost expires
++PASS cancel live
++PASS low battery moving rate floor
++PASS charging restores normal moving rate
++PASS pause clears local engine state and suppresses output
++PASS resume without old location
++PASS stale coordinates not represented as fresh
++PASS future fix rejected
++PASS inaccurate fix rejected
++PASS NaN coordinate rejected
++PASS same coordinates do not duplicate history
++PASS meaningful movement writes history
++PASS GPS jitter below accuracy does not write history
++PASS repeat fix becomes heartbeat only
++PASS awaiting fresh fix publishes on callback before next cadence
++PASS no normal upload before cadence
++PASS accurate speed overrides STILL
++PASS unknown does not establish inactivity
++PASS out-of-order event rejected
++PASS responsive preset
++PASS invalid settings rejected
++PASS distance sanity
++PASS adapter starts acquiring without fabricated position
++PASS adapter rejects pre-consent activity and fix
++PASS adapter rejects future, stale and duplicate activity events
++PASS adapter settles stationary and escalates on movement
++PASS adapter retains driving through short stop
++PASS adapter preserves low battery and charging policy
++PASS adapter rejects stale, future and inaccurate fixes
++PASS adapter accepts fresh fix and rejects duplicate capture
++PASS adapter rejects mismatched capture time
++PASS adapter does not regress time
++PASS adapter stop clears data and rejects late callbacks
++PASS adapter new session does not reuse previous fixes
++PASS phase3 presets preserve baseline and add saver
++PASS phase3 settings reject invalid or incompatible intervals
++PASS phase3 quiet window across midnight and exact endpoints
++PASS phase3 quiet window same day and disabled
++PASS phase3 low confidence periodic evidence cannot trigger movement
++PASS phase3 confident transition escalates immediately
++PASS phase3 stale stationary evidence re-enters acquisition
++PASS phase3 stale driving evidence re-enters acquisition
++PASS phase3 single GPS spike cannot trigger driving
++PASS phase3 two recent accurate speeds override STILL
++PASS phase3 GPS without speed uncertainty or positional accuracy cannot override
++PASS phase3 two speed observations too far apart cannot confirm
++PASS phase3 GPS driving speed does not override credible cycling
++PASS phase3 low speed cannot downgrade a vehicle at a traffic light
++PASS phase3 quiet cadence requires sustained still and exits with motion
++PASS phase3 locally requested boost expires and low battery cancels
++PASS phase3 custom driving cadence and threshold
++PASS phase3 diagnostics bounded, projected writes delayed and cleared on stop
++PASS phase3 journey: still, walk, drive, traffic, arrival, still, walk
++PASS phase3 explicit cancel ends boost; stopping prevents subsequent boost
++PASS phase3 quiet exit without movement resumes ordinary stationary cadence
++70 checks passed
+diff --git a/docs/TEST_PLAN.md b/docs/TEST_PLAN.md
+index af93564..cc4b747 100644
+--- a/docs/TEST_PLAN.md
++++ b/docs/TEST_PLAN.md
+@@ -1,4 +1,4 @@
+ # Test plan
+-Current: standalone core test runner (49 checks; see PHASE_2_CORE_TEST_RESULTS.txt). CI must run core:check explicitly because the harness is a main function rather than JUnit. Phase 1 CI green per user; Phase 2 Android build/lint and device testing pending. See PHASE_2_LOCAL_TRACKING.md.
++Current: standalone core test runner (70 checks; see PHASE_3_CORE_TEST_RESULTS.txt). CI must run core:check explicitly because the harness is a main function rather than JUnit. Phase 1 CI green per user; Phase 2 CI passed per user; Phase 3 CI and all physical device testing pending. See PHASE_2_LOCAL_TRACKING.md and PHASE_3_ADAPTIVE_TRACKING.md.
+ 
+ Next: activity adapter unit tests with fake clock, out-of-order callbacks, reboot reset, duplicate transition events, missing GPS, expired boost, permission downgrade, request cancellation, rate limits. Queue tests for crash between state/report persistence, atomic enqueue, retry/idempotency, network loss, pause/revoke while offline, stale report rejection. Firebase emulator rules allow/deny matrix for two members and unrelated users, wrong owner, replay, malformed data, denied membership edits. Device tests: screen off, Doze, battery saver, permissions revoked, airplane mode, tunnel/poor GPS, process death, force-stop, reboot, foreground notification and pause. Geofence tests at boundary/accuracy radius. Report capture age and upload delay separately; compare battery against baseline for seven days on both Pixels. Use synthetic or separately consented location data only. No claim of emergency reliability.
