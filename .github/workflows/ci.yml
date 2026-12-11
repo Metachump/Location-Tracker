@@ -9,26 +9,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+
+      - uses: android-actions/setup-android@v4
+
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
       - name: Run core engine tests
         run: gradle --no-daemon :core:check
+
       - name: Compile Android application
         run: gradle --no-daemon :app:assembleDebug
+
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
+
       - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: family-location-tracker-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
+          if-no-files-found: error
