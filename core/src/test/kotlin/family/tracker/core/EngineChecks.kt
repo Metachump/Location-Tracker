@@ -45,5 +45,6 @@ fun main() {
     test("responsive preset") { check(TrackingEngine(Config.responsive()).step(State(),input(0,Activity.DRIVING)).cadence.uploadSec==5L) }
     test("invalid settings rejected") { check(runCatching{Config(drivingSec=0)}.isFailure) }
     test("distance sanity") { check(distanceMeters(fix(0),fix(0,0.001)) in 110.0..112.0) }
+    localSessionChecks(::test)
     println("$count checks passed")
 }
