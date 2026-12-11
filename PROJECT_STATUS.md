@@ -1,13 +1,16 @@
-# Project status — 2026-12-10
-Phase 0 documentation and repository scaffold drafted. Phase 1 Android build scaffold drafted, NOT verified. A dependency-free portion of Phase 3 (adaptive tracking policy) implemented early because the Android SDK is unavailable in this environment. No actual GPS or Firebase integration.
+# Project status — 2026-12-11
+Version 0.2.0 development candidate. Phase 0 documentation drafted. User reports Phase 1 GitHub Actions green (run 48849976397); no authenticated repo access to verify logs. Keep successful Gradle 8.11.1 baseline; dependency modernization and official wrapper deferred. Pixel simulator smoke test still pending.
+
+## Phase 2 implementation (pending CI and device acceptance)
+Local Android Fused Location Provider, activity transition/periodic recognition, consent + precise location/activity/notification permission gate, user-started location foreground service, visible Stop action, in-memory session adapter, battery-aware policy and diagnostic UI. Original synthetic simulator preserved. No direct network permission, cloud, persistent GPS history, geofence, quiet hours or auto-start. No real data collected in authoring environment. Phase 3 policy integrated early; actual movement and battery behavior unverified.
 
 ## Verified
-37 standalone Kotlin engine checks passed with kotlinc 1.9.0 and JDK 21. See docs/CORE_TEST_RESULTS.txt. No Android SDK, Gradle installation or connected GitHub repository confirmed. No GitHub Actions run, emulator/device test, APK, cloud deployment or security rules test.
+49 standalone Kotlin checks passed (37 original + 12 local session checks) with Kotlin CLI 1.9.0/JDK 21. See docs/PHASE_2_CORE_TEST_RESULTS.txt. Full Android compilation, merged manifest, lint and Pixel behavior not verified here; no SDK or Gradle. No Firebase resources or charges.
 
-## Next task
-1. Push/extract repository and run GitHub Actions or local Android build. Fix any toolchain issues; generate official Gradle wrapper. Re-run core checks with pinned Kotlin/JDK. Verify offline simulator on a Pixel. Do not mark Phase 1 accepted until these pass.
-2. Implement Android adapter in a separate branch, initially local-only: explicit consent, runtime permission flow, foreground notification, lifecycle-safe location requests and activity transitions. Validate on two Pixels before cloud.
-3. Implement private pairing, backend security emulator tests and offline queue with revocation. No live cloud use until approved.
+## Next steps
+1. Apply Phase 2 overlay to feature branch in private repo. Keep successful root CI unchanged. Run CI, verify 49 checks, assemble, lint and artifact. Fix build issues before installing.
+2. Test on both Pixels with each user's consent. Run docs/PHASE_2_LOCAL_TRACKING.md checklist. Confirm stop, permissions, movement, stationary cadence, screen-off, no persistence and no auto-start. Record safe diagnostics only. Finish Phase 1 smoke test and Phase 2 acceptance; then complete Phase 3 reliability gate.
+3. Decide geofence/quiet hours, temporary local boost, battery targets and retention before implementing remaining Phase 3/6/7 features. Do not transmit real locations or provision/enable paid Firebase until explicitly approved and security gates pass.
 
 ## Open decisions
-Pixel models/Android versions unknown; confirm tracking presets and quiet hours, history retention (30 vs 90 days), pairing flow, map/API billing setup, and notification behavior. Balanced is default (15s driving/30s walking/10min stationary); responsive is optional (5s/10s/60s) and not user-confirmed. No inference of sleep from motion alone. Initial app ID is a placeholder; choose permanent ID before distributing signed APKs.
+Pixel models/OS, final app ID, history retention 30 vs 90 days, quiet hours, pairing, map billing, notification behavior. Balanced default; responsive optional, not user-confirmed. No automatic restart or custom battery bypasses. No history/queue until persistence and revocation design accepted.

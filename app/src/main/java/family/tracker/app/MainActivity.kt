@@ -9,13 +9,30 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.unit.dp
 import family.tracker.core.*
+import family.tracker.core.State
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { TrackingDemo() } } }
+        prepareTrackingChannel()
+        setContent {
+            MaterialTheme {
+                Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    var simulator by remember { mutableStateOf(false) }
+                    Column {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = { simulator = false }) { Text("Local tracking") }
+                            TextButton(onClick = { simulator = true }, enabled = !TrackingUi.status.running && !TrackingUi.status.starting) { Text("Simulator") }
+                        }
+                        if (simulator && !TrackingUi.status.running && !TrackingUi.status.starting) TrackingDemo()
+                        else NativeTrackingScreen()
+                    }
+                }
+            }
+        }
     }
 }
 
