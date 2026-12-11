@@ -1,0 +1,120 @@
+PASS disabled by default; no location request or report
+PASS start requests fresh fix if unavailable
+PASS first fresh fix recorded immediately
+PASS driving defaults 5s sample / 15s upload
+PASS walking defaults 15s sample / 30s upload
+PASS cycling active cadence
+PASS driving traffic stop does not downgrade immediately
+PASS 180 seconds of STILL settles
+PASS stationary upload every ten minutes
+PASS known place reduces cadence
+PASS known place does not override movement
+PASS movement resumes immediately
+PASS quiet requires configured window and dwell
+PASS extended still alone does not infer sleep
+PASS geofence exit wakes tracking with fresh request
+PASS five-minute live boost expires
+PASS cancel live
+PASS low battery moving rate floor
+PASS charging restores normal moving rate
+PASS pause clears local engine state and suppresses output
+PASS resume without old location
+PASS stale coordinates not represented as fresh
+PASS future fix rejected
+PASS inaccurate fix rejected
+PASS NaN coordinate rejected
+PASS same coordinates do not duplicate history
+PASS meaningful movement writes history
+PASS GPS jitter below accuracy does not write history
+PASS repeat fix becomes heartbeat only
+PASS awaiting fresh fix publishes on callback before next cadence
+PASS no normal upload before cadence
+PASS accurate speed overrides STILL
+PASS unknown does not establish inactivity
+PASS out-of-order event rejected
+PASS responsive preset
+PASS invalid settings rejected
+PASS distance sanity
+PASS adapter starts acquiring without fabricated position
+PASS adapter rejects pre-consent activity and fix
+PASS adapter rejects future, stale and duplicate activity events
+PASS adapter settles stationary and escalates on movement
+PASS adapter retains driving through short stop
+PASS adapter preserves low battery and charging policy
+PASS adapter rejects stale, future and inaccurate fixes
+PASS adapter accepts fresh fix and rejects duplicate capture
+PASS adapter rejects mismatched capture time
+PASS adapter does not regress time
+PASS adapter stop clears data and rejects late callbacks
+PASS adapter new session does not reuse previous fixes
+PASS phase3 presets preserve baseline and add saver
+PASS phase3 settings reject invalid or incompatible intervals
+PASS phase3 quiet window across midnight and exact endpoints
+PASS phase3 quiet window same day and disabled
+PASS phase3 low confidence periodic evidence cannot trigger movement
+PASS phase3 confident transition escalates immediately
+PASS phase3 stale stationary evidence re-enters acquisition
+PASS phase3 stale driving evidence re-enters acquisition
+PASS phase3 single GPS spike cannot trigger driving
+PASS phase3 two recent accurate speeds override STILL
+PASS phase3 GPS without speed uncertainty or positional accuracy cannot override
+PASS phase3 two speed observations too far apart cannot confirm
+PASS phase3 GPS driving speed does not override credible cycling
+PASS phase3 low speed cannot downgrade a vehicle at a traffic light
+PASS phase3 quiet cadence requires sustained still and exits with motion
+PASS phase3 locally requested boost expires and low battery cancels
+PASS phase3 custom driving cadence and threshold
+PASS phase3 diagnostics bounded, projected writes delayed and cleared on stop
+PASS phase3 journey: still, walk, drive, traffic, arrival, still, walk
+PASS phase3 explicit cancel ends boost; stopping prevents subsequent boost
+PASS phase3 quiet exit without movement resumes ordinary stationary cadence
+PASS phase4 lab consent disabled until acknowledged
+PASS phase4 lab late enable cannot override stop
+PASS phase4 lab old generation cannot enable new session
+PASS phase4 lab initial sample due and monotonic cadence enforced
+PASS phase4 lab stationary reports less frequently than moving
+PASS phase4 lab only four synthetic samples and no motion while still
+PASS phase4.4 stationary peer uses fifteen second polling
+PASS phase4.4 changed peer temporarily accelerates polling
+PASS phase4.4 peer acceleration expires
+PASS phase4.4 pending invitation uses thirty second polling
+PASS phase4.4 revoked or absent group does not poll
+PASS phase4.4 due publication can wake before slow peer poll
+PASS phase4.4 next wake cannot postpone session expiry
+PASS phase4.4 signed in without group only wakes for expiry
+PASS phase4.4 session expiry boundary and rollback fail closed
+PASS phase4.4 read failure backoff is bounded
+PASS phase4.4 peer display expires independently of sample lease
+PASS listener rejects cache and pending writes
+PASS listener rejects missing and future timestamps
+PASS listener limits display to remaining lease
+PASS listener expires sample exactly at lease end
+PASS listener session cap and monotonic clock reversal
+PASS listener idle requires no recurring peer reads
+PASS listener retry takes precedence over idle session expiry
+PASS listener publication cadence independent of subscription
+PASS listener due report is not postponed by peer callbacks
+PASS listener start budget rejects exhausted or invalid counts
+PASS listener new enable respects scheduling floor
+PASS map preview two independent fictional members
+PASS map preview rejects invalid coordinate
+PASS map preview rejects invalid sample metadata
+PASS map preview moving freshness boundary
+PASS map preview stationary freshness boundary
+PASS map preview stale sample retained within lease
+PASS map preview expiry hides all sample metadata
+PASS map preview future sample fails closed
+PASS map preview paused peer is hidden
+PASS map preview offline peer is hidden
+PASS map preview revocation clears both markers
+PASS map preview missing sample fails closed
+PASS map preview route advances only on explicit sample
+PASS map preview explicit sample refreshes timestamp
+PASS map preview fit includes both markers
+PASS map preview fit empty resets viewport
+PASS map preview zoom is bounded
+PASS map preview camera clamps edges
+PASS map preview hit test selects nearest member
+PASS map preview hit test never selects revoked marker
+PASS map preview hit test rejects offscreen markers
+119 checks passed

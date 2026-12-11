@@ -50,5 +50,6 @@ fun main() {
     syntheticSyncChecks(::test)
     labResourceChecks(::test)
     labListenerChecks(::test)
+    familyMapPreviewChecks(::test)
     println("$count checks passed")
 }

@@ -19,17 +19,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prepareTrackingChannel()
         setContent {
-            MaterialTheme {
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    var simulator by remember { mutableStateOf(false) }
-                    Column {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { simulator = false }) { Text("Local tracking") }
-                            TextButton(onClick = { simulator = true }, enabled = !TrackingUi.status.running && !TrackingUi.status.starting) { Text("Simulator") }
-                        }
-                        if (simulator && !TrackingUi.status.running && !TrackingUi.status.starting) TrackingDemo()
-                        else NativeTrackingScreen()
-                    }
+                    FamilyPreviewShell(trackingScreen = { NativeTrackingScreen() }, simulatorScreen = { TrackingDemo() })
                 }
             }
         }

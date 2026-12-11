@@ -1,0 +1,27 @@
+package family.tracker.core
+
+fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
+    fun view(scenario: PreviewScenario = PreviewScenario.BOTH_CURRENT, now: Long = 0, last: Long = 0, step: Int = 0) =
+        previewMembers(scenario,last,step).map { previewPresentation(it,now) }
+    test("map preview two independent fictional members") { check(view().map { it.member } == PreviewMember.entries && view().all { it.freshness == PreviewFreshness.CURRENT }) }
+    test("map preview rejects invalid coordinate") { check(runCatching { PreviewPoint(Double.NaN, .5) }.isFailure && runCatching { PreviewPoint(1.1,.5) }.isFailure) }
+    test("map preview rejects invalid sample metadata") { check(runCatching { PreviewSample(PreviewPoint(.5,.5),0,101,PreviewMotion.DRIVING,.1) }.isFailure) }
+    test("map preview moving freshness boundary") { check(view(now=44)[1].freshness==PreviewFreshness.CURRENT && view(now=45)[1].freshness==PreviewFreshness.STALE) }
+    test("map preview stationary freshness boundary") { check(view(now=89)[0].freshness==PreviewFreshness.CURRENT && view(now=90)[0].freshness==PreviewFreshness.STALE) }
+    test("map preview stale sample retained within lease") { check(view(now=119).all { it.sample!=null && it.ageSec==119L }) }
+    test("map preview expiry hides all sample metadata") { check(view(now=120).all { it.freshness==PreviewFreshness.EXPIRED && it.sample==null && it.ageSec==null }) }
+    test("map preview future sample fails closed") { check(view(now=1,last=2)[1].freshness==PreviewFreshness.UNAVAILABLE && view(now=1,last=2)[1].sample==null) }
+    test("map preview paused peer is hidden") { check(view(PreviewScenario.PARTNER_PAUSED)[1].let { it.freshness==PreviewFreshness.PAUSED && it.sample==null }) }
+    test("map preview offline peer is hidden") { check(view(PreviewScenario.PARTNER_OFFLINE)[1].let { it.freshness==PreviewFreshness.OFFLINE && it.sample==null }) }
+    test("map preview revocation clears both markers") { check(view(PreviewScenario.PAIRING_REVOKED).all { it.freshness==PreviewFreshness.REVOKED && it.sample==null }) }
+    test("map preview missing sample fails closed") { check(previewPresentation(PreviewMemberState(PreviewMember.A,PreviewAccess.SHARING,null),0).freshness==PreviewFreshness.UNAVAILABLE) }
+    test("map preview route advances only on explicit sample") { check(view(step=1)[1].sample!!.point != view()[1].sample!!.point && view(now=30)[1].sample==view()[1].sample) }
+    test("map preview explicit sample refreshes timestamp") { check(view(now=100,last=100,step=2)[1].let { it.freshness==PreviewFreshness.CURRENT && it.ageSec==0L }) }
+    test("map preview fit includes both markers") { val m=view(); val v=PreviewViewport.fit(m); check(m.all { val p=v.project(it.sample!!.point); p.first in 0.0..1.0 && p.second in 0.0..1.0 }) }
+    test("map preview fit empty resets viewport") { check(PreviewViewport.fit(view(PreviewScenario.PAIRING_REVOKED))==PreviewViewport()) }
+    test("map preview zoom is bounded") { check(PreviewViewport().zoom(.01).span==.25 && PreviewViewport().zoom(100.0).span==1.0) }
+    test("map preview camera clamps edges") { val v=PreviewViewport.centered(0.0,1.0,.25); check(v.centerX==.125 && v.centerY==.875) }
+    test("map preview hit test selects nearest member") { val m=view(); val v=PreviewViewport(); check(previewHitTest(m,v,.73,.48,.05)==PreviewMember.B && previewHitTest(m,v,.22,.22,.05)==PreviewMember.A) }
+    test("map preview hit test never selects revoked marker") { check(previewHitTest(view(PreviewScenario.PAIRING_REVOKED),PreviewViewport(),.73,.48,.1)==null) }
+    test("map preview hit test rejects offscreen markers") { val v=PreviewViewport.centered(.22,.22,.25); check(previewHitTest(listOf(view()[1]),v,1.0,1.0,10.0)==null) }
+}
