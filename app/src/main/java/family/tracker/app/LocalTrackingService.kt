@@ -19,7 +19,8 @@ import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
 import family.tracker.core.Accuracy
 import family.tracker.core.Cadence
-import family.tracker.core.Config
+import family.tracker.core.TrackingOptions
+import java.time.LocalTime
 import family.tracker.core.Fix
 import family.tracker.core.LocalSession
 import family.tracker.core.Mode
@@ -31,6 +32,7 @@ class LocalTrackingService : Service() {
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val recognition by lazy { ActivityRecognition.getClient(this) }
     private var session: LocalSession? = null
+    private var options = TrackingOptions()
     private var id: String? = null
     private var transitionIntent: PendingIntent? = null
     private var periodicIntent: PendingIntent? = null
@@ -45,21 +47,26 @@ class LocalTrackingService : Service() {
         override fun run() {
             if (!active) return
             evaluate()
-            if (active) handler.postDelayed(this, if ((cadence?.sampleSec ?: 0L) >= 60L) 60_000L else 15_000L)
+            if (active) handler.postDelayed(this, if ((cadence?.sampleSec ?: 0L) >= 60L) 30_000L else 15_000L)
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { finish("Stopped from notification — local data cleared"); return START_NOT_STICKY }
+        if (intent?.action == BOOST || intent?.action == CANCEL_BOOST) {
+            if (active) evaluate(requestLive = intent.action == BOOST, cancelLive = intent.action == CANCEL_BOOST)
+            else stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action != START || ending) { if (!active) stopSelf(); return START_NOT_STICKY }
         if (active) return START_NOT_STICKY
         prepareTrackingChannel()
         trackingBlocker()?.let { finish(it); return START_NOT_STICKY }
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            val config = if (intent.getBooleanExtra(RESPONSIVE, false)) Config.responsive() else Config()
-            session = LocalSession(config, SystemClock.elapsedRealtime())
+            options = TrackingPreferences.read(this)
+            session = LocalSession(options.config, SystemClock.elapsedRealtime(), enhanced = true)
             active = true
             id = UUID.randomUUID().toString()
             TrackingUi.status = TrackingStatus(running = true, message = "Starting local sensors — no sharing")
@@ -93,9 +100,9 @@ class LocalTrackingService : Service() {
     @SuppressLint("MissingPermission") // Runtime gate checked before start and during every evaluation.
     private fun registerMotion() {
         MotionEvents.sessionId = id
-        MotionEvents.listener = { activity, whenMillis ->
+        MotionEvents.listener = { activity, whenMillis, confidence, transition ->
             val s = session
-            if (active && s != null && s.activityEvent(activity, whenMillis, SystemClock.elapsedRealtime())) evaluate()
+            if (active && s != null && s.activityEvent(activity, whenMillis, SystemClock.elapsedRealtime(), confidence, transition)) evaluate()
         }
         val types = listOf(DetectedActivity.IN_VEHICLE, DetectedActivity.ON_BICYCLE,
             DetectedActivity.RUNNING, DetectedActivity.WALKING, DetectedActivity.STILL)
@@ -125,7 +132,7 @@ class LocalTrackingService : Service() {
         return percent to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
     }
 
-    private fun evaluate(location: Location? = null) {
+    private fun evaluate(location: Location? = null, requestLive: Boolean = false, cancelLive: Boolean = false) {
         if (!active) return
         trackingBlocker()?.let { finish(it); return }
         val s = session ?: return
@@ -133,16 +140,21 @@ class LocalTrackingService : Service() {
         val capture = location?.let { it.elapsedRealtimeNanos / 1_000_000 }
         val fix = location?.let { Fix(it.latitude, it.longitude,
             if (it.hasAccuracy()) it.accuracy.toDouble() else Double.NaN,
-            it.elapsedRealtimeNanos / 1_000_000_000, if (it.hasSpeed()) it.speed.toDouble() else null) }
+            it.elapsedRealtimeNanos / 1_000_000_000, if (it.hasSpeed()) it.speed.toDouble() else null,
+            if (it.hasSpeedAccuracy()) it.speedAccuracyMetersPerSecond.toDouble() else null) }
         val (percent, charging) = battery()
-        val decision = s.step(now, percent, charging, fix, capture) ?: return
+        val quiet = options.inQuietWindow(LocalTime.now().hour)
+        val decision = s.step(now, percent, charging, fix, capture, quiet, requestLive, cancelLive) ?: return
         // Publish only non-coordinate diagnostics. Samples and simulated reports are separate counters.
         TrackingUi.status = TrackingStatus(running = true, message = "Local tracking active — no cloud connection",
             activity = s.activity, mode = decision.state.mode, cadence = decision.cadence,
             battery = percent, charging = charging, fixAccuracy = s.latestFix?.accuracyMeters,
             fixElapsedMillis = s.latestFix?.capturedSec?.times(1000), samples = s.acceptedSamples,
             rejected = s.rejectedSamples, reports = s.reports, history = s.historyPoints,
-            transitionReady = transitionReady, periodicReady = periodicReady)
+            transitionReady = transitionReady, periodicReady = periodicReady,
+            effectiveActivity = s.effectiveActivity, explanation = s.explanation, transitions = s.recentTransitions(),
+            projectedWrites = s.projectedWrites(now), quietWindow = quiet,
+            liveAllowed = charging || percent > options.config.lowBatteryPercent)
         if (decision.cadence != cadence) configureLocation(decision.cadence)
         if (active && decision.requestFreshFix) requestFresh(decision.cadence)
     }
@@ -241,7 +253,8 @@ class LocalTrackingService : Service() {
     companion object {
         const val START = "family.tracker.app.START_LOCAL"
         const val STOP = "family.tracker.app.STOP_LOCAL"
-        const val RESPONSIVE = "responsive"
+        const val BOOST = "family.tracker.app.BOOST_LOCAL"
+        const val CANCEL_BOOST = "family.tracker.app.CANCEL_BOOST_LOCAL"
         private const val NOTIFICATION_ID = 100
     }
 }

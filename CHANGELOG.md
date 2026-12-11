@@ -10,3 +10,9 @@
 - Add native consent-gated foreground location service, Fused Location Provider, motion transition and periodic activity callbacks, permission/notification gates, local-only diagnostics and stop/clear behavior. Keep simulator.
 - Add LocalSession adapter and 12 checks; 49 total standalone checks passed. No Android build or physical device validation in authoring environment.
 - No cloud, location database, background permission, auto-start, quiet hours, geofencing or live boost in native mode. See Phase 2 acceptance checklist.
+
+## 0.3.0 — Phase 3 adaptive tracking candidate (2026-12-11)
+- Phase 2 CI passed per user after explicit activity-recognition cleanup exception handling; physical acceptance still open.
+- Add confidence-aware activity/GPS fusion, stale-evidence acquisition fallback, optional quiet hours, local five-minute boost (canceled on low battery), three cadence presets and validated custom settings.
+- Persist numeric preferences only; retain no consent, GPS history, or motion diagnostics after stop. Show bounded transition explanations and estimated daily writes at the current session pace.
+- 70 standalone Kotlin checks passed, including 21 new Phase 3 checks. Android CI and device validation pending; no cloud provisioning or location transmission.

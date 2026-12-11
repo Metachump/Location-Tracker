@@ -1,0 +1,71 @@
+PASS disabled by default; no location request or report
+PASS start requests fresh fix if unavailable
+PASS first fresh fix recorded immediately
+PASS driving defaults 5s sample / 15s upload
+PASS walking defaults 15s sample / 30s upload
+PASS cycling active cadence
+PASS driving traffic stop does not downgrade immediately
+PASS 180 seconds of STILL settles
+PASS stationary upload every ten minutes
+PASS known place reduces cadence
+PASS known place does not override movement
+PASS movement resumes immediately
+PASS quiet requires configured window and dwell
+PASS extended still alone does not infer sleep
+PASS geofence exit wakes tracking with fresh request
+PASS five-minute live boost expires
+PASS cancel live
+PASS low battery moving rate floor
+PASS charging restores normal moving rate
+PASS pause clears local engine state and suppresses output
+PASS resume without old location
+PASS stale coordinates not represented as fresh
+PASS future fix rejected
+PASS inaccurate fix rejected
+PASS NaN coordinate rejected
+PASS same coordinates do not duplicate history
+PASS meaningful movement writes history
+PASS GPS jitter below accuracy does not write history
+PASS repeat fix becomes heartbeat only
+PASS awaiting fresh fix publishes on callback before next cadence
+PASS no normal upload before cadence
+PASS accurate speed overrides STILL
+PASS unknown does not establish inactivity
+PASS out-of-order event rejected
+PASS responsive preset
+PASS invalid settings rejected
+PASS distance sanity
+PASS adapter starts acquiring without fabricated position
+PASS adapter rejects pre-consent activity and fix
+PASS adapter rejects future, stale and duplicate activity events
+PASS adapter settles stationary and escalates on movement
+PASS adapter retains driving through short stop
+PASS adapter preserves low battery and charging policy
+PASS adapter rejects stale, future and inaccurate fixes
+PASS adapter accepts fresh fix and rejects duplicate capture
+PASS adapter rejects mismatched capture time
+PASS adapter does not regress time
+PASS adapter stop clears data and rejects late callbacks
+PASS adapter new session does not reuse previous fixes
+PASS phase3 presets preserve baseline and add saver
+PASS phase3 settings reject invalid or incompatible intervals
+PASS phase3 quiet window across midnight and exact endpoints
+PASS phase3 quiet window same day and disabled
+PASS phase3 low confidence periodic evidence cannot trigger movement
+PASS phase3 confident transition escalates immediately
+PASS phase3 stale stationary evidence re-enters acquisition
+PASS phase3 stale driving evidence re-enters acquisition
+PASS phase3 single GPS spike cannot trigger driving
+PASS phase3 two recent accurate speeds override STILL
+PASS phase3 GPS without speed uncertainty or positional accuracy cannot override
+PASS phase3 two speed observations too far apart cannot confirm
+PASS phase3 GPS driving speed does not override credible cycling
+PASS phase3 low speed cannot downgrade a vehicle at a traffic light
+PASS phase3 quiet cadence requires sustained still and exits with motion
+PASS phase3 locally requested boost expires and low battery cancels
+PASS phase3 custom driving cadence and threshold
+PASS phase3 diagnostics bounded, projected writes delayed and cleared on stop
+PASS phase3 journey: still, walk, drive, traffic, arrival, still, walk
+PASS phase3 explicit cancel ends boost; stopping prevents subsequent boost
+PASS phase3 quiet exit without movement resumes ordinary stationary cadence
+70 checks passed

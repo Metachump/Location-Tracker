@@ -23,7 +23,7 @@ data class Config(
     }
     companion object { fun responsive() = Config(stationarySec=60, knownPlaceSec=60, walkingSec=10, drivingSec=5) }
 }
-data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Double, val capturedSec: Long, val speedMps: Double? = null) {
+data class Fix(val lat: Double, val lon: Double, val accuracyMeters: Double, val capturedSec: Long, val speedMps: Double? = null, val speedAccuracyMps: Double? = null) {
     fun valid(now: Long, config: Config): Boolean = lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0 && accuracyMeters.isFinite() && accuracyMeters in 0.0..config.maxAccuracyMeters && capturedSec in 0..now && now-capturedSec <= config.maxFixAgeSec
 }
 data class Input(
@@ -76,7 +76,7 @@ class TrackingEngine(private val config: Config = Config()) {
         }
         val liveUntil = when {
             input.cancelLive -> null
-            input.requestLive && input.batteryPercent > config.lowBatteryPercent -> now+300
+            input.requestLive && (input.batteryPercent > config.lowBatteryPercent || input.charging) -> now+300
             previous.liveUntilSec != null && now < previous.liveUntilSec -> previous.liveUntilSec
             else -> null
         }
