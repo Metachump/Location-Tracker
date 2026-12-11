@@ -27,3 +27,6 @@ See [Phase 4.4A guide](docs/PHASE_4_4_SECURITY_COST.md). Emulator-only adaptive 
 
 ### Phase 4.4B candidate
 Synthetic lab adds SDK Auth and foreground Firestore listeners while retaining conditional REST publication. See [Phase 4.4B design and runtime acceptance](docs/PHASE_4_4B_EVENT_SYNC.md). No real GPS transmission or production setup.
+
+### Phase 5.1 family map preview (v0.5.0-alpha.1 candidate)
+The default `:app` screen is a fictional offline Family Map with selectable member markers, accuracy rings, member status, controlled time/sample scenarios, fit/zoom and Map/History/Places/Settings navigation. Existing local GPS diagnostics and policy simulator remain accessible; no real locations are fed to the map. See [Phase 5.1 design and acceptance](docs/PHASE_5_1_FAMILY_MAP.md). Geographic map integration and live authorized synthetic data are deferred. All three CI workflows must pass for the actual new commit.

@@ -35,3 +35,8 @@
 ## v0.4.0-alpha.4 — Phase 4.4B candidate
 - Add Firebase SDK Auth and foreground Firestore document listeners to the isolated synthetic lab; retain conditional REST writes with renewable ID token and local send guard. Reject cached/pending snapshots, enforce display deadline, bounded reattachment and four-hour test session cap.
 - Add event-driven cost model, 11 Kotlin and 5 offline Node checks; 98 Kotlin and 27 Node checks pass locally. Existing 52 Firebase emulator checks, Android compilation/lint and runtime verification pending. No actual GPS, production, durable write queue or hard billing quota.
+
+## 0.5.0-alpha.1 — Phase 5.1 family map preview
+- User confirmed all three Phase 4.4B workflows passed and merge completed (remote not independently inspected).
+- Add offline fictional map, member cards, selection/fit/zoom, scenario and clock controls, explicit stale/expired/paused/offline/revoked presentation, four primary navigation tabs and system theme support. History/places are placeholders. Preserve local tracker and policy simulator; force local tracking screen while service active.
+- 21 new map-model checks; expected 119 Kotlin total. No network, real GPS map rendering, new cloud integration, history storage, or production billing. Android build/lint and runtime acceptance pending.
