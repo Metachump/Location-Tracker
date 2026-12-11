@@ -1,0 +1,12 @@
+import {syntheticCredentials,signUp,signIn,createInvitation,getGroup,setStatus} from './client.mjs';
+const a=syntheticCredentials(), b=syntheticCredentials();
+const owner=await signUp(a.email,a.password); await signUp(b.email,b.password);
+const guest=await signIn(b.email,b.password);
+const id=await createInvitation(owner,guest.uid);
+console.log('Owner created invitation:',(await getGroup(owner,id)).fields.status.stringValue);
+console.log('Invitee independently read invitation:',(await getGroup(guest,id)).fields.status.stringValue);
+await setStatus(guest,id,'active');
+console.log('Invitee accepted:',(await getGroup(owner,id)).fields.status.stringValue);
+await setStatus(owner,id,'revoked');
+console.log('Owner revoked:',(await getGroup(guest,id)).fields.status.stringValue);
+console.log('Synthetic demo finished; no credentials, GPS or tokens printed.');

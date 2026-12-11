@@ -1,0 +1,67 @@
+// Development-only REST adapter. No configurable host, real project, or live GPS input.
+import { randomUUID, randomBytes } from 'node:crypto';
+export const PROJECT = 'demo-family-tracker';
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:';
+const BASE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+const RESOURCE = `projects/${PROJECT}/databases/(default)/documents`;
+const key = 'emulator-only';
+export function assertLocalEnvironment(env = process.env) {
+  if (env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099' ||
+      env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') {
+    throw new Error('Start the configured local Auth and Firestore emulators via npm scripts.');
+  }
+  for (const name of ['GCLOUD_PROJECT', 'GOOGLE_CLOUD_PROJECT']) {
+    if (env[name] && env[name] !== PROJECT) throw new Error('Unexpected project; demo only.');
+  }
+}
+export class ApiError extends Error {
+  constructor(status, code) { super(`Emulator request rejected (${status}: ${code})`); this.status = status; this.code = code; }
+}
+async function request(url, { method = 'GET', body, token } = {}) {
+  assertLocalEnvironment();
+  const target = new URL(url);
+  if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || !['8080','9099'].includes(target.port)) throw new Error('Non-emulator URL');
+  const response = await fetch(target, { method, redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { ...(body ? {'Content-Type':'application/json'} : {}), ...(token ? {Authorization:`Bearer ${token}`} : {}) },
+    ...(body ? {body:JSON.stringify(body)} : {}) });
+  const data = await response.json();
+  if (!response.ok) throw new ApiError(response.status, data.error?.status ?? data.error?.message ?? 'UNKNOWN');
+  return data;
+}
+export function validateCredentials(email, password) {
+  if (typeof email !== 'string' || !/^[a-z0-9._+-]+@example\.test$/i.test(email) || typeof password !== 'string' || password.length < 12 || password.length > 128) throw new Error('Synthetic example.test account and 12–128 character password required.');
+}
+async function authenticate(action, email, password) {
+  validateCredentials(email, password);
+  const result = await request(`${AUTH}${action}?key=${key}`, {method:'POST', body:{email,password,returnSecureToken:true}});
+  return Object.freeze({uid:result.localId, token:result.idToken});
+}
+export const signUp = (email,password) => authenticate('signUp',email,password);
+export const signIn = (email,password) => authenticate('signInWithPassword',email,password);
+export function syntheticCredentials() {
+  return {email:`lab-${randomUUID()}@example.test`, password:randomBytes(24).toString('hex')};
+}
+export function validateGroupId(id) {
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw new Error('Invalid group ID');
+  return id;
+}
+export function validatePeer(owner, peer) {
+  if (typeof owner !== 'string' || !owner.length || owner.length > 128 || typeof peer !== 'string' || !peer.length || peer.length > 128 || owner === peer) throw new Error('Two distinct account IDs required');
+}
+export const str = value => ({stringValue:value});
+export const groupName = id => `${RESOURCE}/groups/${validateGroupId(id)}`;
+export const commit = (actor,writes) => request(`${BASE}:commit`, {method:'POST',token:actor?.token,body:{writes}});
+export function invitationWrite(owner, invitee, id) {
+  validatePeer(owner,invitee);
+  return {update:{name:groupName(id),fields:{ownerUid:str(owner),inviteeUid:str(invitee),status:str('pending')}},
+    updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}], currentDocument:{exists:false}};
+}
+export async function createInvitation(actor, invitee, id = randomUUID()) {
+  await commit(actor,[invitationWrite(actor.uid,invitee,id)]); return id;
+}
+export function setStatus(actor,id,status) {
+  if (!['active','revoked'].includes(status)) throw new Error('Invalid transition request');
+  return commit(actor,[{update:{name:groupName(id),fields:{status:str(status)}},updateMask:{fieldPaths:['status']},currentDocument:{exists:true}}]);
+}
+export function getGroup(actor,id) {return request(`${BASE}/groups/${validateGroupId(id)}`,{token:actor?.token});}
+export function listGroups(actor) {return request(`${BASE}/groups`,{token:actor?.token});}

@@ -1,0 +1,12 @@
+{
+  "name": "location-tracker-emulator-lab",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "test": "node --test test/local.test.mjs",
+    "test:emulator": "npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node --test test/emulator.test.mjs\"",
+    "demo": "npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node demo.mjs\""
+  }
+}
