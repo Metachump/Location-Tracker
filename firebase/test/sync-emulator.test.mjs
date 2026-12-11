@@ -1,6 +1,7 @@
 import {test,before} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import {signUp,syntheticCredentials,createInvitation,setStatus,commit,shareWrite,writeShare,getShare,groupName,str} from '../client.mjs';
 let a,b,c;
 before(async()=>{const account=()=>{const x=syntheticCredentials();return signUp(x.email,x.password);};[a,b,c]=await Promise.all([account(),account(),account()]);});
@@ -25,6 +26,13 @@ test('paused account must explicitly enable before publishing',async()=>{const i
 test('group revocation blocks reads and writes',async()=>{const id=await published(),p=await getShare(a,id,a.uid);await setStatus(b,id,'revoked');await denied(getShare(b,id,a.uid));await denied(writeShare(a,id,true,2,p));});
 test('expired sample denied and cannot silently renew with point',async()=>{const id=await active(),w=shareWrite(id,a.uid,true,1,2);delete w.updateTransforms;w.update.fields.updatedAt={timestampValue:'2020-01-01T00:00:00Z'};await commit({token:'owner'},[w]);await denied(getShare(b,id,a.uid));await denied(writeShare(a,id,true,3,await getShare(a,id,a.uid)));});
 test('real location path remains denied',async()=>{const id=await active();await denied(commit(a,[{update:{name:`${groupName(id)}/locations/${a.uid}`,fields:{latitude:str('synthetic')}}}]));});
-test('revoking group and publishing in same commit denied',async()=>{const id=await published(),p=await getShare(a,id,a.uid);await denied(commit(a,[{update:{name:groupName(id),fields:{status:str('revoked')}},updateMask:{fieldPaths:['status']},currentDocument:{exists:true}},shareWrite(id,a.uid,true,3,2,p.updateTime)]));});
+test('revoking group and publishing in same commit denied',async()=>{const id=await published(),p=await getShare(a,id,a.uid);await delay(5100);await denied(commit(a,[{update:{name:groupName(id),fields:{status:str('revoked')}},updateMask:{fieldPaths:['status']},currentDocument:{exists:true}},shareWrite(id,a.uid,true,3,2,p.updateTime)]));});
 test('publisher can inspect absent own share before consent',async()=>{const id=await active();await assert.rejects(getShare(a,id,a.uid),e=>e.status===404);});
-test('explicit re-enable after pause starts without a visible point',async()=>{const id=await published();await writeShare(a,id,false,-1,await getShare(a,id,a.uid));await writeShare(a,id,true,-1,await getShare(a,id,a.uid));await denied(getShare(b,id,a.uid));await writeShare(a,id,true,3,await getShare(a,id,a.uid));assert.equal(Number((await getShare(b,id,a.uid)).fields.slot.integerValue),3);});
+test('explicit re-enable after pause starts without a visible point',async()=>{const id=await published();await writeShare(a,id,false,-1,await getShare(a,id,a.uid));await delay(5100);await writeShare(a,id,true,-1,await getShare(a,id,a.uid));await denied(getShare(b,id,a.uid));await writeShare(a,id,true,3,await getShare(a,id,a.uid));assert.equal(Number((await getShare(b,id,a.uid)).fields.slot.integerValue),3);});
+
+test('phase4.4 rejects rapid consecutive point publications',async()=>{const id=await published();await denied(writeShare(a,id,true,2,await getShare(a,id,a.uid)));});
+test('phase4.4 fresh enabled share cannot reset its rate window',async()=>{const id=await published();await denied(writeShare(a,id,true,-1,await getShare(a,id,a.uid)));});
+test('phase4.4 pause is immediate but re-enable has a five second cooldown',async()=>{const id=await published();await writeShare(a,id,false,-1,await getShare(a,id,a.uid));await denied(getShare(b,id,a.uid));await denied(writeShare(a,id,true,-1,await getShare(a,id,a.uid)));});
+test('phase4.4 duplicate pause cannot extend the cooldown',async()=>{const id=await published();await writeShare(a,id,false,-1,await getShare(a,id,a.uid));await denied(writeShare(a,id,false,-1,await getShare(a,id,a.uid)));});
+test('phase4.4 consecutive point allowed after five second floor',async()=>{const id=await published();await delay(5100);await writeShare(a,id,true,2,await getShare(a,id,a.uid));assert.equal(Number((await getShare(b,id,a.uid)).fields.slot.integerValue),2);});
+test('phase4.4 stale version cannot overwrite even after cooldown',async()=>{const id=await published(),old=await getShare(a,id,a.uid);await writeShare(a,id,false,-1,old);await delay(5100);await writeShare(a,id,true,-1,await getShare(a,id,a.uid));await assert.rejects(writeShare(a,id,true,2,old));});

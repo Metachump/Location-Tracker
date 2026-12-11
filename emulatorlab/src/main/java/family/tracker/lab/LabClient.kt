@@ -1,5 +1,6 @@
 package family.tracker.lab
 
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -7,7 +8,7 @@ import java.net.Proxy
 import java.net.URL
 import java.util.UUID
 
-internal data class Account(val uid: String, val token: String)
+internal data class Account(val uid: String, val token: String, val authenticatedAt: Long)
 internal data class Group(val id: String, val owner: String, val guest: String, val status: String) {
     fun peer(uid: String) = if (owner == uid) guest else owner
 }
@@ -16,6 +17,10 @@ internal class LabError(val status: Int) : Exception("Emulator HTTP $status")
 
 /** Separate emulator-only REST client. No Firebase SDK, device sensors or arbitrary server URL. */
 internal class LabClient {
+    var readAttempts = 0L
+        private set
+    var commitAttempts = 0L
+        private set
     private val resource = "projects/demo-family-tracker/databases/(default)/documents"
     private val base = "http://10.0.2.2:8080/v1/$resource"
     private val auth = "http://10.0.2.2:9099/identitytoolkit.googleapis.com/v1/accounts:"
@@ -31,6 +36,7 @@ internal class LabClient {
     private fun request(address: String, actor: Account? = null, body: JSONObject? = null): JSONObject {
         val url = URL(address)
         check(url.protocol == "http" && url.host == "10.0.2.2" && url.port in listOf(8080,9099))
+        if (actor != null) { if (body == null) readAttempts++ else commitAttempts++ }
         val conn = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
             conn.instanceFollowRedirects = false
@@ -51,7 +57,7 @@ internal class LabClient {
         require(email.matches(Regex("[a-z0-9._+-]+@example\\.test", RegexOption.IGNORE_CASE)) && password.length in 12..128)
         val action = if (register) "signUp" else "signInWithPassword"
         val r = request("$auth$action?key=emulator-only", body=JSONObject().put("email",email).put("password",password).put("returnSecureToken",true))
-        return Account(uid(r.getString("localId")), r.getString("idToken"))
+        return Account(uid(r.getString("localId")), r.getString("idToken"), SystemClock.elapsedRealtime())
     }
     private fun write(name: String, f: JSONObject) = JSONObject().put("update", JSONObject().put("name",name).put("fields",f))
     private fun serverTime(field: String) = JSONArray().put(JSONObject().put("fieldPath",field).put("setToServerValue","REQUEST_TIME"))

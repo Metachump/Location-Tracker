@@ -5,7 +5,7 @@
   "type": "module",
   "engines": {"node": ">=22"},
   "scripts": {
-    "test": "node --test test/local.test.mjs test/sync-local.test.mjs",
+    "test": "node --test test/local.test.mjs test/sync-local.test.mjs test/resource-local.test.mjs",
     "test:emulator": "npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node --test test/emulator.test.mjs test/sync-emulator.test.mjs\"",
     "demo": "npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node demo.mjs\""
   }
