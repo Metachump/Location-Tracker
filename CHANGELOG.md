@@ -31,3 +31,7 @@
 - Add adaptive foreground polling, read backoff, 55-minute local test session limit, stale display clearing, authenticated request attempt counters and planning cost model.
 - Strengthen synthetic share rules: five-second publication floor and re-enable cooldown, immediate pause, no fresh session reset. Preserve prior security tests; adjust valid republish timing and add six integration checks.
 - 87 Kotlin and 22 offline Node checks pass locally; 52 emulator checks, Android CI and emulator smoke test pending. No production, actual GPS, streaming listener or durable retry queue.
+
+## v0.4.0-alpha.4 — Phase 4.4B candidate
+- Add Firebase SDK Auth and foreground Firestore document listeners to the isolated synthetic lab; retain conditional REST writes with renewable ID token and local send guard. Reject cached/pending snapshots, enforce display deadline, bounded reattachment and four-hour test session cap.
+- Add event-driven cost model, 11 Kotlin and 5 offline Node checks; 98 Kotlin and 27 Node checks pass locally. Existing 52 Firebase emulator checks, Android compilation/lint and runtime verification pending. No actual GPS, production, durable write queue or hard billing quota.

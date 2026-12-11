@@ -24,3 +24,6 @@ Separate debug-only Android module `:emulatorlab` for two Android emulators on a
 
 ### Phase 4.4A security and cost hardening
 See [Phase 4.4A guide](docs/PHASE_4_4_SECURITY_COST.md). Emulator-only adaptive polling, session expiry, read backoff, per-share server publication limits and cost planning. Event listeners, secure token refresh and production gates remain open. No actual GPS transmission.
+
+### Phase 4.4B candidate
+Synthetic lab adds SDK Auth and foreground Firestore listeners while retaining conditional REST publication. See [Phase 4.4B design and runtime acceptance](docs/PHASE_4_4B_EVENT_SYNC.md). No real GPS transmission or production setup.
