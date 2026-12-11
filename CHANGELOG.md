@@ -21,3 +21,8 @@
 - Add isolated demo-project Firebase Auth and Firestore emulator lab, two-member invitation schema, explicit invitee acceptance, 24-hour expiry and terminal revocation.
 - Add deny-by-default rules, synthetic pairing demo, 10 passing offline checks, 27 integration checks pending emulator execution, and independent CI workflow.
 - Android application and existing build configuration unchanged; no production resources or real location uploads.
+
+## v0.4.0-alpha.2 — Phase 4.3 candidate
+- Separate debug-only synthetic Android lab, independent account and pairing controls; fixed four-point sync, consent generation, cadence and pause/revoke.
+- Emulator-only rules enforce per-user synthetic schema, monotonic sequence, 120-second lease and active pairing. Real location paths denied.
+- Added 6 Kotlin, 6 offline Node and 19 emulator integration checks; 76 Kotlin and 16 Node passed locally. Emulator tests, Android build and device smoke test pending.

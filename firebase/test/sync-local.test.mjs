@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {shareWrite,shareName} from '../client.mjs';
+const id=randomUUID();
+test('synthetic protocol has no coordinate fields',()=>assert.deepEqual(Object.keys(shareWrite(id,'alice',true,1,-1).update.fields).sort(),['enabled','seq','slot']));
+test('reject arbitrary sample indices',()=>{for(const n of [-2,4,1.2,NaN])assert.throws(()=>shareWrite(id,'alice',true,2,n));});
+test('reject invalid sequences',()=>{for(const n of [0,-1,1.2,2147483648])assert.throws(()=>shareWrite(id,'alice',true,n,0));});
+test('paused sample cannot include point',()=>assert.throws(()=>shareWrite(id,'alice',false,2,0)));
+test('reject path traversal',()=>assert.throws(()=>shareName(id,'../bob')));
+test('server timestamp and optimistic precondition',()=>{let w=shareWrite(id,'alice',true,2,1,'2026-01-01T00:00:00Z');assert.deepEqual(w.currentDocument,{updateTime:'2026-01-01T00:00:00Z'});assert.deepEqual(w.updateTransforms,[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}]);});

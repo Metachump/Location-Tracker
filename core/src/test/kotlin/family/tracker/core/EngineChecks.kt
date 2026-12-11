@@ -47,5 +47,6 @@ fun main() {
     test("distance sanity") { check(distanceMeters(fix(0),fix(0,0.001)) in 110.0..112.0) }
     localSessionChecks(::test)
     phase3Checks(::test)
+    syntheticSyncChecks(::test)
     println("$count checks passed")
 }

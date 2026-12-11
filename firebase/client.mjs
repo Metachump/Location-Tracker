@@ -65,3 +65,19 @@ export function setStatus(actor,id,status) {
 }
 export function getGroup(actor,id) {return request(`${BASE}/groups/${validateGroupId(id)}`,{token:actor?.token});}
 export function listGroups(actor) {return request(`${BASE}/groups`,{token:actor?.token});}
+
+// Only fixed synthetic sample indices are accepted. No coordinates enter this protocol.
+export const shareName = (id,uid) => {
+  if(typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('Invalid account path');
+  return `${groupName(id)}/testShares/${uid}`;
+};
+export function shareWrite(id,uid,enabled,seq,slot,version=null) {
+  if(typeof enabled !== 'boolean' || !Number.isInteger(seq) || seq<1 || seq>2147483647 || !Number.isInteger(slot) || slot< -1 || slot>3 || (!enabled && slot!==-1)) throw new Error('Invalid synthetic share');
+  return {update:{name:shareName(id,uid),fields:{enabled:{booleanValue:enabled},seq:{integerValue:String(seq)},slot:{integerValue:String(slot)}}},
+    updateTransforms:[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}],currentDocument:version?{updateTime:version}:{exists:false}};
+}
+export function getShare(actor,id,uid) {return request(`${BASE}/groups/${validateGroupId(id)}/testShares/${shareName(id,uid).split('/').at(-1)}`,{token:actor?.token});}
+export async function writeShare(actor,id,enabled,slot,previous=null) {
+  const seq=previous?Number(previous.fields.seq.integerValue)+1:1;
+  return commit(actor,[shareWrite(id,actor.uid,enabled,seq,slot,previous?.updateTime)]);
+}
