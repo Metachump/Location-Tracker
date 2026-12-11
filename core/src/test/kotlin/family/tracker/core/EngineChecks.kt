@@ -46,5 +46,6 @@ fun main() {
     test("invalid settings rejected") { check(runCatching{Config(drivingSec=0)}.isFailure) }
     test("distance sanity") { check(distanceMeters(fix(0),fix(0,0.001)) in 110.0..112.0) }
     localSessionChecks(::test)
+    phase3Checks(::test)
     println("$count checks passed")
 }

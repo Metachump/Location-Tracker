@@ -20,13 +20,13 @@ class MotionReceiver : BroadcastReceiver() {
                 val result = ActivityTransitionResult.extractResult(intent) ?: return
                 result.transitionEvents.sortedBy { it.elapsedRealTimeNanos }.forEach { event ->
                     if (event.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER)
-                        target(mapActivity(event.activityType), event.elapsedRealTimeNanos / 1_000_000)
+                        target(mapActivity(event.activityType), event.elapsedRealTimeNanos / 1_000_000, 100, true)
                 }
             }
             ACTION_PERIODIC -> {
                 val result = ActivityRecognitionResult.extractResult(intent) ?: return
                 val best = result.mostProbableActivity
-                target(if (best.confidence >= 60) mapActivity(best.type) else Activity.UNKNOWN, result.elapsedRealtimeMillis)
+                target(mapActivity(best.type), result.elapsedRealtimeMillis, best.confidence, false)
             }
         }
     }
@@ -37,7 +37,7 @@ class MotionReceiver : BroadcastReceiver() {
 }
 internal object MotionEvents {
     var sessionId: String? = null
-    var listener: ((Activity, Long) -> Unit)? = null
+    var listener: ((Activity, Long, Int, Boolean) -> Unit)? = null
 }
 private fun mapActivity(type: Int): Activity = when (type) {
     DetectedActivity.IN_VEHICLE -> Activity.DRIVING

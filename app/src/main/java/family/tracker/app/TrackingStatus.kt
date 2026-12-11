@@ -24,7 +24,13 @@ internal data class TrackingStatus(
     val reports: Long = 0,
     val history: Long = 0,
     val transitionReady: Boolean = false,
-    val periodicReady: Boolean = false
+    val periodicReady: Boolean = false,
+    val effectiveActivity: Activity = Activity.UNKNOWN,
+    val explanation: String = "—",
+    val transitions: List<String> = emptyList(),
+    val projectedWrites: Long? = null,
+    val quietWindow: Boolean = false,
+    val liveAllowed: Boolean = false
 )
 internal object TrackingUi {
     var status by mutableStateOf(TrackingStatus())

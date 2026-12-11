@@ -14,13 +14,41 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import family.tracker.core.Config
+import family.tracker.core.Mode
+import family.tracker.core.TrackingOptions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 
 @Composable
 internal fun NativeTrackingScreen() {
     val context = LocalContext.current
     val status = TrackingUi.status
     var consent by remember { mutableStateOf(false) }
-    var responsive by remember { mutableStateOf(false) }
+    var options by remember { mutableStateOf(TrackingPreferences.read(context)) }
+    var driving by remember { mutableStateOf(options.config.drivingSec.toString()) }
+    var walking by remember { mutableStateOf(options.config.walkingSec.toString()) }
+    var active by remember { mutableStateOf(options.config.activeSec.toString()) }
+    var stationary by remember { mutableStateOf(options.config.stationarySec.toString()) }
+    var quiet by remember { mutableStateOf(options.config.quietSec.toString()) }
+    var low by remember { mutableStateOf(options.config.lowBatteryPercent.toString()) }
+    var quietEnabled by remember { mutableStateOf(options.quietEnabled) }
+    var startHour by remember { mutableStateOf(options.quietStartHour.toString()) }
+    var endHour by remember { mutableStateOf(options.quietEndHour.toString()) }
+    var settingsMessage by remember { mutableStateOf("") }
+    fun preset(value: TrackingOptions) {
+        options = value
+        driving = value.config.drivingSec.toString(); walking = value.config.walkingSec.toString()
+        active = value.config.activeSec.toString(); stationary = value.config.stationarySec.toString()
+        quiet = value.config.quietSec.toString(); low = value.config.lowBatteryPercent.toString()
+        // Keep explicit quiet-hours choice when changing cadence presets.
+        settingsMessage = "Preset selected; save or start to apply."
+    }
+    fun validated(): TrackingOptions? = runCatching {
+        TrackingOptions(Config(drivingSec = driving.toLong(), walkingSec = walking.toLong(),
+            activeSec = active.toLong(), stationarySec = stationary.toLong(), quietSec = quiet.toLong(),
+            lowBatteryPercent = low.toInt()), quietEnabled, startHour.toInt(), endHour.toInt())
+    }.getOrNull()
     var permissionMessage by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val busy = status.running || status.starting
@@ -35,7 +63,7 @@ internal fun NativeTrackingScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Family Tracker", style = MaterialTheme.typography.headlineMedium)
-        Text("Phase 2 · Local device diagnostics", style = MaterialTheme.typography.titleMedium)
+        Text("Phase 3 · Adaptive tracking", style = MaterialTheme.typography.titleMedium)
         Text("This phone collects its own location only after you start. Nothing is sent to another phone or to our cloud. No location history is saved. Stop clears the in-memory session. Android and Google Play services handle the sensor requests.")
         Text(status.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         if (!busy) {
@@ -43,12 +71,36 @@ internal fun NativeTrackingScreen() {
                 Checkbox(checked = consent, onCheckedChange = { consent = it })
                 Text("I agree to local location and physical activity collection during this session.", modifier = Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Switch(checked = responsive, onCheckedChange = { responsive = it })
-                Text(if (responsive) "Responsive preset" else "Balanced preset")
+            Text("Tracking preferences (seconds)", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { preset(TrackingOptions.saver()) }) { Text("Saver") }
+                TextButton(onClick = { preset(TrackingOptions()) }) { Text("Balanced") }
+                TextButton(onClick = { preset(TrackingOptions.responsive()) }) { Text("Responsive") }
             }
-            Text(if (responsive) "Driving: 5s · walking: 10s · still: 1 min" else "Driving: 15s · walking: 30s · still: 10 min (report targets)")
+            SettingNumber("Driving", driving) { driving = it }
+            SettingNumber("Walking", walking) { walking = it }
+            SettingNumber("Running / cycling", active) { active = it }
+            SettingNumber("Stationary", stationary) { stationary = it }
+            SettingNumber("Quiet hours interval", quiet) { quiet = it }
+            SettingNumber("Low battery threshold (%)", low) { low = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Switch(checked = quietEnabled, onCheckedChange = { quietEnabled = it })
+                Text("Enable quiet hours (local clock; after 2 hours still)")
+            }
+            if (quietEnabled) {
+                SettingNumber("Start hour (0–23)", startHour) { startHour = it }
+                SettingNumber("End hour (0–23)", endHour) { endHour = it }
+            }
+            Text("Moving: 5–300s; stationary: 60–3600s; quiet: 60–7200s and at least stationary; battery: 5–50%. Settings apply to the next session.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                val v = validated()
+                if (v == null) settingsMessage = "Invalid settings; check ranges and use different quiet start/end hours."
+                else { TrackingPreferences.save(context, v); settingsMessage = "Preferences saved. No tracking started." }
+            }) { Text("Save preferences") }
+            if (settingsMessage.isNotBlank()) Text(settingsMessage)
             Button(enabled = consent, modifier = Modifier.fillMaxWidth(), onClick = {
+                val selected = validated()
+                if (selected == null) { settingsMessage = "Invalid settings; correct before starting."; return@Button }
                 val missing = context.missingTrackingPermissions()
                 if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
                 else {
@@ -56,10 +108,11 @@ internal fun NativeTrackingScreen() {
                     if (blocker != null) permissionMessage = blocker
                     else {
                         permissionMessage = ""
+                        TrackingPreferences.save(context, selected)
                         TrackingUi.status = TrackingStatus(starting = true, message = "Starting local tracking…")
                         try {
                             context.startForegroundService(Intent(context, LocalTrackingService::class.java)
-                                .setAction(LocalTrackingService.START).putExtra(LocalTrackingService.RESPONSIVE, responsive))
+                                .setAction(LocalTrackingService.START))
                         } catch (_: Exception) {
                             TrackingUi.status = TrackingStatus(message = "Start failed. Keep the app visible and check permissions.")
                         }
@@ -68,6 +121,15 @@ internal fun NativeTrackingScreen() {
             }) { Text("Start local tracking / grant permissions") }
             if (permissionMessage.isNotBlank()) Text(permissionMessage)
         } else {
+            if (status.running) OutlinedButton(enabled = status.liveAllowed || status.mode == Mode.LIVE,
+                onClick = {
+                    try {
+                        context.startService(Intent(context, LocalTrackingService::class.java).setAction(
+                            if (status.mode == Mode.LIVE) LocalTrackingService.CANCEL_BOOST else LocalTrackingService.BOOST))
+                    } catch (_: Exception) {
+                        TrackingUi.status = TrackingUi.status.copy(message = "Boost command unavailable; use Stop if needed.")
+                    }
+                }) { Text(if (status.mode == Mode.LIVE) "End local boost" else "Boost local tracking for 5 min") }
             Button(modifier = Modifier.fillMaxWidth(), onClick = {
                 consent = false
                 context.stopService(Intent(context, LocalTrackingService::class.java))
@@ -76,7 +138,10 @@ internal fun NativeTrackingScreen() {
         HorizontalDivider()
         Text("Tracking diagnostics", style = MaterialTheme.typography.titleLarge)
         Text("Detected activity: ${status.activity}")
+        Text("Effective motion: ${status.effectiveActivity}")
         Text("Policy mode: ${status.mode}")
+        Text(status.explanation)
+        Text("Quiet window: ${if (status.quietWindow) "Active" else "Inactive"}")
         Text("Target GPS sampling: ${status.cadence?.sampleSec?.let { "$it s" } ?: "—"}")
         Text("Target local report interval: ${status.cadence?.uploadSec?.let { "$it s" } ?: "—"}")
         Text("Requested accuracy: ${status.cadence?.accuracy ?: "—"}")
@@ -89,7 +154,17 @@ internal fun NativeTrackingScreen() {
         if (age != null && age > (status.cadence?.sampleSec ?: 0L) + 60) Text("Location is older than expected; not a live position.", color = MaterialTheme.colorScheme.error)
         Text("Accepted samples: ${status.samples} · rejected: ${status.rejected}")
         Text("Local policy reports: ${status.reports} · would-be history points: ${status.history}")
+        Text("Projected writes/day (this phone, current session pace): ${status.projectedWrites ?: "Need 5 min of data"}")
+        Text("Recent mode changes (local only):", style = MaterialTheme.typography.titleMedium)
+        status.transitions.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
         Text("No cloud writes. No coordinates in logs or UI. Target intervals are not guaranteed by Android.", style = MaterialTheme.typography.bodySmall)
         Text("After reboot, force-stop, or process loss, reopen and start a new session manually. Do not rely on this prototype for emergencies.", style = MaterialTheme.typography.bodySmall)
     }
+}
+
+@Composable
+private fun SettingNumber(label: String, value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(value = value, onValueChange = { if (it.length <= 5 && it.all { c -> c in '0'..'9' }) onChange(it) },
+        label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth())
 }
