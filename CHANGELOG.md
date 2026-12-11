@@ -26,3 +26,8 @@
 - Separate debug-only synthetic Android lab, independent account and pairing controls; fixed four-point sync, consent generation, cadence and pause/revoke.
 - Emulator-only rules enforce per-user synthetic schema, monotonic sequence, 120-second lease and active pairing. Real location paths denied.
 - Added 6 Kotlin, 6 offline Node and 19 emulator integration checks; 76 Kotlin and 16 Node passed locally. Emulator tests, Android build and device smoke test pending.
+
+## v0.4.0-alpha.3 — Phase 4.4A candidate
+- Add adaptive foreground polling, read backoff, 55-minute local test session limit, stale display clearing, authenticated request attempt counters and planning cost model.
+- Strengthen synthetic share rules: five-second publication floor and re-enable cooldown, immediate pause, no fresh session reset. Preserve prior security tests; adjust valid republish timing and add six integration checks.
+- 87 Kotlin and 22 offline Node checks pass locally; 52 emulator checks, Android CI and emulator smoke test pending. No production, actual GPS, streaming listener or durable retry queue.

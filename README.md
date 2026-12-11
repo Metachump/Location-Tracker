@@ -21,3 +21,6 @@ See [backend lab documentation](docs/PHASE_4_1_2_EMULATOR_BACKEND.md). Run `cd f
 
 ### Phase 4.3 synthetic synchronization lab
 Separate debug-only Android module `:emulatorlab` for two Android emulators on a trusted local host. No location permission or actual coordinates; original Android tracker remains offline. See [Phase 4.3 lab guide](docs/PHASE_4_3_SYNTHETIC_SYNC.md) for configuration, test gates and limitations.
+
+### Phase 4.4A security and cost hardening
+See [Phase 4.4A guide](docs/PHASE_4_4_SECURITY_COST.md). Emulator-only adaptive polling, session expiry, read backoff, per-share server publication limits and cost planning. Event listeners, secure token refresh and production gates remain open. No actual GPS transmission.

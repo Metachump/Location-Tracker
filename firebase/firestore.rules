@@ -55,10 +55,14 @@ service cloud.firestore {
         && request.resource.data.enabled && request.resource.data.slot == -1;
       allow update: if self() && activeGroup(groupAfter()) && member(groupAfter())
         && validShare(request.resource.data) && request.resource.data.seq == resource.data.seq + 1
-        && ((!request.resource.data.enabled && request.resource.data.slot == -1)
-          || (request.resource.data.enabled && request.resource.data.slot == -1)
+        && ((!request.resource.data.enabled && resource.data.enabled && request.resource.data.slot == -1)
+          // Pause is always allowed. Re-enable cannot reset a fresh session or bypass the rate floor.
+          || (request.resource.data.enabled && request.resource.data.slot == -1
+              && (!resource.data.enabled || !fresh(resource.data))
+              && request.time >= resource.data.updatedAt + duration.value(5, 's'))
           || (request.resource.data.enabled && resource.data.enabled && fresh(resource.data)
-              && request.resource.data.slot >= 0));
+              && request.resource.data.slot >= 0
+              && (resource.data.slot == -1 || request.time >= resource.data.updatedAt + duration.value(5, 's'))));
     }
     // Actual location, telemetry, history and user profiles remain denied.
     match /{document=**} { allow read, write: if false; }

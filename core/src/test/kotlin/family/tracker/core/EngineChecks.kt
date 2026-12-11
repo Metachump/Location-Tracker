@@ -48,5 +48,6 @@ fun main() {
     localSessionChecks(::test)
     phase3Checks(::test)
     syntheticSyncChecks(::test)
+    labResourceChecks(::test)
     println("$count checks passed")
 }

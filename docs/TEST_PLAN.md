@@ -5,3 +5,6 @@ Next: activity adapter unit tests with fake clock, out-of-order callbacks, reboo
 
 ## Phase 4.3 synthetic sync
 See PHASE_4_3_SYNTHETIC_SYNC.md. CI gate: 76 Kotlin, 16 offline Node, 46 emulator integration checks, original Android and separate synthetic lab compile/lint/APKs. Two Android emulator smoke test and failure/pause/expiry/revocation scenarios remain required; no real data.
+
+## Phase 4.4A candidate
+See `docs/PHASE_4_4_SECURITY_COST.md`. Require 87 core checks, 22 offline backend checks and 52 actual emulator integration checks; both Android builds/lint and APK generation. Run emulator smoke tests and inspect APK permission isolation before considering production. Prior physical device tests remain pending.

@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {estimateUsage} from '../cost-model.mjs';
+const file=(path)=>readFileSync(new URL(path,import.meta.url),'utf8');
+test('phase4.4 typical two-person planning includes dependent reads',()=>assert.deepEqual(estimateUsage(),{polls:336,reports:1388,estimatedReads:5172,estimatedWrites:1388,withinModeledFreeQuota:true}));
+test('phase4.4 continuous fast polling exceeds free read quota',()=>assert.equal(estimateUsage({visibleMinutes:1440,fastFraction:1}).withinModeledFreeQuota,false));
+test('phase4.4 no visible UI means no peer polling in model',()=>assert.equal(estimateUsage({visibleMinutes:0}).polls,0));
+test('phase4.4 rejects invalid cost model inputs',()=>{for(const input of [{phones:3},{visibleMinutes:-1},{fastFraction:2},{reportsPerPhone:NaN}])assert.throws(()=>estimateUsage(input));});
+test('phase4.4 manifest separation retained',()=>{const lab=file('../../emulatorlab/src/main/AndroidManifest.xml');const tracker=file('../../app/src/main/AndroidManifest.xml');assert.doesNotMatch(lab,/ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION/);assert.match(tracker,/<uses-permission\s+android:name="android\.permission\.INTERNET"\s+tools:node="remove"\s*\/>/);assert.equal((tracker.match(/android\.permission\.INTERNET/g)||[]).length,1);assert.match(lab,/android.permission.INTERNET/);});
+test('phase4.4 emulator targets remain fixed and no release lab variant',()=>{const client=file('../../emulatorlab/src/main/java/family/tracker/lab/LabClient.kt');assert.match(client,/http:\/\/10\.0\.2\.2:8080/);assert.match(client,/http:\/\/10\.0\.2\.2:9099/);assert.match(client,/instanceFollowRedirects = false/);assert.match(file('../../emulatorlab/build.gradle.kts'),/withBuildType\("release"\).*it.enable = false/);});
