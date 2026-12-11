@@ -1,33 +1,5 @@
-<<<<<<< HEAD
 name: Build and test
-on:
-  push:
-  pull_request:
-permissions:
-  contents: read
-jobs:
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - run: gradle --no-daemon :core:check :app:assembleDebug :app:lintDebug
-=======
-name: Build and test
->>>>>>> eba701bf446d63dd0569bcbb8bdd56f9dce8565c
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+"on": [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: read
@@ -36,40 +8,27 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
-    defaults:
-      run:
-        working-directory: ./family-location-tracker
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: android-actions/setup-android@v3
-
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-
       - name: Run core engine tests
         run: gradle --no-daemon :core:check
-
       - name: Compile Android application
         run: gradle --no-daemon :app:assembleDebug
-
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
-
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: family-location-tracker-debug
-          path: family-location-tracker/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
