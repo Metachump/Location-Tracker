@@ -1,0 +1,27 @@
+name: Firebase emulator security
+"on": [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  emulator-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run offline backend client checks
+        run: npm test
+      - name: Run actual Auth and Firestore security tests
+        run: npm run test:emulator
+      - name: Run synthetic pairing demo
+        run: npm run demo

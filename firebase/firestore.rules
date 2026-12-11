@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function participant(data) {
+      return signedIn() && (request.auth.uid == data.ownerUid || request.auth.uid == data.inviteeUid);
+    }
+    function validGroup(data) {
+      return data.keys().hasAll(['ownerUid', 'inviteeUid', 'status', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'inviteeUid', 'status', 'createdAt'])
+        && data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.inviteeUid is string && data.inviteeUid.size() > 0 && data.inviteeUid.size() <= 128
+        && data.ownerUid != data.inviteeUid
+        && data.status in ['pending', 'active', 'revoked']
+        && data.createdAt is timestamp;
+    }
+    match /groups/{groupId} {
+      // Only the two named accounts can inspect the invitation, including a revoked one.
+      // No collection queries: the invitee receives the random group ID out of band.
+      allow get: if participant(resource.data);
+      allow list: if false;
+      allow create: if signedIn() && validGroup(request.resource.data)
+        && groupId.matches('^[a-f0-9-]{36}$')
+        && request.auth.uid == request.resource.data.ownerUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if participant(resource.data) && validGroup(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((resource.data.status == 'pending' && request.resource.data.status == 'active'
+             && request.auth.uid == resource.data.inviteeUid
+             && request.time < resource.data.createdAt + duration.value(24, 'h'))
+            || (resource.data.status in ['pending', 'active'] && request.resource.data.status == 'revoked'));
+      allow delete: if false;
+    }
+    // No location, telemetry, history, user profiles or subcollections in 4.1/4.2.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

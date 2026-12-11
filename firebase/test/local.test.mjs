@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {PROJECT,assertLocalEnvironment,validateCredentials,syntheticCredentials,validateGroupId,validatePeer,invitationWrite,setStatus} from '../client.mjs';
+const env = {FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099',FIRESTORE_EMULATOR_HOST:'127.0.0.1:8080',GCLOUD_PROJECT:PROJECT};
+test('local emulator environment accepted',()=>assert.doesNotThrow(()=>assertLocalEnvironment(env)));
+test('missing emulator configuration denied',()=>assert.throws(()=>assertLocalEnvironment({})));
+test('non-loopback auth denied',()=>assert.throws(()=>assertLocalEnvironment({...env,FIREBASE_AUTH_EMULATOR_HOST:'example.com:9099'})));
+test('non-loopback database denied',()=>assert.throws(()=>assertLocalEnvironment({...env,FIRESTORE_EMULATOR_HOST:'example.com:8080'})));
+test('real project denied',()=>assert.throws(()=>assertLocalEnvironment({...env,GOOGLE_CLOUD_PROJECT:'real-project'})));
+test('only synthetic credentials accepted',()=>{let c=syntheticCredentials();assert.doesNotThrow(()=>validateCredentials(c.email,c.password));assert.throws(()=>validateCredentials('a@gmail.com',c.password));assert.throws(()=>validateCredentials(c.email,'short'));});
+test('group path traversal denied',()=>{assert.equal(validateGroupId(randomUUID()).length,36);assert.throws(()=>validateGroupId('../private'));});
+test('self pairing and missing identities denied',()=>{assert.throws(()=>validatePeer('a','a'));assert.throws(()=>validatePeer('a',''));assert.throws(()=>validatePeer('a','x'.repeat(129)));});
+test('invitation has two distinct identities, pending status and server time',()=>{let w=invitationWrite('alice','bob',randomUUID());assert.deepEqual(Object.keys(w.update.fields).sort(),['inviteeUid','ownerUid','status']);assert.equal(w.update.fields.status.stringValue,'pending');assert.deepEqual(w.currentDocument,{exists:false});assert.deepEqual(w.updateTransforms,[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]);});
+test('client cannot request pending transition',()=>assert.throws(()=>setStatus({},randomUUID(),'pending')));

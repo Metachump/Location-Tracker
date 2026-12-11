@@ -16,3 +16,8 @@
 - Add confidence-aware activity/GPS fusion, stale-evidence acquisition fallback, optional quiet hours, local five-minute boost (canceled on low battery), three cadence presets and validated custom settings.
 - Persist numeric preferences only; retain no consent, GPS history, or motion diagnostics after stop. Show bounded transition explanations and estimated daily writes at the current session pace.
 - 70 standalone Kotlin checks passed, including 21 new Phase 3 checks. Android CI and device validation pending; no cloud provisioning or location transmission.
+
+## 0.4.0-alpha.1 — Phase 4.1–4.2 candidate
+- Add isolated demo-project Firebase Auth and Firestore emulator lab, two-member invitation schema, explicit invitee acceptance, 24-hour expiry and terminal revocation.
+- Add deny-by-default rules, synthetic pairing demo, 10 passing offline checks, 27 integration checks pending emulator execution, and independent CI workflow.
+- Android application and existing build configuration unchanged; no production resources or real location uploads.

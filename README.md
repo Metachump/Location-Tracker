@@ -15,3 +15,6 @@ Standalone core checks: `bash scripts/test-core.sh` or `powershell -File scripts
 
 ## Repository safety
 Keep repo private. Do not upload personal GPS, account credentials, signing keys or service account keys. No production Firebase project until security rules, emulator tests and explicit approval. See `docs/SECURITY.md`.
+
+### Phase 4.1–4.2 emulator-only backend lab
+See [backend lab documentation](docs/PHASE_4_1_2_EMULATOR_BACKEND.md). Run `cd firebase && npm test` for offline checks, `npm run test:emulator` for Auth and Firestore integration tests, and `npm run demo` for the synthetic pairing lifecycle. No production project or Android internet permission is required. The separate Firebase emulator security CI workflow must pass before merging.
