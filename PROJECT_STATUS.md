@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Durable synthetic outbox prototype
+Implemented an offline, single-process journal for one pending fictional report and a durable revocation intent. Passed 163 Kotlin checks including seven new queue checks, both Android debug builds and 27 offline Node checks. Four Android 15 instrumentation phases passed with force-stop between commits. The test verified stable retry identity, ignored temporary data and durable revocation. Interruption during replacement, power-loss behavior and Firebase transport integration remain open. No real location data or network path was added. See docs/SYNTHETIC_DURABLE_OUTBOX.md.
+
 ## Alexandria physical benchmark preparation
 Built a separate debug map benchmark with neither Internet nor location permission. Both archives passed three cold launches on Tracker35 and on one physical Pixel 11 Pro XL. Physical median on-create render times were 231 ms for zoom 14 and 234 ms for zoom 15. Median PSS was 267.7 and 268.0 MiB respectively. The ranges overlap. The plugged-in workload guard passed on Tracker35. The user reported 20,000 µAh whole-device charge use for each archive over five minutes. Reverse-order repeats and a second Pixel remain pending. See docs/ALEXANDRIA_PIXEL_BENCHMARK.md.
 
