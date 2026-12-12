@@ -1,4 +1,9 @@
 # Changelog
+
+## Phase 5.4 evaluation — 2026-12-11
+- Added an offline MapLibre preview of an invented neighborhood to the signed-out lab. Removed transitive location permissions and added three style tests to lab CI. Both builds, lint and 156 Kotlin checks passed locally. Tested Android 15 offline navigation. Real street data and member overlays remain outside the trial.
+- Recorded Phase 5.3 two-client validation and compared offline and hosted street-map options. All 27 offline Node tests passed again. No tile service or billing was enabled.
+
 ## 0.1.0 — 2026-12-10
 - Added requirements, architecture, tracking policy, security plan, test gates and cost estimates.
 - Implemented standalone adaptive Kotlin engine, balanced and responsive presets, event transitions, heartbeat and location separation, history deduplication, pause behavior and low-battery cadence.

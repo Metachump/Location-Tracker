@@ -1,0 +1,12 @@
+<resources>
+    <string name="street_open">Explore fictional streets offline</string>
+    <string name="street_title">Fictional streets</string>
+    <string name="street_loading">Loading local map…</string>
+    <string name="street_ready">Offline · MapLibre · Fictional data only · No GPS</string>
+    <string name="street_unavailable">Local map unavailable. Tap Back to return to the lab.</string>
+    <string name="street_description">Fictional neighborhood with Willow Avenue and Lantern Park</string>
+    <string name="street_back">Back</string>
+    <string name="street_reset">Reset</string>
+    <string name="street_out">Zoom −</string>
+    <string name="street_in">Zoom +</string>
+</resources>

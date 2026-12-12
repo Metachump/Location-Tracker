@@ -1,6 +1,8 @@
 package family.tracker.lab
 
 import androidx.activity.ComponentActivity
+import android.content.Intent
+import android.view.View
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,7 @@ class LabActivity : ComponentActivity() {
     private lateinit var peer: EditText
     private lateinit var groupId: EditText
     private lateinit var summary: TextView
+    private lateinit var streetPreview: Button
     private lateinit var result: TextView
 
     private lateinit var root: LinearLayout
@@ -83,6 +86,12 @@ class LabActivity : ComponentActivity() {
         label("Family Tracker — SYNTHETIC LAB",22f)
         label("Development Android emulator only. Never enter real credentials. No GPS access or real location data. Two-minute server lease; pause is confirmed only when acknowledged. SDK auth refreshes tokens; four-hour test session cap. Synthetic credentials only.")
         if(!supported) { label("Unsupported device: use an Android emulator. No connection attempted."); return }
+        streetPreview = Button(this).apply {
+            setText(R.string.street_open)
+            setOnClickListener { startActivity(Intent(this@LabActivity, StreetPreviewActivity::class.java)) }
+            actions.add(this)
+            root.addView(this)
+        }
         email=field("Synthetic email @example.test")
         password=field("Synthetic password, 12+ characters").apply { inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
         action("Create test account") { auth(true) }; action("Sign in to test account") { auth(false) }
@@ -300,7 +309,11 @@ class LabActivity : ComponentActivity() {
             if(visible.get() && !destroyed) { attachGroup(); if(groupConfirmed && peerListener==null && nextRetryAt==Long.MAX_VALUE) attachPeer() }
             scheduleNext()
             val text=snapshot(); val id=group?.id
-            main.post { if(!destroyed) { summary.text=text; if(id!=null) groupId.setText(id); if(!pauseQueued) result.text=message; finishOperation() } }
+            val signedOut = account == null
+            main.post { if(!destroyed) {
+                streetPreview.visibility = if (signedOut) View.VISIBLE else View.GONE
+                summary.text=text; if(id!=null) groupId.setText(id); if(!pauseQueued) result.text=message; finishOperation()
+            } }
         }
     }
     private val ticker=object: Runnable {
