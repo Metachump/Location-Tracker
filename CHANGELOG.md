@@ -1,5 +1,8 @@
 # Changelog
 
+## Live synthetic street map
+- Added a foreground MapLibre view backed by the lab's existing authorized synthetic markers and the local Alexandria zoom 15 archive. Verified both clients, peer pause, revocation and background closure on the Android 15 emulators.
+
 ## Alexandria synthetic marker trial
 - Added signed-out demo controls for showing, pausing, expiring and revoking fictional markers on both Alexandria archives. Verified the scenarios and background clearing on the offline Android 15 emulator.
 
