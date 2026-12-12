@@ -14,7 +14,7 @@ The Node trial uses one testChallenges document per publisher in an active pairi
 
 The publisher reads the request and its active session before invoking the fictional capture callback. The answer commits the next receipt and the matching challenge proof together, with version preconditions on both. Firestore checks the receipt sequence before and after the commit. The proof retains the original request time and references the session and sequence without copying the slot. A viewer reads the receipt then the proof and checks the expected nonce and receipt identity. Both must still be authorized and fresh. A changed receipt or revoked session invalidates the proof.
 
-This proves a new commit followed the challenge. Firestore cannot prove when a client captured a sample. The Android adapter must persist the original nonce with a newly captured report, never relabel a queued report, and enforce the viewer's elapsed deadline even after a retry. The legacy receipt read path remains available for existing tests. No challenge responses are connected to the Android map yet.
+This proves a new commit followed the challenge. Firestore cannot prove when a client captured a sample. The Android lab persists the original nonce with a newly captured report and enforces the viewer's elapsed deadline even after a retry. The legacy receipt read path remains available for existing tests. See ANDROID_SYNTHETIC_RECEIPTS.md for the separate foreground receipt panel.
 
 ## Acceptance
 

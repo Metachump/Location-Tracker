@@ -7,6 +7,7 @@ import java.util.UUID
 import java.io.File
 import java.security.MessageDigest
 import family.tracker.core.QueuedSyntheticReport
+import family.tracker.core.SyntheticChallenge
 
 internal interface ReceiptTransport {
     fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean)
@@ -34,12 +35,15 @@ internal class ReceiptTrial(
         return "Synthetic receipt session confirmed"
     }
 
-    fun queue(a: Account, g: Group): String {
+    fun queue(a: Account, g: Group, readChallenge: (() -> SyntheticChallenge)? = null): String {
         check(g.status == "active")
         val box = journal(a, g)
         val session = checkNotNull(box.activeSession())
+        if (box.pendingFor(session) != null) return "A synthetic report is already queued"
+        val challenge = readChallenge?.invoke()
         val captured = clock() ?: return "Could not verify the device boot. Report not queued"
-        return if (box.enqueue(session, 2, System.currentTimeMillis(), captured) != null) {
+        val slot = if (challenge != null && a.uid == g.guest) 1 else 2
+        return if (box.enqueue(session, slot, System.currentTimeMillis(), captured, challenge) != null) {
             "Synthetic report queued locally"
         } else "A synthetic report is already queued"
     }

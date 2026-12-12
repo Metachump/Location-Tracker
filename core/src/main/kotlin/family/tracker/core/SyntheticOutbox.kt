@@ -17,11 +17,16 @@ data class SyntheticCaptureClock(val boot: Int, val elapsedMs: Long) {
     }
 }
 
+data class SyntheticChallenge(val nonce: UUID, val version: String) {
+    init { require(version.length in 1..64) }
+}
+
 data class QueuedSyntheticReport(
     val id: SyntheticReportId,
     val slot: Int,
     val capturedWallMs: Long,
-    val captureClock: SyntheticCaptureClock? = null
+    val captureClock: SyntheticCaptureClock? = null,
+    val challenge: SyntheticChallenge? = null
 ) {
     init {
         require(id.sequence > 0 && slot in 0..3 && capturedWallMs >= 0)
@@ -54,13 +59,14 @@ class SyntheticOutbox(path: Path) {
 
     /** Keep at most one unacknowledged current-state sample. Never replace its identity. */
     fun enqueue(session: UUID, slot: Int, capturedWallMs: Long,
-                captureClock: SyntheticCaptureClock? = null): QueuedSyntheticReport? = locked {
+                captureClock: SyntheticCaptureClock? = null,
+                challenge: SyntheticChallenge? = null): QueuedSyntheticReport? = locked {
         val state = read()
         if (state.consent != Consent.ACTIVE || state.session != session || state.pending != null) {
             return@locked null
         }
         val next = Math.incrementExact(state.sequence)
-        QueuedSyntheticReport(SyntheticReportId(session, next), slot, capturedWallMs, captureClock).also {
+        QueuedSyntheticReport(SyntheticReportId(session, next), slot, capturedWallMs, captureClock, challenge).also {
             save(state.copy(sequence = next, pending = it))
         }
     }
@@ -120,7 +126,7 @@ class SyntheticOutbox(path: Path) {
         }
         return input.use {
             val format = it.readInt()
-            check(format == FORMAT || format == LEGACY_FORMAT)
+            check(format in LEGACY_FORMAT..FORMAT)
             val consent = Consent.entries[it.readUnsignedByte()]
             val session = if (consent == Consent.IDLE) null else UUID(it.readLong(), it.readLong())
             val sequence = it.readLong()
@@ -128,10 +134,13 @@ class SyntheticOutbox(path: Path) {
                 check(consent == Consent.ACTIVE)
                 val slot = it.readUnsignedByte()
                 val wall = it.readLong()
-                val clock = if (format == FORMAT && it.readBoolean()) {
+                val clock = if (format >= CLOCK_FORMAT && it.readBoolean()) {
                     SyntheticCaptureClock(it.readInt(), it.readLong())
                 } else null
-                QueuedSyntheticReport(SyntheticReportId(checkNotNull(session), sequence), slot, wall, clock)
+                val challenge = if (format >= FORMAT && it.readBoolean()) {
+                    SyntheticChallenge(UUID(it.readLong(), it.readLong()), it.readUTF())
+                } else null
+                QueuedSyntheticReport(SyntheticReportId(checkNotNull(session), sequence), slot, wall, clock, challenge)
             } else null
             check(sequence >= 0 && (consent == Consent.ACTIVE || sequence == 0L))
             check(it.read() == -1)
@@ -160,6 +169,12 @@ class SyntheticOutbox(path: Path) {
                         output.writeInt(clock.boot)
                         output.writeLong(clock.elapsedMs)
                     }
+                    output.writeBoolean(it.challenge != null)
+                    it.challenge?.let { challenge ->
+                        output.writeLong(challenge.nonce.mostSignificantBits)
+                        output.writeLong(challenge.nonce.leastSignificantBits)
+                        output.writeUTF(challenge.version)
+                    }
                 }
                 output.flush()
                 stream.fd.sync()
@@ -175,7 +190,8 @@ class SyntheticOutbox(path: Path) {
 
     private companion object {
         const val LEGACY_FORMAT = 0x534F4201
-        const val FORMAT = 0x534F4202
+        const val CLOCK_FORMAT = 0x534F4202
+        const val FORMAT = 0x534F4203
         val processLock = Any()
     }
 }

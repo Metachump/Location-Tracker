@@ -2,6 +2,8 @@ package family.tracker.lab
 
 import android.os.SystemClock
 import family.tracker.core.QueuedSyntheticReport
+import family.tracker.core.SyntheticChallenge
+import family.tracker.core.SyntheticReportId
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -103,6 +105,29 @@ internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
 
     private fun receiptName(id: String, user: String) = "${groupName(id)}/testOutbox/${uid(user)}"
 
+    private fun challengeName(id: String, user: String) = "${groupName(id)}/testChallenges/${uid(user)}"
+
+    fun challengePeer(a: Account, g: Group, nonce: UUID, allowed: () -> Boolean) {
+        commit(a, write(challengeName(g.id, g.peer(a.uid)), JSONObject().put("nonce", text(nonce.toString())))
+            .put("updateTransforms", serverTime("updatedAt")), allowed)
+    }
+
+    private fun challenge(a: Account, id: String, publisher: String, allowed: () -> Boolean) =
+        request("$base/groups/${groupId(id)}/testChallenges/${uid(publisher)}", a, allowed = allowed)
+
+    fun pendingChallenge(a: Account, g: Group, allowed: () -> Boolean): SyntheticChallenge {
+        val doc = challenge(a, g.id, a.uid, allowed)
+        val f = fields(doc)
+        check(!f.has("seq") && allowed())
+        return SyntheticChallenge(UUID.fromString(string(f, "nonce")), doc.getString("updateTime"))
+    }
+
+    fun proof(a: Account, id: String, publisher: String, nonce: UUID, allowed: () -> Boolean): SyntheticReportId {
+        val f = fields(challenge(a, id, publisher, allowed))
+        check(string(f, "nonce") == nonce.toString())
+        return SyntheticReportId(UUID.fromString(string(f, "session")), number(f, "seq").toLong())
+    }
+
     private fun receipt(a: Account, id: String, allowed: () -> Boolean): Receipt? {
         val doc = try {
             request("$base/groups/${groupId(id)}/testOutbox/${uid(a.uid)}", a, allowed = allowed)
@@ -133,15 +158,29 @@ internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
     override fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean {
         val current = checkNotNull(receipt(a, id, allowed))
         check(current.enabled && current.session == report.id.session.toString())
-        if (current.matches(report)) return true
+        if (current.matches(report)) {
+            report.challenge?.let { check(proof(a, id, a.uid, it.nonce, allowed) == report.id) }
+            return true
+        }
         check(report.id.sequence == current.sequence + 1)
         val f = JSONObject().put("session", text(report.id.session.toString()))
             .put("enabled", JSONObject().put("booleanValue", true))
             .put("seq", JSONObject().put("integerValue", report.id.sequence.toString()))
             .put("slot", integer(report.slot))
             .put("capturedWallMs", JSONObject().put("integerValue", report.capturedWallMs.toString()))
-        commit(a, write(receiptName(id, a.uid), f).put("updateTransforms", serverTime("updatedAt"))
-            .put("currentDocument", JSONObject().put("updateTime", current.version)), allowed)
+        val update = write(receiptName(id, a.uid), f).put("updateTransforms", serverTime("updatedAt"))
+            .put("currentDocument", JSONObject().put("updateTime", current.version))
+        val challenge = report.challenge
+        if (challenge == null) {
+            commit(a, update, allowed)
+        } else {
+            val binding = JSONObject().put("nonce", text(challenge.nonce.toString()))
+                .put("session", text(current.session)).put("seq", f.getJSONObject("seq"))
+            val answer = write(challengeName(id, a.uid), binding)
+                .put("updateMask", JSONObject().put("fieldPaths", JSONArray(listOf("nonce", "session", "seq"))))
+                .put("currentDocument", JSONObject().put("updateTime", challenge.version))
+            request("$base:commit", a, JSONObject().put("writes", JSONArray().put(update).put(answer)), allowed)
+        }
         return false
     }
 

@@ -161,6 +161,28 @@ fun syntheticOutboxChecks(test: (String, () -> Unit) -> Unit) {
             check(box.revokeIfStale(report.id, SyntheticCaptureClock(2, 21)))
         }
     }
+    test("outbox v2 preserves capture clock without inheriting a peer request") {
+        journal { file, box ->
+            val session = UUID.randomUUID()
+            DataOutputStream(Files.newOutputStream(file)).use {
+                it.writeInt(0x534F4202)
+                it.writeByte(1)
+                it.writeLong(session.mostSignificantBits)
+                it.writeLong(session.leastSignificantBits)
+                it.writeLong(1)
+                it.writeBoolean(true)
+                it.writeByte(2)
+                it.writeLong(1_000)
+                it.writeBoolean(true)
+                it.writeInt(4)
+                it.writeLong(500)
+            }
+            val report = checkNotNull(box.pendingFor(session))
+            check(report.captureClock == SyntheticCaptureClock(4, 500) && report.challenge == null)
+            check(box.acknowledge(report.id))
+            check(SyntheticOutbox(file).activeSession() == session)
+        }
+    }
     test("outbox legacy pending report can be revoked without allowing stale replay") {
         journal { file, box ->
             val session = UUID.randomUUID()
