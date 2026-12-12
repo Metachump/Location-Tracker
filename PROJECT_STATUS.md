@@ -1,5 +1,8 @@
 # Project status — 2026-12-12
 
+## Alexandria overlay review
+Local validation of 40bd1e1 passed all 69 demo Auth/Firestore emulator tests, 27 offline Node tests, 174 core checks, 15 lab tests, lab debug assembly and lint (zero errors, nine warnings). The two-Pixel scenarios below were not repeated. Check the PR for CI results before merging. Next test map switching, delayed callbacks, background return, rapid sign-out and missing archives with Location off. Packet capture, protected-screen visual review and physical acceptance remain open.
+
 ## Alexandria receipt overlay and pause point
 PR #22 merged at 4612db2. The lab now offers a separate Alexandria zoom 15 map for verified receipt markers. Both virtual Pixels passed network loss, no replay on reconnection, fresh exchange, pairing revocation with a disconnected peer, stale and expired states, and independent receipt revocations. Checked MapLibre render completion, overlay draw state, receipt labels and server reads. Screenshot protection prevents pixel verification.
 
