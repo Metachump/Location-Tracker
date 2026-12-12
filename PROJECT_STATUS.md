@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Live synthetic street map
+The foreground lab can show its existing authorized synthetic marker list on the pinned Alexandria zoom 15 archive. The final APK passed 15 checks on two Android 15 virtual Pixels using local Auth and Firestore, including peer pause, revocation and background closure. Both debug builds and lint passed (eight app warnings and nine lab warnings), along with 156 Kotlin checks, eight lab unit tests and 27 offline Node tests. Standalone Firebase integration, full lease and disconnect scenarios, traffic capture and physical Pixel metrics remain open. See docs/LIVE_SYNTHETIC_STREET_MAP.md.
+
 ## Alexandria synthetic markers
 Both signed-out Alexandria previews render fictional markers on MapLibre and clear them on pause, expiry, revocation and backgrounding. Android 15 offline checks passed for both archives. Passed 156 core checks, eight lab unit tests, 27 offline Node checks, debug build and lint (nine warnings). Live synthetic event wiring, Firebase integration, traffic capture and physical Pixel measurements remain open. No physical Pixel was attached.
 

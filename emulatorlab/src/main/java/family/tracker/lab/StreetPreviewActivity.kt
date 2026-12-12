@@ -14,7 +14,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.WindowCompat
-import family.tracker.core.labPointNumber
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -94,33 +93,7 @@ class StreetPreviewActivity : Activity() {
         }
         frame.addView(labels)
         fun addMarkerTrial(current: MapLibreMap, region: RegionalArchive.Region) {
-            val overlay = object : View(this@StreetPreviewActivity) {
-                private val anchors = List(4) { slot ->
-                    // Map the fictional slot to a fraction of the public archive.
-                    val x = 0.46 + (slot % 2) * 0.08
-                    val y = 0.52 - (slot / 2) * 0.05
-                    LatLng(region.south + (region.north - region.south) * y,
-                        region.west + (region.east - region.west) * x)
-                }
-                var markers = trial.markers()
-                private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    textAlign = Paint.Align.CENTER
-                    textSize = 14 * density
-                    isFakeBoldText = true
-                }
-                override fun onDraw(canvas: Canvas) {
-                    for (marker in markers) {
-                        val point = current.projection.toScreenLocation(anchors[labPointNumber(marker) - 1])
-                        pen.color = Color.WHITE
-                        canvas.drawCircle(point.x, point.y, 15 * density, pen)
-                        pen.color = Color.rgb(22, 92, 113)
-                        canvas.drawCircle(point.x, point.y, 13 * density, pen)
-                        pen.color = Color.WHITE
-                        canvas.drawText(marker.member.name, point.x,
-                            point.y - (pen.ascent() + pen.descent()) / 2, pen)
-                    }
-                }
-            }
+            val overlay = RegionalMarkerOverlay(this, current, region)
             frame.addView(overlay)
             val summary = title(getString(R.string.trial_empty), 14f)
             val row = LinearLayout(this)

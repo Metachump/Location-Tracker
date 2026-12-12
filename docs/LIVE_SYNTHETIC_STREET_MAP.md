@@ -1,0 +1,19 @@
+# Live synthetic street map
+
+The debug lab can render the authorized Phase 5.3 marker list on the verified Alexandria zoom 15 archive. The view stays in the foreground lab beside the sharing controls. It renders memory-only samples from the existing listener and acknowledgment path. Opening the map adds no listener, reads, writes or publication retries. The renderer uses a local PMTiles source. A missing or invalid archive leaves the existing geographic map available.
+
+The overlay represents a fictional slot as a fraction of the public archive bounds. Two members at the same slot are drawn next to each other. Stale marks use a darker amber color. Closing or backgrounding releases the MapLibre view. The lab continues to apply its existing foreground and lease policy.
+
+## Repeat the two-client test
+
+1. Start the local demo Auth and Firestore emulators. Install the debug lab and the verified Alexandria zoom 15 archive on both isolated Tracker35 virtual devices. Leave device location off.
+2. Sign in with distinct synthetic accounts and open an accepted test group. Turn on sharing independently on both. Tap **Show live synthetic street map**. Confirm both maps receive A and B after the respective reports are acknowledged.
+3. Pause one client. Confirm its own sample clears locally and that only B clears on its peer. Revoke from the other client. Confirm both maps clear.
+4. Background the lab and return. Confirm the regional view stays closed and opening it shows only currently authorized samples.
+5. For follow-up testing, exercise a full lease, network loss and reconnection, and a delayed notification after sign-out. Measure cold start, memory and battery on physical Pixels in a separate consented session.
+
+## Results
+
+The final debug APK passed 15 checks on two Android 15 Tracker35 instances against local Auth and Firestore. The test used separate generated synthetic accounts and a prearranged accepted group. Both regional maps received A and B, pause cleared B on the peer, revocation cleared both maps, and backgrounding closed the regional view. Device location was off. The test read the map's accessibility status after the renderer initialized. It did not attempt to capture the protected signed-in screen.
+
+Both debug builds, 156 core checks, eight lab unit tests, 27 offline Node tests and both lint tasks passed. Lint reported eight app warnings and nine lab warnings with zero errors. APK inspection confirmed the lab has no location permission and the main app has no Internet permission. The standalone Firebase integration suite, packet capture and physical Pixel comparisons were not run.

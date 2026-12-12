@@ -62,6 +62,11 @@ class LabActivity : ComponentActivity() {
     @Volatile private var nextTickAt = Long.MAX_VALUE
     private val map = LabMap() // main thread only
     private val markers = mutableStateOf(emptyList<GeoMarker>())
+    private lateinit var regionalHost: LinearLayout
+    private lateinit var regionalButton: Button
+    private var regionalMap: LiveRegionalMap? = null
+    private var regionalRequest = 0
+    private var regionalOpen = false
     private val viewGeneration = AtomicLong(0)
     private lateinit var email: EditText
     private lateinit var password: EditText
@@ -124,6 +129,13 @@ class LabActivity : ComponentActivity() {
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
         action("Sign out") { gate.stop(); invalidateDisplay(); submit { detachAll(); val outcome=try { pauseServer() } catch(_:Exception) { "Pause not confirmed; lease expires" }; clearIdentity(); published=0; "$outcome; signed out" } }
+        regionalButton = Button(this).apply {
+            setText(R.string.live_regional_open)
+            setOnClickListener { if (regionalOpen) closeRegionalMap() else openRegionalMap() }
+            root.addView(this)
+        }
+        regionalHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(regionalHost)
         root.addView(ComposeView(this).apply {
             isSaveEnabled = false
             setContent { MaterialTheme { LabMapPanel(markers.value) } }
@@ -181,6 +193,49 @@ class LabActivity : ComponentActivity() {
     }
     private fun renderMap() {
         markers.value = map.markers(SystemClock.elapsedRealtime())
+        regionalMap?.show(markers.value)
+    }
+    private fun closeRegionalMap() {
+        regionalRequest++
+        regionalOpen = false
+        regionalMap?.close()
+        regionalMap = null
+        regionalHost.removeAllViews()
+        regionalButton.setText(R.string.live_regional_open)
+    }
+
+    private fun openRegionalMap() {
+        val request = ++regionalRequest
+        regionalOpen = true
+        regionalButton.setText(R.string.live_regional_close)
+        regionalHost.addView(TextView(this).apply { setText(R.string.live_regional_loading) })
+        val archive = RegionalArchive.ALEXANDRIA_15
+        val file = java.io.File(filesDir, archive.fileName)
+        worker.execute {
+            val region = runCatching { archive.verify(file) }.getOrNull()
+            main.post {
+                if (destroyed || !visible.get() || request != regionalRequest) return@post
+                regionalHost.removeAllViews()
+                if (region == null) {
+                    regionalHost.addView(TextView(this).apply { setText(R.string.live_regional_missing) })
+                    return@post
+                }
+                regionalHost.addView(TextView(this).apply {
+                    text = getString(R.string.live_regional_credit, getString(R.string.monaco_credit))
+                })
+                val view = LiveRegionalMap(this, archive, region) {
+                    if (request == regionalRequest) {
+                        closeRegionalMap()
+                        result.setText(R.string.street_unavailable)
+                    }
+                }
+                regionalMap = view
+                regionalHost.addView(view, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (300 * resources.displayMetrics.density).toInt()
+                ))
+                view.show(markers.value)
+            }
+        }
     }
     private fun clearPeer(all: Boolean = false) {
         val generation=viewGeneration.get()
@@ -389,6 +444,7 @@ class LabActivity : ComponentActivity() {
         visible.set(false); gate.stop(); main.removeCallbacks(ticker)
         if(supported) {
             invalidateDisplay()
+            closeRegionalMap()
             worker.execute { detachAll(); try { pauseServer() } catch(_:Exception) { /* no retry; server lease expires */ }; scheduleNext() }
         }
         super.onStop()
