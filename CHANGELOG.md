@@ -1,5 +1,8 @@
 # Changelog
 
+## Receipt recovery guidance
+- Kept pending revocation visible across reconnect and restart, distinguished expired reports from server access denial and prevented a confirmed closed session from leaving a locally active queue. Tested on two virtual Pixels.
+
 ## Two-Pixel network recovery
 - Documented four passing virtual Pixel scenarios covering offline sends, explicit retries, pending and remote revocation, simultaneous disconnects and lease expiry. No application or backend behavior changed.
 

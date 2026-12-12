@@ -106,6 +106,14 @@ class SyntheticOutbox(path: Path) {
         true
     }
 
+    /** Only after the server confirms a terminal tombstone for this journal's pairing. */
+    fun retireClosedSession(session: UUID): Boolean = locked {
+        val state = read()
+        if (state.consent != Consent.ACTIVE || state.session != session) return@locked false
+        save(State())
+        true
+    }
+
     fun pendingRevocation(): UUID? = locked {
         val state = read()
         state.session.takeIf { state.consent == Consent.REVOKING }

@@ -1,5 +1,10 @@
 # Project status — 2026-12-12
 
+## Receipt recovery guidance
+The lab account summary now shows pending revocation from the selected journal. Two Tracker35 virtual Pixels with Location off passed offline revocation, reconnect, force-stop and reopen, blocked queue attempts, explicit confirmation, warning removal and denied peer reads. After 121 seconds the owner correctly reported queued expiry and the guest reported denied receipt access for a fresh report under an expired server lease. Both displayed new-pairing guidance and could not queue after an attempted restart of a closed session.
+
+Passed 174 core checks, 15 lab unit tests, lab debug assembly and lint (zero errors, nine warnings). Full Firebase regression and physical phones were not run. Manual confirmation and fresh pairing after terminal closure are still required. Next verify the receipt overlay on the separate Alexandria map.
+
 ## Network interruption and reconnection
 PR #21 merged at 2b874ed. Four network scenarios passed on two Tracker35 virtual Pixels with Location off and local Auth/Firestore. Tested each publisher offline, both offline with markers and both offline for 121 seconds with queued answers. Reconnection alone did not replay reports. A pairing revoked while the guest was disconnected remained revoked. Both expired answers retired at sequence zero.
 

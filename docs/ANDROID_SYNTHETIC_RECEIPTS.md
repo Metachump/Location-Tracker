@@ -21,7 +21,18 @@ Use **Confirmed synthetic receipt** below the manual controls. The separate fami
 2. Retry before 120 seconds from capture. Expect A at point 3. At age 90 seconds it should read Stale. At 120 seconds it should disappear even if the retry just succeeded.
 3. Use a fresh accepted pairing after expiry. Start a session, queue and send a report. Background and reopen the lab. The panel must stay empty. Repeat with receipt revocation, pairing revocation and sign-out, starting fresh pairings after terminal actions. Each must clear the panel. Starting any new receipt command also clears the previous preview.
 
-The server also limits the interval between reports. Once the previous server receipt has expired, a newly queued report cannot renew it. The lab can show a generic unavailable message and retain the queue. Revoke the receipt session to clear it and use a fresh pairing. The JVM tests use a fake transport and the real local outbox.
+### Receipt status and recovery
+
+| Message | What to do |
+|---|---|
+| Server revocation pending | The local queue is clear. A peer may still read the last sample until expiry. Reconnect, open the same account and pairing, and tap **Revoke receipt session** again. The account summary reads this warning from the saved journal. Reconnecting alone does not confirm revocation. |
+| Queued report expired or its capture time could not be verified | The lab discards the queued report and attempts revocation. Follow the pending warning if the server has not confirmed it. |
+| Receipt access denied | The server denied the publisher's own receipt read. Its lease may have expired or authorization may have changed. Check the pairing. If active, revoke the receipt session before starting a fresh pairing. |
+| Receipt revoked or session ended | Use a new pairing. A server-confirmed terminal receipt cannot be restarted in the same pairing. |
+
+To distinguish the expiry cases, start a receipt session on both emulators. Queue only on the first, wait 121 seconds, then try sending on the first. Queue and send a fresh report on the second. Expect local expiry on the first and access denial on the second. Revoke on the second. Attempt to restart both sessions and verify the ended-session guidance. Neither device should have a sendable report.
+
+To check persistent warnings, use fresh active sessions. Send on both, disconnect both, revoke locally and reconnect. Force-stop and reopen each lab, sign in and open the same pairing. Confirm the pending warning in each account summary. Try queuing another report. The warning should remain until explicit server confirmation. Confirm both revocations and verify the warnings disappear and peer reads fail.
 
 ## Two virtual Pixels
 

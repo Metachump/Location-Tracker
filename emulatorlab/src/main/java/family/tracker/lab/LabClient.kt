@@ -133,6 +133,7 @@ internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
             request("$base/groups/${groupId(id)}/testOutbox/${uid(a.uid)}", a, allowed = allowed)
         } catch (e: LabError) {
             if (e.status == 404) return null
+            if (e.status == 403) throw ReceiptAccessDenied()
             throw e
         }
         val f = fields(doc)
@@ -144,7 +145,8 @@ internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
     override fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
         val current = receipt(a, id, allowed)
         if (current != null) {
-            check(current.enabled && current.session == session.toString())
+            if (!current.enabled) throw ReceiptClosed()
+            check(current.session == session.toString())
             return
         }
         val f = JSONObject().put("session", text(session.toString()))
