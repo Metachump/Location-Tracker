@@ -1,12 +1,29 @@
 # PowerShell 7. Only for the signed-out debug lab on a Tracker35 emulator.
 param(
     [ValidatePattern('^emulator-[0-9]+$')][string]$Serial = 'emulator-5580',
-    [string]$Archive = (Join-Path $PSScriptRoot '../.gradle/monaco54/urban.pmtiles')
+    [string]$Archive,
+    [ValidateSet('Monaco','Alexandria14','Alexandria15')][string]$Region = 'Monaco'
 )
 $ErrorActionPreference = 'Stop'
-$expected = '61d9fb6f16e561d865cce0ec2bad6aa208f06ab5098b9401fce25508586acf0a'
+$nameByRegion = @{
+    Monaco = 'monaco.pmtiles'
+    Alexandria14 = 'alexandria-z14.pmtiles'
+    Alexandria15 = 'alexandria-z15.pmtiles'
+}
+$hashByRegion = @{
+    Monaco = '61d9fb6f16e561d865cce0ec2bad6aa208f06ab5098b9401fce25508586acf0a'
+    Alexandria14 = 'e63c1ce19be6fa243e07f26e19e144723a3563419928722d02497df8bafd83f6'
+    Alexandria15 = '9542ff55307f13eb5db73e2518008981e6692e33f921f1ff5c8848da4245eb83'
+}
+$archiveName = $nameByRegion[$Region]
+$expected = $hashByRegion[$Region]
+if (!$Archive) {
+    $relative = if ($Region -eq 'Monaco') { '../.gradle/monaco54/urban.pmtiles' }
+        else { "../.gradle/alexandria/$archiveName" }
+    $Archive = Join-Path $PSScriptRoot $relative
+}
 if ((Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash -ne $expected) {
-    throw 'Expected the reviewed Monaco extract.'
+    throw 'Expected the reviewed archive for the selected region.'
 }
 $adb = (Get-Command adb.exe -CommandType Application).Source
 $name = & $adb -s $Serial emu avd name
@@ -19,7 +36,7 @@ if ($LASTEXITCODE -or $location.Trim() -ne 'false') { throw 'Disable emulator lo
 $start = [Diagnostics.ProcessStartInfo]::new($adb)
 $start.UseShellExecute = $false
 $start.RedirectStandardInput = $true
-foreach ($arg in @('-s',$Serial,'exec-in',"run-as family.tracker.lab sh -c 'cat > files/monaco.tmp'")) {
+foreach ($arg in @('-s',$Serial,'exec-in',"run-as family.tracker.lab sh -c 'cat > files/$archiveName.tmp'")) {
     $start.ArgumentList.Add($arg)
 }
 $process = [Diagnostics.Process]::Start($start)
@@ -27,8 +44,16 @@ $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
 try { $stream.CopyTo($process.StandardInput.BaseStream) }
 finally { $stream.Dispose(); $process.StandardInput.Close() }
 if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0) { throw 'ADB transfer failed.' }
-$check = & $adb -s $Serial shell run-as family.tracker.lab sha256sum files/monaco.tmp
-if ($LASTEXITCODE -or ($check -split '\s+')[0] -ne $expected) { throw 'Device checksum mismatch.' }
-& $adb -s $Serial shell run-as family.tracker.lab mv files/monaco.tmp files/monaco.pmtiles
+$verified = $false
+for ($attempt = 0; $attempt -lt 10; $attempt++) {
+    $check = & $adb -s $Serial shell run-as family.tracker.lab sha256sum "files/${archiveName}.tmp"
+    if ($LASTEXITCODE -eq 0 -and (($check -join ' ').Trim() -split '\s+')[0] -eq $expected) {
+        $verified = $true
+        break
+    }
+    Start-Sleep -Milliseconds 200
+}
+if (!$verified) { throw 'Device checksum mismatch.' }
+& $adb -s $Serial shell run-as family.tracker.lab mv "files/${archiveName}.tmp" "files/$archiveName"
 if ($LASTEXITCODE) { throw 'Installation failed.' }
-Write-Output 'Verified Monaco archive installed. Open Explore Monaco offline in the signed-out lab.'
+Write-Output "Verified $Region archive installed."

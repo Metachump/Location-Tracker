@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Alexandria offline map evaluation — 2026-12-12
+The signed-out Android lab loaded both verified Alexandria extracts at 1.89 MB and 4.57 MB. Compared street detail, road lookup, four edge pans per archive and rough cold and warm opening times in airplane mode. Passed 156 Kotlin checks, six lab unit tests, 27 offline Node tests and debug lab assembly and lint. See docs/PHASE_5_4C_ALEXANDRIA.md for measurements and installation. Firebase integration, packet capture and physical Pixel measurements remain open.
+
 ## Phase 5.4B · Monaco sample
 Phase 5.4 merged as f725c68. The signed-out lab now supports one approved offline Protomaps sample. The file stays out of Git, CI and the APK. Android 15 offline rendering, road lookup, rotation, verified installation and missing/corrupt fallback passed. Both debug builds and lint passed (8 app and 9 lab warnings), as did 156 Kotlin, six lab unit and 27 offline Node checks. Firebase integration was not rerun locally. See docs/PHASE_5_4B_MONACO.md for measurements, licensing and remaining physical-device, coverage and network checks. No broader data source or real sharing approved.
 

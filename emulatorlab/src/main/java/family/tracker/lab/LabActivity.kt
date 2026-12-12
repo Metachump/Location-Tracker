@@ -86,12 +86,12 @@ class LabActivity : ComponentActivity() {
         label("Family Tracker — SYNTHETIC LAB",22f)
         label("Development Android emulator only. Never enter real credentials. No GPS access or real location data. Two-minute server lease; pause is confirmed only when acknowledged. SDK auth refreshes tokens; four-hour test session cap. Synthetic credentials only.")
         if(!supported) { label("Unsupported device: use an Android emulator. No connection attempted."); return }
-        for (label in listOf(R.string.street_open, R.string.monaco_open)) {
+        for (archive in listOf(null) + RegionalArchive.entries) {
             Button(this).apply {
-                setText(label)
+                setText(archive?.button ?: R.string.street_open)
                 setOnClickListener {
                     startActivity(Intent(this@LabActivity, StreetPreviewActivity::class.java)
-                        .putExtra(StreetPreviewActivity.REGIONAL, label == R.string.monaco_open))
+                        .putExtra(StreetPreviewActivity.REGIONAL, archive?.name))
                 }
                 streetPreviews.add(this)
                 actions.add(this)

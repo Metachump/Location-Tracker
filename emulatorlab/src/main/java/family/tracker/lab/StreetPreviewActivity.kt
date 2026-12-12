@@ -27,7 +27,8 @@ import kotlin.concurrent.thread
 /** Non-exported, signed-out lab screen. No identity, sharing state or location component. */
 class StreetPreviewActivity : Activity() {
     companion object { const val REGIONAL = "regional" }
-    private val regional by lazy { intent.getBooleanExtra(REGIONAL, false) }
+    private val archive by lazy { RegionalArchive.entries.firstOrNull { it.name == intent.getStringExtra(REGIONAL) } }
+    private val regional get() = archive != null
     private lateinit var surface: MapView
     private var map: MapLibreMap? = null
 
@@ -51,7 +52,7 @@ class StreetPreviewActivity : Activity() {
             root.addView(this)
         }
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
-        val heading = title(getString(if (regional) R.string.monaco_title else R.string.street_title), 21f)
+        val heading = title(getString(archive?.title ?: R.string.street_title), 21f)
         val status = title(getString(R.string.street_loading), 14f)
         val credit = title(getString(R.string.monaco_credit), 12f).apply { visibility = View.GONE }
         val frame = FrameLayout(this)
@@ -110,7 +111,7 @@ class StreetPreviewActivity : Activity() {
         surface.addOnDidFailLoadingMapListener {
             status.setText(R.string.street_unavailable)
         }
-        fun load(region: MonacoArchive.Region?, fallback: Int) {
+        fun load(region: RegionalArchive.Region?, fallback: Int) {
             if (isDestroyed || isFinishing) return
             val local = region != null
             if (local) {
@@ -133,19 +134,19 @@ class StreetPreviewActivity : Activity() {
                     // pinned extract using only relative offsets from its own bounds.
                     initialZoom = 14.6
                     origin = LatLng(
-                        region.south + (region.north - region.south) * 0.625,
-                        region.west + (region.east - region.west) * 0.385
+                        region.south + (region.north - region.south) * checkNotNull(archive).y,
+                        region.west + (region.east - region.west) * checkNotNull(archive).x
                     )
                     LatLngBounds.from(region.north, region.east, region.south, region.west)
                 } else LatLngBounds.from(edge, edge, -edge, -edge)
                 current.setLatLngBoundsForCameraTarget(bounds)
-                val style = if (local) MonacoArchive.style(filesDir) else FictionalStreets.style()
+                val style = if (local) checkNotNull(archive).style(filesDir) else FictionalStreets.style()
                 current.setStyle(Style.Builder().fromJson(style)) {
                     if (isDestroyed || isFinishing) return@setStyle
                     map = current
                     if (regional || state == null) center()
                     if (local) {
-                        surface.contentDescription = getString(R.string.monaco_description)
+                        surface.contentDescription = getString(R.string.regional_description)
                         status.setText(R.string.monaco_hint)
                         current.addOnCameraMoveStartedListener { status.setText(R.string.monaco_hint) }
                         current.addOnMapClickListener { position ->
@@ -166,10 +167,11 @@ class StreetPreviewActivity : Activity() {
             }
         }
         if (!regional) load(null, R.string.street_ready) else {
-            val archive = File(filesDir, MonacoArchive.NAME)
+            val selected = checkNotNull(archive)
+            val file = File(filesDir, selected.fileName)
             thread(name = "Verify public map") {
-                val region = runCatching { MonacoArchive.verify(archive) }.getOrNull()
-                val fallback = if (archive.exists()) R.string.monaco_invalid else R.string.monaco_missing
+                val region = runCatching { selected.verify(file) }.getOrNull()
+                val fallback = if (file.exists()) R.string.monaco_invalid else R.string.monaco_missing
                 runOnUiThread { load(region, fallback) }
             }
         }
