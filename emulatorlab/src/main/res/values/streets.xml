@@ -1,4 +1,10 @@
 <resources>
+    <string name="trial_empty">Synthetic markers: none</string>
+    <string name="trial_markers">Synthetic markers: %1$s</string>
+    <string name="trial_start">Show demo</string>
+    <string name="trial_pause">Pause B</string>
+    <string name="trial_expire">Expire</string>
+    <string name="trial_revoke">Revoke</string>
     <string name="alex14_title">Alexandria, VA · Zoom 14 archive</string>
     <string name="alex15_title">Alexandria, VA · Zoom 15 archive</string>
     <string name="monaco_open">Explore Monaco offline</string>

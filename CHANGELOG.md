@@ -1,5 +1,8 @@
 # Changelog
 
+## Alexandria synthetic marker trial
+- Added signed-out demo controls for showing, pausing, expiring and revoking fictional markers on both Alexandria archives. Verified the scenarios and background clearing on the offline Android 15 emulator.
+
 ## Alexandria offline map evaluation — 2026-12-12
 - Measured and structurally verified two public Alexandria extracts for an offline street-detail and storage comparison.
 - Added both pinned archives to the signed-out Android lab and verified offline road lookup, coverage edges and rough opening times on Tracker35.

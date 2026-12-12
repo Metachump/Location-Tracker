@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Alexandria synthetic markers
+Both signed-out Alexandria previews render fictional markers on MapLibre and clear them on pause, expiry, revocation and backgrounding. Android 15 offline checks passed for both archives. Passed 156 core checks, eight lab unit tests, 27 offline Node checks, debug build and lint (nine warnings). Live synthetic event wiring, Firebase integration, traffic capture and physical Pixel measurements remain open. No physical Pixel was attached.
+
 ## Alexandria offline map evaluation — 2026-12-12
 The signed-out Android lab loaded both verified Alexandria extracts at 1.89 MB and 4.57 MB. Compared street detail, road lookup, four edge pans per archive and rough cold and warm opening times in airplane mode. Passed 156 Kotlin checks, six lab unit tests, 27 offline Node tests and debug lab assembly and lint. See docs/PHASE_5_4C_ALEXANDRIA.md for measurements and installation. Firebase integration, packet capture and physical Pixel measurements remain open.
 
