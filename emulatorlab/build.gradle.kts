@@ -6,6 +6,8 @@ plugins {
 android {
     buildFeatures { compose = true }
     sourceSets["main"].java.srcDir("../shared-map/src/main/kotlin")
+    sourceSets["main"].java.srcDir("../regional-map/src/main/kotlin")
+    sourceSets["main"].res.srcDir("../regional-map/src/main/res")
     sourceSets["main"].assets.srcDir("../app/src/main/assets")
     namespace = "family.tracker.lab"
     compileSdk = 35

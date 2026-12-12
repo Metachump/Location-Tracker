@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Alexandria physical benchmark preparation
+Built a separate debug map benchmark with neither Internet nor location permission. It measures cold render timing and process PSS, and offers an unplugged five-minute charge-counter workload. Both archives passed three cold launches on Tracker35 and the plugged-in workload guard passed. No physical Pixel was visible to ADB. One device is available for the first physical comparison. See docs/ALEXANDRIA_PIXEL_BENCHMARK.md for setup and results.
+
 ## Live synthetic street map
 The foreground lab can show its existing authorized synthetic marker list on the pinned Alexandria zoom 15 archive. The final APK passed 15 checks on two Android 15 virtual Pixels using local Auth and Firestore, including peer pause, revocation and background closure. Both debug builds and lint passed (eight app warnings and nine lab warnings), along with 156 Kotlin checks, eight lab unit tests and 27 offline Node tests. Standalone Firebase integration, full lease and disconnect scenarios, traffic capture and physical Pixel metrics remain open. See docs/LIVE_SYNTHETIC_STREET_MAP.md.
 
