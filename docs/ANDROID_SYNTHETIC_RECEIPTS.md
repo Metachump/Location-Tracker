@@ -33,6 +33,29 @@ The server also limits the interval between reports. Once the previous server re
 
 For restart coverage, force-stop the owner after simulated loss. Sign in and reopen the pairing before retry. The owner's viewer challenge is intentionally gone, but the queued answer retains the guest's original challenge. The guest can still verify it until the original deadline. A failed proof check clears the viewer request. Superseded answers cannot be rebound. Revoke and use a fresh pairing if a stale queue blocks progress.
 
+## Network interruption and recovery
+
+Tested on merged commit `2b874ed` using two disposable Tracker35 Android 15 emulators and the local demo backend. Use a fresh accepted synthetic pairing for each scenario. Keep device Location off. Start receipt sessions on both. Use the **Confirmed synthetic receipt** panel and leave the legacy sharing stream off.
+
+On each affected virtual device enable airplane mode and disable both Wi-Fi and mobile data. Verify a TCP connection from the guest to the local Firestore emulator at `10.0.2.2:8080` fails. Restore the radios and verify the connection succeeds before testing recovery. Wait for the group listener to confirm authorization. Keep the other emulator online unless testing a simultaneous outage. The tests sampled Compose labels and authorized Firestore reads. They did not measure exact disconnect latency or inspect rendered pixels.
+
+### One publisher offline
+
+1. Request a peer sample on the viewer. On the publisher queue a peer answer, disconnect and try sending. Verify the panel is empty, the publisher receipt stays at sequence zero and the viewer cannot read it.
+2. Restore connectivity within the lease. Confirm the viewer still cannot read the receipt before tapping **Send or retry queued report**. Once accepted, tap **Show peer answer** on the viewer. Expect the same point as A on the publisher and B on the viewer.
+3. Disconnect the publisher again. Check the local panel clears. Tap **Revoke receipt session** and verify the pending message. The online viewer can still read the unchanged prior receipt until remote revocation or expiry.
+4. Reconnect and explicitly tap **Revoke receipt session** again. Verify a server confirmation, denied peer read, empty viewer panel and no active session on another send. Repeat with the roles reversed.
+
+Both directions passed. The owner published fictional point 3 and the guest published point 2. **Local clearing does not confirm remote revocation.** The lab does not automatically submit a pending revocation when connectivity returns.
+
+### Both devices offline with visible markers
+
+Complete a two-way exchange. Record the two receipt versions in memory, disconnect both devices and verify empty panels. Reconnect both without touching the controls. Both panels stayed empty and neither server version changed. Fresh requests, answers and sends restored both points. Then disconnect the guest, revoke the pairing from the owner and reconnect the guest. The guest reported a revoked pairing. Both panels stayed empty and a further send did not restore peer access.
+
+### Both devices offline beyond the lease
+
+Request and queue a peer answer on each device. Disconnect both before sending, try to send and verify both panels are empty. Remain offline for 121 seconds. Restore both connections and explicitly retry each send. Both reported expiry. Each publisher's receipt was disabled at sequence zero and the opposite member's read was denied. Neither queued sample was published.
+
 ## Retry freshness
 
 A queued report records Android's boot count and elapsed time in the same snapshot as its sequence and fictional slot. The wall capture value remains separate metadata. The lab requires the same boot and an elapsed age strictly below 120 seconds. It checks before the receipt request and again before the transport sends, so time spent renewing a token counts toward the limit.

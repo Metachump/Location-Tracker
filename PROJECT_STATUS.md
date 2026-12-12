@@ -1,5 +1,10 @@
 # Project status — 2026-12-12
 
+## Network interruption and reconnection
+PR #21 merged at 2b874ed. Four network scenarios passed on two Tracker35 virtual Pixels with Location off and local Auth/Firestore. Tested each publisher offline, both offline with markers and both offline for 121 seconds with queued answers. Reconnection alone did not replay reports. A pairing revoked while the guest was disconnected remained revoked. Both expired answers retired at sequence zero.
+
+Offline receipt revocation requires explicit confirmation after reconnection. Until then the last authorized receipt can remain readable within its lease. See docs/ANDROID_SYNTHETIC_RECEIPTS.md. This documentation-only step used the existing lab APK. Unit, lint, full backend regression and physical-device tests were not rerun. Next improve pending revocation and expired-session guidance before extending the receipt display to Alexandria.
+
 ## Android two-way synthetic receipt map
 Two read-only Tracker35 Android 15 virtual Pixels with Location off used distinct synthetic accounts and local Auth/Firestore. The receipt panel showed owner and guest at opposite fictional points on both devices. Simulated acknowledgment loss, retry, independent receipt revocation and pairing revocation passed. A separate process restart run recovered the original answer, cleared the backgrounded panel and verified stale then expired labels on the viewer. UI checks inspected Compose labels, not rendered pixels.
 
