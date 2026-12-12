@@ -29,6 +29,8 @@ test('outbox rejects session creation before acceptance and by a stranger', asyn
   const id = await createInvitation(a, b.uid);
   await denied(beginReceiptSession(a, id, randomUUID()));
   await setStatus(b, id, 'active');
+  await assert.rejects(getReceipt(a, id, a.uid), error => error.status === 404);
+  await denied(getReceipt(b, id, a.uid));
   await denied(beginReceiptSession(outsider, id, randomUUID()));
 });
 

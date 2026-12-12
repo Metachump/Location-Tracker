@@ -1,5 +1,8 @@
 # Changelog
 
+## Android synthetic receipt trial
+- Connected the durable outbox to the local receipt receiver with foreground controls for queueing, retry and revocation. Verified restart after a simulated lost acknowledgment and offline revocation followed by server confirmation.
+
 ## Synthetic receipt receiver
 - Tested idempotent retry, server expiry and terminal revocation in the local demo Auth and Firestore emulators. All 63 emulator and 27 offline Node checks passed. The Android publisher is unchanged.
 

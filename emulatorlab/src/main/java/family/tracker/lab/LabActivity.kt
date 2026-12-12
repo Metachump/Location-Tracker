@@ -38,6 +38,7 @@ class LabActivity : ComponentActivity() {
     private val sdkDelegate = lazy { LabSdk.get(applicationContext) }
     private val sdk by sdkDelegate
     private val client by lazy { LabClient(sdk) }
+    private val receiptTrial by lazy { ReceiptTrial(filesDir, client) }
     private val worker = LabSdk.worker
     private val main = Handler(Looper.getMainLooper())
     private val gate = SyntheticShareGate()
@@ -112,7 +113,18 @@ class LabActivity : ComponentActivity() {
         groupId=field("Invitation / group ID")
         action("Open group") { val id=groupId.text.toString().trim(); submit { check(!gate.isEnabled()); detachAll(); group=null; group=client.group(requireAccount(),id); "Group loaded" } }
         action("Accept invitation") { submit { val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"active"); group=client.group(a,g.id); "Invitation accepted" } }
-        action("Revoke pairing") { gate.stop(); invalidateDisplay(); submit { detachAll(); val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"revoked"); group=client.group(a,g.id); "Revoked on server" } }
+        action("Revoke pairing") { gate.stop(); invalidateDisplay(); submit {
+            detachAll()
+            val a = requireAccount()
+            val g = requireGroup()
+            val localReceiptCleared = runCatching { receiptTrial.revokeLocal(a, g) }.isSuccess
+            client.status(a, g.id, "revoked")
+            group = client.group(a, g.id)
+            if (localReceiptCleared) group?.takeIf { it.status == "revoked" }?.let {
+                runCatching { receiptTrial.revoke(a, it) { false } }
+            }
+            if (localReceiptCleared) "Revoked on server" else "Revoked on server. Local receipt storage unavailable"
+        } }
         label("Synthetic report cadence: 60s still, 30s walking, 15s driving. Foreground test only.")
         action("Stationary · 60 sec") { submit { cadence=SyntheticCadence.STILL; "Stationary cadence" } }
         action("Walking · 30 sec") { submit { cadence=SyntheticCadence.WALKING; "Walking cadence" } }
@@ -128,7 +140,26 @@ class LabActivity : ComponentActivity() {
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
-        action("Sign out") { gate.stop(); invalidateDisplay(); submit { detachAll(); val outcome=try { pauseServer() } catch(_:Exception) { "Pause not confirmed; lease expires" }; clearIdentity(); published=0; "$outcome; signed out" } }
+        action("Sign out") { gate.stop(); invalidateDisplay(); submit {
+            detachAll()
+            val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
+            val outcome = try { pauseServer() } catch (_: Exception) { "Pause not confirmed; lease expires" }
+            clearIdentity()
+            published = 0
+            "$outcome; $receipt; signed out"
+        } }
+        label("Synthetic durable receipt trial · one fictional slot · manual actions only")
+        action("Start receipt session") { receiptCommand(true) { a, g, allowed -> receiptTrial.begin(a, g, allowed) } }
+        action("Queue synthetic report") { receiptCommand(false) { a, g, _ -> receiptTrial.queue(a, g) } }
+        action("Send and simulate lost acknowledgment") {
+            receiptCommand(true) { a, g, allowed -> receiptTrial.send(a, g, true, allowed) }
+        }
+        action("Send or retry queued report") {
+            receiptCommand(true) { a, g, allowed -> receiptTrial.send(a, g, false, allowed) }
+        }
+        action("Revoke receipt session") {
+            receiptCommand(false) { a, g, allowed -> receiptTrial.revoke(a, g, allowed) }
+        }
         regionalButton = Button(this).apply {
             setText(R.string.live_regional_open)
             setOnClickListener { if (regionalOpen) closeRegionalMap() else openRegionalMap() }
@@ -153,6 +184,32 @@ class LabActivity : ComponentActivity() {
         submit { check(account==null); account=client.authenticate(e,p,register); listenerStarts=0; "Authenticated" }
     }
     private fun requireAccount() = checkNotNull(account) { "Sign in first" }
+    private fun revokeCurrentReceipt(): String {
+        val a = account ?: return "No receipt session"
+        val g = group ?: return "No receipt session"
+        return receiptTrial.revoke(a, g) { visible.get() && !destroyed }
+    }
+
+    private fun receiptCommand(
+        requireConfirmedGroup: Boolean,
+        operation: (Account, Group, () -> Boolean) -> String
+    ) {
+        val generation = viewGeneration.get()
+        val allowed = {
+            visible.get() && !destroyed && generation == viewGeneration.get()
+        }
+        submit {
+            try {
+                check(allowed())
+                val a = requireAccount()
+                val g = requireGroup()
+                check(!requireConfirmedGroup || (groupConfirmed && g.status == "active"))
+                operation(a, g, allowed)
+            } catch (_: Exception) {
+                "Receipt action unavailable. Any queued state was retained"
+            }
+        }
+    }
     private fun clearIdentity() {
         gate.stop(); detachAll(); account=null; group=null; lastSend=null
         if(sdkDelegate.isInitialized()) sdk.signOut()
@@ -161,6 +218,7 @@ class LabActivity : ComponentActivity() {
         val a=account ?: return false
         if (!labListenerExpired(SystemClock.elapsedRealtime(),a.authenticatedAt)) return false
         gate.stop()
+        runCatching { revokeCurrentReceipt() }
         try { pauseServer() } catch(_:Exception) { /* server lease remains the fallback */ }
         clearIdentity()
         return true
@@ -330,7 +388,14 @@ class LabActivity : ComponentActivity() {
                     } else {
                         group=g.copy(status=checkNotNull(status)); groupConfirmed=true
                         if(status=="active") { nextRetryAt=Long.MAX_VALUE; attachPeer() }
-                        else { gate.stop(); detachPeer(all = true); if(status=="revoked") detachAll() }
+                        else {
+                            gate.stop()
+                            detachPeer(all = true)
+                            if (status == "revoked") {
+                                runCatching { receiptTrial.revoke(a, g.copy(status = "revoked")) { false } }
+                                detachAll()
+                            }
+                        }
                     }
                 }
                 scheduleNext()
@@ -347,10 +412,17 @@ class LabActivity : ComponentActivity() {
         invalidateDisplay()
         worker.execute {
             detachAll()
+            val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
             val message=try { pauseServer() } catch(_:Exception) { "Local reports stopped. Server pause unconfirmed; last sample lease expires." }
             attachGroup(); scheduleNext()
             val text=snapshot()
-            main.post { if(!destroyed) { summary.text=text; result.text=message; pauseQueued=false; busy=false; actions.forEach { it.isEnabled=true } } }
+            main.post { if(!destroyed) {
+                summary.text = text
+                result.text = getString(R.string.lab_pause_result, message, receipt)
+                pauseQueued = false
+                busy = false
+                actions.forEach { it.isEnabled = true }
+            } }
         }
     }
     private fun finishOperation() { if(!pauseQueued) { busy=false; actions.forEach { it.isEnabled=true } } }

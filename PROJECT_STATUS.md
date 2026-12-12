@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Android synthetic receipt trial
+Connected the Android outbox to the demo receipt protocol through explicit foreground lab controls. Passed 18 Android emulator assertions including restart after simulated acknowledgment loss, unchanged receipt on retry, offline revocation and replay denial after reconnect. Passed four offline Android storage phases, 163 Kotlin checks, eight lab unit tests, 27 offline Node checks and all 63 Firebase emulator checks on standalone rerun. Both Android builds and lab lint passed with nine lab warnings. Production deployment and physical-device integration were outside this phase. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
+
 ## Synthetic receipt receiver
 Added a local emulator-only receipt protocol with one current fictional receipt per publisher and pairing. Exact retries preserve the server timestamp, changed payloads and other sessions are denied, and terminal revocation clears the sample. Passed all 63 local Firebase emulator tests (11 new) and 27 offline Node checks. The full 120-second server lease and concurrent revoke test passed. Android integration, Android build and physical tests were not run for this server-only phase. See docs/SYNTHETIC_RECEIPT_EMULATOR.md.
 

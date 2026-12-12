@@ -14,4 +14,4 @@ Run `npm run test:emulator` from `firebase`. The receipt tests cover exact retry
 
 Locally, all 63 Auth and Firestore emulator tests passed, including 11 new receipt tests. All 27 offline Node checks passed. The first test run observed an `ALREADY_EXISTS` response for a create-only session on a tombstoned path. The corrected test expects that response and verifies the tombstone is unchanged.
 
-Next integrate the Android journal and this receipt protocol in the debug lab. Recheck authorization on retry, coordinate pending revocation with in-flight operations and exercise process restart there before considering an actual-location transport.
+The debug lab now has a separate [Android receipt trial](ANDROID_SYNTHETIC_RECEIPTS.md) that connects this protocol to the local outbox.

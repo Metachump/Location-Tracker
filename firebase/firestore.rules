@@ -79,7 +79,8 @@ service cloud.firestore {
           && d.updatedAt == request.time;
       }
       allow get: if activeGroup(pairing())
-        && ((self() && (!resource.data.enabled || fresh(resource.data)))
+        && ((self() && (!exists(/databases/$(database)/documents/groups/$(groupId)/testOutbox/$(uid))
+                        || !resource.data.enabled || fresh(resource.data)))
             || (!self() && resource.data.enabled && resource.data.slot >= 0 && fresh(resource.data)));
       allow list, delete: if false;
       allow create: if self() && activeGroup(pairingAfter()) && validReceipt(request.resource.data)
