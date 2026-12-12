@@ -10,6 +10,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -21,6 +23,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import family.tracker.core.*
+
+// Leave room for scrolling beside the square map on short, wide displays.
+@Composable
+internal fun Modifier.previewMapSize(): Modifier {
+    val height = LocalWindowInfo.current.containerSize.height
+    val maxSide = with(LocalDensity.current) { (height * 0.6f).toDp() }
+    return fillMaxWidth().wrapContentWidth().widthIn(max = maxSide)
+        .fillMaxWidth().aspectRatio(1f)
+}
 
 private fun PreviewFreshness.label() = when(this) {
     PreviewFreshness.CURRENT -> "Current"
@@ -172,7 +183,7 @@ private fun PreviewMapCanvas(members: List<PreviewPresentation>, viewport: Previ
     val road=if(dark) Color(0xFF65736E) else Color.White
     val water=if(dark) Color(0xFF315C71) else Color(0xFFB5D8EA)
     val description = members.joinToString(". ",prefix="Fictional map. ") { "${it.member.label()}: ${it.freshness.label()}" }
-    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription=description }.pointerInput(members,viewport) {
+    Canvas(Modifier.previewMapSize().semantics { contentDescription=description }.pointerInput(members,viewport) {
         detectTapGestures { tap ->
             if(size.width>0 && size.height>0) previewHitTest(members,viewport,tap.x.toDouble()/size.width,tap.y.toDouble()/size.height, (26.dp.toPx()/size.width).toDouble())?.let(onSelect)
         }

@@ -51,7 +51,7 @@ internal fun GeographicMapCanvas(markers: List<GeoMarker>, camera: GeoCamera, se
     val currentSelect by rememberUpdatedState(onSelect)
     val currentGesture by rememberUpdatedState(onGesture)
     val description="Offline geographic overview. Fictional markers: "+markers.joinToString { "Person ${it.member.name}, ${if(it.stale) "stale" else "current"}" }
-    Canvas(Modifier.fillMaxWidth().aspectRatio(1f).semantics { contentDescription=description }
+    Canvas(Modifier.previewMapSize().semantics { contentDescription=description }
         .pointerInput(Unit) {
             detectTransformGestures(panZoomLock=true) { centroid,pan,zoom,_ ->
                 if(size.width>0 && size.height>0 && zoom.isFinite() && zoom>0f) {

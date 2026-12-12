@@ -47,3 +47,10 @@
 - Added 25 Kotlin checks; existing backend and tracking interfaces remain unchanged. No external tiles, billing, GPS uploads or new permissions.
 
 Recovery verification on 2026-12-11 confirmed GitHub and local main at c56ebfd. All 12 recovered files matched their patch hashes. Git whitespace and reverse application checks passed. All 289 outline rings passed closure, minimum size and coordinate bounds checks. The 144 Kotlin and 27 Node results above are historical. Kotlin, Java, Node and Gradle were unavailable here. Rerun core, Node, Android build/lint and Firebase emulator tests in CI before acceptance, then test gestures on Android.
+
+## Phase 5.2 validation — 2026-12-11
+PR #8 merged as ad7b7d5. Validation of 7a50592d follows. Local checks passed for all 27 offline Node tests, 289 outline rings and Git whitespace. GitHub Actions push runs 48905336361, 48905336370 and 48905336415 passed 144 Kotlin checks, 27 offline Node tests, 52 Auth/Firestore emulator tests, the synthetic pairing demo and debug build/lint for both Android modules. The Node results overlap. Local emulator testing followed SDK installation.
+
+## Phase 5.2 emulator follow-up — 2026-12-11
+- Capped geographic and fictional map sizes on wide windows so users can scroll beside them. Checked portrait, small-display and dark landscape layouts on Android 15.
+- Local debug build, 144 Kotlin checks and lint passed (8 existing warnings). Pinch, TalkBack, detailed accuracy ring inspection, physical device acceptance remain open.
