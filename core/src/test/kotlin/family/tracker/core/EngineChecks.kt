@@ -51,5 +51,6 @@ fun main() {
     labResourceChecks(::test)
     labListenerChecks(::test)
     familyMapPreviewChecks(::test)
+    geographicMapChecks(::test)
     println("$count checks passed")
 }
