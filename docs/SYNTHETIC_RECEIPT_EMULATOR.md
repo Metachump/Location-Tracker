@@ -8,6 +8,14 @@ The client first reads the current receipt. It confirms an identical retry witho
 
 Revocation writes a terminal tombstone, clearing both the slot and capture value. It can occur after expiry. A repeat request for a confirmed tombstone succeeds without writing again. The pairing-level revocation blocks the whole receipt path. This prototype intentionally does not reopen tombstoned documents in the same pairing.
 
+## Viewer challenges in the local emulator
+
+The Node trial uses one testChallenges document per publisher in an active pairing. Only the other member can issue a fresh random request. Replacing it requires a different nonce and a five-second wait. A viewer must start its own elapsed timer before sending the request and discard the timer on authorization loss or backgrounding.
+
+The publisher reads the request and its active session before invoking the fictional capture callback. The answer commits the next receipt and the matching challenge proof together, with version preconditions on both. Firestore checks the receipt sequence before and after the commit. The proof retains the original request time and references the session and sequence without copying the slot. A viewer reads the receipt then the proof and checks the expected nonce and receipt identity. Both must still be authorized and fresh. A changed receipt or revoked session invalidates the proof.
+
+This proves a new commit followed the challenge. Firestore cannot prove when a client captured a sample. The Android adapter must persist the original nonce with a newly captured report, never relabel a queued report, and enforce the viewer's elapsed deadline even after a retry. The legacy receipt read path remains available for existing tests. No challenge responses are connected to the Android map yet.
+
 ## Acceptance
 
 Run `npm run test:emulator` from `firebase`. The receipt tests cover exact retry, unchanged timestamp, concurrent duplicate attempts, changed and skipped sequences, schema boundaries, unrelated users, peer read-only access, revocation racing with a write, and real-time expiry. The normal offline Node checks and the earlier emulator tests remain in the suite.

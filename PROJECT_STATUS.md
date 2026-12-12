@@ -1,5 +1,10 @@
 # Project status — 2026-12-12
 
+## Local peer challenge protocol
+PR #20 merged at f51b7ab. The demo Firestore rules and Node client now bind a viewer request to a new receipt in one atomic commit. All 68 emulator tests in the full run passed, including real-time expiry. The additional bidirectional test passed separately, as did 27 offline Node tests. No Android builds, two-device UI or physical tests ran in this backend step.
+
+Next bind the original request to a newly queued Android report and test restart, supersession and expiry before rendering peer markers. The server proves commit ordering only. Capture ordering still depends on the publisher. Expired-session recovery remains open.
+
 ## Sender emulator verification and peer freshness model
 Tracker35 with Location off and local Auth/Firestore passed sender UI label checks for lost acknowledgment, retry at point 3, stale after 90 seconds, disappearance after 120 seconds, background/return, receipt revoke, pairing revoke and sign-out. Sending again after server expiry failed with a generic unavailable message. Fresh pairings worked. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## Emulator peer challenges
+- Added a local two-way request and receipt trial with atomic responses, version checks and revocation tests. Verified 68 emulator checks plus one separate bidirectional test and 27 offline checks. Android integration remains pending.
+
 ## Synthetic receipt verification and peer freshness
 - Verified sender panel expiry and clearing on Tracker35. Documented the expired-session limitation. Added a viewer-side challenge model and four core checks for retry deadlines, mismatches, authorization loss and clock rollback. Peer transport remains pending.
 
