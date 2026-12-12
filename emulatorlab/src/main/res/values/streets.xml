@@ -1,4 +1,11 @@
 <resources>
+    <string name="monaco_open">Explore Monaco offline</string>
+    <string name="monaco_title">Monaco · Offline preview</string>
+    <string name="monaco_credit">Protomaps · © OpenStreetMap contributors · ODbL\nopenstreetmap.org/copyright</string>
+    <string name="monaco_hint">Tap a road to see its name · No GPS</string>
+    <string name="monaco_missing">Monaco archive missing. Showing fictional streets.</string>
+    <string name="monaco_invalid">Archive verification failed. Showing fictional streets.</string>
+    <string name="monaco_description">Offline map of Monaco. No device or member locations.</string>
     <string name="street_open">Explore fictional streets offline</string>
     <string name="street_title">Fictional streets</string>
     <string name="street_loading">Loading local map…</string>
