@@ -1,5 +1,15 @@
 # Project status — 2026-12-12
 
+## Android two-way synthetic receipt map
+Two read-only Tracker35 Android 15 virtual Pixels with Location off used distinct synthetic accounts and local Auth/Firestore. The receipt panel showed owner and guest at opposite fictional points on both devices. Simulated acknowledgment loss, retry, independent receipt revocation and pairing revocation passed. A separate process restart run recovered the original answer, cleared the backgrounded panel and verified stale then expired labels on the viewer. UI checks inspected Compose labels, not rendered pixels.
+
+Passed 173 core checks, 12 Android lab tests, lab debug assembly and lint (zero errors, nine warnings). The backend suite was not repeated for this Android-only integration. Physical phones and production services were outside scope. Next test connectivity loss and supersession across devices, improve expired-session recovery and evaluate connecting the separate Alexandria overlay. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
+
+## Local peer challenge protocol
+PR #20 merged at f51b7ab. The demo Firestore rules and Node client now bind a viewer request to a new receipt in one atomic commit. All 68 emulator tests in the full run passed, including real-time expiry. The additional bidirectional test passed separately, as did 27 offline Node tests. No Android builds, two-device UI or physical tests ran in this backend step.
+
+Next bind the original request to a newly queued Android report and test restart, supersession and expiry before rendering peer markers. The server proves commit ordering only. Capture ordering still depends on the publisher. Expired-session recovery remains open.
+
 ## Sender emulator verification and peer freshness model
 Tracker35 with Location off and local Auth/Firestore passed sender UI label checks for lost acknowledgment, retry at point 3, stale after 90 seconds, disappearance after 120 seconds, background/return, receipt revoke, pairing revoke and sign-out. Sending again after server expiry failed with a generic unavailable message. Fresh pairings worked. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
 

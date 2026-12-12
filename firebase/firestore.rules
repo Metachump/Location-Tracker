@@ -94,6 +94,39 @@ service cloud.firestore {
                 && request.resource.data.seq == resource.data.seq + 1 && request.resource.data.slot >= 0
                 && (resource.data.seq == 0 || request.time >= resource.data.updatedAt + duration.value(5, 's'))));
     }
+    // One current challenge per publisher. Only the opposite member may issue it.
+    match /groups/{groupId}/testChallenges/{uid} {
+      function groupPath() { return /databases/$(database)/documents/groups/$(groupId); }
+      function receiptPath() { return /databases/$(database)/documents/groups/$(groupId)/testOutbox/$(uid); }
+      function paired(g) { return activeGroup(g) && uid in [g.ownerUid, g.inviteeUid]; }
+      function issue(d) {
+        return request.auth.uid != uid && d.keys().hasOnly(['nonce','updatedAt'])
+          && d.nonce is string && d.nonce.matches('^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$')
+          && d.updatedAt == request.time;
+      }
+      function matchesReceipt(d, r) {
+        return r.enabled && fresh(r) && r.slot >= 0 && d.session == r.session
+          && d.seq == r.seq;
+      }
+      function answer(d) {
+        let before = get(receiptPath()).data;
+        let after = getAfter(receiptPath()).data;
+        return request.auth.uid == uid && fresh(resource.data) && !('seq' in resource.data)
+          && d.keys().hasOnly(['nonce','updatedAt','session','seq'])
+          && d.nonce == resource.data.nonce && d.updatedAt == resource.data.updatedAt
+          && d.seq is int && before.enabled && after.seq == before.seq + 1
+          && matchesReceipt(d, after);
+      }
+      allow create: if paired(getAfter(groupPath()).data) && issue(request.resource.data);
+      allow update: if paired(getAfter(groupPath()).data)
+        && ((issue(request.resource.data) && request.resource.data.nonce != resource.data.nonce
+             && request.time >= resource.data.updatedAt + duration.value(5, 's'))
+            || answer(request.resource.data));
+      allow get: if paired(get(groupPath()).data) && fresh(resource.data)
+        && (('seq' in resource.data && matchesReceipt(resource.data, get(receiptPath()).data))
+            || (!('seq' in resource.data) && request.auth.uid == uid));
+      allow list, delete: if false;
+    }
     // Actual location, telemetry, history and user profiles remain denied.
     match /{document=**} { allow read, write: if false; }
   }

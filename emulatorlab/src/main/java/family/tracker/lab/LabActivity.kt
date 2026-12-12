@@ -49,6 +49,7 @@ class LabActivity : ComponentActivity() {
     private var receiptRefresh: Runnable? = null
     private val worker = LabSdk.worker
     private val main = Handler(Looper.getMainLooper())
+    private val receiptPeer = PeerReceiptView(main)
     private val gate = SyntheticShareGate()
     private val visible = AtomicBoolean(false)
     private var busy = false // UI thread only
@@ -156,8 +157,35 @@ class LabActivity : ComponentActivity() {
             published = 0
             "$outcome; $receipt; signed out"
         } }
-        label("Synthetic durable receipt trial · one fictional slot · manual actions only")
+        label("Synthetic receipt map · manual requests and fictional answers")
         action("Start receipt session") { receiptCommand(true) { a, g, allowed -> receiptTrial.begin(a, g, allowed) } }
+        action("Request peer sample") {
+            val nonce = receiptPeer.begin()
+            receiptCommand(true, clearSender = false) { a, g, allowed ->
+                client.challengePeer(a, g, nonce, allowed)
+                "Peer sample requested. Ask the other emulator to queue and send its answer"
+            }
+        }
+        action("Queue peer answer") {
+            receiptCommand(true) { a, g, allowed ->
+                receiptTrial.queue(a, g) { client.pendingChallenge(a, g, allowed) }
+            }
+        }
+        action("Show peer answer") {
+            val request = receiptPeer.nonce
+            receiptCommand(true, clearSender = false) { a, g, allowed ->
+                if (request == null) return@receiptCommand "Request a fresh peer sample first"
+                val publisher = g.peer(a.uid)
+                val expected = try {
+                    client.proof(a, g.id, publisher, request, allowed).also { check(reserveListener()) }
+                } catch (_: Exception) {
+                    main.post { if (receiptPeer.nonce == request) receiptPeer.clear() }
+                    return@receiptCommand "No verified peer answer. Request a new sample before trying again"
+                }
+                main.post { receiptPeer.watch(sdk.db, g.id, publisher, request, expected, allowed) }
+                "Checking the peer receipt against the server"
+            }
+        }
         action("Queue synthetic report") { receiptCommand(false) { a, g, _ -> receiptTrial.queue(a, g) } }
         action("Send and simulate lost acknowledgment") {
             sendReceipt(true)
@@ -170,7 +198,7 @@ class LabActivity : ComponentActivity() {
         }
         root.addView(ComposeView(this).apply {
             isSaveEnabled = false
-            setContent { MaterialTheme { LabMapPanel(receiptMarkers.value, receipt = true) } }
+            setContent { MaterialTheme { LabMapPanel(receiptMarkers.value + receiptPeer.markers.value, receipt = true) } }
         })
         regionalButton = Button(this).apply {
             setText(R.string.live_regional_open)
@@ -237,9 +265,10 @@ class LabActivity : ComponentActivity() {
 
     private fun receiptCommand(
         requireConfirmedGroup: Boolean,
+        clearSender: Boolean = true,
         operation: (Account, Group, () -> Boolean) -> String
     ) {
-        clearReceiptMap()
+        if (clearSender) clearReceiptMap()
         val generation = viewGeneration.get()
         val allowed = {
             visible.get() && !destroyed && generation == viewGeneration.get()
@@ -287,6 +316,7 @@ class LabActivity : ComponentActivity() {
     }
     private fun invalidateDisplay() {
         viewGeneration.incrementAndGet()
+        receiptPeer.clear()
         clearReceiptMap()
         map.clear()
         renderMap()
@@ -347,6 +377,7 @@ class LabActivity : ComponentActivity() {
         main.post {
             if (!destroyed && generation == viewGeneration.get()) {
                 if (all) {
+                    receiptPeer.clear()
                     clearReceiptMap()
                     map.clear()
                 } else map.hidePeer()

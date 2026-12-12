@@ -4,7 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {
   signUp, syntheticCredentials, createInvitation, setStatus, commit,
-  receiptWrite, beginReceiptSession, getReceipt, sendReceipt, revokeReceiptSession
+  receiptWrite, beginReceiptSession, getReceipt, sendReceipt, revokeReceiptSession,
+  issueChallenge, getChallenge, prepareAnswer, answerWrites, sendAnswer, readAnswer
 } from '../client.mjs';
 
 let a, b, outsider;
@@ -124,10 +125,97 @@ test('outbox rejects fields outside the fictional receipt schema', async () => {
   await denied(commit(a, [write]));
 });
 
+async function challenged() {
+  const {id, report} = await setup();
+  const nonce = randomUUID();
+  await issueChallenge(b, id, a.uid, nonce);
+  const answer = await prepareAnswer(a, id, report.session, () => ({slot:2, capturedWallMs:1000}));
+  return {id, nonce, answer};
+}
+
+test('bidirectional challenges isolate publisher revocation until pairing ends', async () => {
+  const id = await createInvitation(a, b.uid);
+  await setStatus(b, id, 'active');
+  async function exchange(publisher, viewer, slot) {
+    const session = randomUUID(), nonce = randomUUID();
+    await beginReceiptSession(publisher, id, session);
+    await issueChallenge(viewer, id, publisher.uid, nonce);
+    const answer = await prepareAnswer(publisher, id, session, () => ({slot, capturedWallMs:1000}));
+    await sendAnswer(publisher, answer);
+    const read = () => readAnswer(viewer, id, publisher.uid, nonce);
+    assert.equal((await read()).fields.slot.integerValue, String(slot));
+    return {read, session};
+  }
+  const [one, two] = await Promise.all([exchange(a, b, 1), exchange(b, a, 2)]);
+  await revokeReceiptSession(a, id, one.session);
+  await denied(one.read());
+  assert.equal((await two.read()).fields.slot.integerValue, '2');
+  await setStatus(a, id, 'revoked');
+  await denied(two.read());
+});
+
+test('challenge issuance requires the opposite active participant', async () => {
+  const id = await createInvitation(a, b.uid);
+  await denied(issueChallenge(b, id, a.uid, randomUUID()));
+  await setStatus(b, id, 'active');
+  await denied(issueChallenge(a, id, a.uid, randomUUID()));
+  await denied(issueChallenge(outsider, id, a.uid, randomUUID()));
+  await denied(issueChallenge(b, id, outsider.uid, randomUUID()));
+  await denied(issueChallenge(b, id, a.uid, 'invalid'));
+});
+
+test('challenge confirms one atomic answer without refreshing timestamps on retry', async () => {
+  const {id, nonce, answer} = await challenged();
+  await denied(getChallenge(outsider, id, a.uid));
+  await denied(getChallenge(b, id, a.uid));
+  const issued = await getChallenge(a, id, a.uid);
+  assert.equal(await sendAnswer(a, answer), 'accepted');
+  const first = await readAnswer(b, id, a.uid, nonce);
+  assert.equal(first.fields.slot.integerValue, '2');
+  assert.equal(await sendAnswer(a, answer), 'already-accepted');
+  assert.equal((await readAnswer(b, id, a.uid, nonce)).updateTime, first.updateTime);
+  const response = await getChallenge(b, id, a.uid);
+  assert.deepEqual(response.fields.updatedAt, issued.fields.updatedAt);
+  assert.equal(response.fields.slot, undefined);
+  await assert.rejects(readAnswer(b, id, a.uid, randomUUID()), /Unmatched/);
+  await assert.rejects(sendAnswer(a, {...answer, report:{...answer.report, slot:1}}));
+  await denied(getChallenge(outsider, id, a.uid));
+  await revokeReceiptSession(a, id, answer.report.session);
+  await denied(getChallenge(b, id, a.uid));
+});
+
+test('challenge rejects forged nonce, standalone answer and previously committed sample', async () => {
+  const {id, answer} = await challenged();
+  await denied(commit(a, answerWrites({...answer, nonce:randomUUID()})));
+  const [, proof] = answerWrites(answer);
+  await denied(commit(a, [proof]));
+  assert.equal((await getReceipt(a, id, a.uid)).fields.seq.integerValue, '0');
+  await sendReceipt(a, id, answer.report);
+  await denied(commit(a, [proof]));
+  await denied(getChallenge(b, id, a.uid));
+});
+
+test('pairing revocation blocks pending challenge and response', async () => {
+  const {id, answer} = await challenged();
+  await setStatus(b, id, 'revoked');
+  await denied(getChallenge(a, id, a.uid));
+  await denied(sendAnswer(a, answer));
+});
+
+test('replacement invalidates an in-flight answer without consuming the sequence', async () => {
+  const {id, answer} = await challenged();
+  await delay(5100);
+  await issueChallenge(b, id, a.uid, randomUUID());
+  await assert.rejects(sendAnswer(a, answer));
+  assert.equal((await getReceipt(a, id, a.uid)).fields.seq.integerValue, '0');
+});
+
 test('outbox lease expiry blocks replay but still permits explicit revocation', {timeout:150_000}, async () => {
+  const pending = await challenged();
   const {id, report} = await setup();
   await sendReceipt(a, id, report);
   await delay(121_000);
+  await denied(getChallenge(a, pending.id, a.uid));
   await denied(getReceipt(b, id, a.uid));
   await denied(sendReceipt(a, id, report));
   assert.equal(await revokeReceiptSession(a, id, report.session), 'revoked');

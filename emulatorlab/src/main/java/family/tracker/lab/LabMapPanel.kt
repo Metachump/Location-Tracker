@@ -19,7 +19,7 @@ internal fun LabMapPanel(markers: List<GeoMarker>, receipt: Boolean = false) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (receipt) "Confirmed synthetic receipt" else "Synthetic family map",
                 style = MaterialTheme.typography.titleLarge)
-            Text(if (receipt) "A · This emulator only" else "A · This emulator    B · Paired emulator")
+            Text("A · This emulator    B · Paired emulator")
             if (markers.isEmpty()) {
                 Text("No confirmed samples. Only active, server-confirmed fictional points appear here.")
                 return@Column

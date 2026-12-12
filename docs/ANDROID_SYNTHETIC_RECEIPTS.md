@@ -1,6 +1,6 @@
 # Android synthetic receipt trial
 
-The emulator-only lab connects the local synthetic journal to the demo receipt path. The existing cadence controls and family map still use their original publishing path. Receipt trials use a fixed fictional slot and never access location APIs.
+The emulator-only lab connects the local synthetic journal to the demo receipt path. The existing cadence controls and family map still use their original publishing path. Receipt trials use fictional slots and never access location APIs.
 
 ## Run the trial
 
@@ -15,7 +15,7 @@ The server trial accepts one session per publisher and pairing. Use a fresh test
 
 ## Sender map acceptance
 
-Use **Confirmed synthetic receipt** below the manual controls. The separate family map and Alexandria overlay still show the original sharing stream. This panel adds no network calls.
+Use **Confirmed synthetic receipt** below the manual controls. The separate family map and Alexandria overlay still show the original sharing stream. Only explicit peer actions initiate peer requests and receipt monitoring.
 
 1. Start a fresh session and queue a report. Verify the receipt panel stays empty after **Send and simulate lost acknowledgment**.
 2. Retry before 120 seconds from capture. Expect A at point 3. At age 90 seconds it should read Stale. At 120 seconds it should disappear even if the retry just succeeded.
@@ -23,11 +23,15 @@ Use **Confirmed synthetic receipt** below the manual controls. The separate fami
 
 The server also limits the interval between reports. Once the previous server receipt has expired, a newly queued report cannot renew it. The lab can show a generic unavailable message and retain the queue. Revoke the receipt session to clear it and use a fresh pairing. The JVM tests use a fake transport and the real local outbox.
 
-### Peer freshness proposal
+## Two virtual Pixels
 
-PeerReceiptTrial implements only the viewer's in-memory policy. It is disconnected from Firebase and the UI. Each challenge accepts one response identity and slot. An identical retry retains the original deadline. An invalid response clears the challenge. The transport must bind the expected pairing, publisher and session, and the publisher must never attach a new challenge to an existing queued sample.
+1. With device Location off, open the same accepted demo pairing on two emulators using distinct synthetic accounts. On both, tap **Start receipt session** then **Request peer sample**. This starts each viewer's 120-second elapsed timer.
+2. On both, tap **Queue peer answer** after both requests succeed. The publisher reads the request before capture. The journal stores the nonce, document version, boot and elapsed capture time together. A pending report cannot be reassigned. **Queue synthetic report** remains a separate sender-only test.
+3. On the owner, tap **Send and simulate lost acknowledgment**. Its own panel stays empty. On the guest, tap **Send or retry queued report**. Retry on the owner before expiry. The publisher checks the existing receipt and proof on duplicate delivery.
+4. After both sends succeed, tap **Show peer answer** on each. Expect A at point 3 and B at point 2 on the owner, with the points reversed on the guest. A is always the local emulator. The viewer verifies the proof and starts a budgeted foreground listener on the paired publisher's receipt. Only a server snapshot matching the session and sequence can display B.
+5. Tap **Revoke receipt session** on the owner. Only point 2 should remain on both. Tap **Revoke pairing** on the guest. Both panels should clear.
 
-Keep peer receipts hidden until capture age can be bounded. For a foreground trial, the viewer could start a monotonic timer before issuing a unique challenge. The publisher would read the challenge before queuing a new sample and bind its identifier to the immutable report. The viewer would accept only an authorized matching response within the original timer, with no extension on retries. Reject cached responses, expired or superseded challenges and any response after backgrounding or revocation. Test the rule changes on local emulators before connecting the peer map. Server write time alone cannot bound the time spent queued.
+For restart coverage, force-stop the owner after simulated loss. Sign in and reopen the pairing before retry. The owner's viewer challenge is intentionally gone, but the queued answer retains the guest's original challenge. The guest can still verify it until the original deadline. A failed proof check clears the viewer request. Superseded answers cannot be rebound. Revoke and use a fresh pairing if a stale queue blocks progress.
 
 ## Retry freshness
 

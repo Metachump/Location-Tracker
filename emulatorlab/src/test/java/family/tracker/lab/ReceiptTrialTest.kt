@@ -34,6 +34,24 @@ class ReceiptTrialTest {
         queue(account, group)
     }
 
+    @Test fun answerKeepsOriginalChallengeAndCaptureAcrossReopen() {
+        val request = SyntheticChallenge(UUID.randomUUID(), "version-one")
+        val trial = ReceiptTrial(directory.root, transport) { now }
+        trial.begin(account, group) { true }
+        trial.queue(account, group) {
+            now = now.copy(elapsedMs = 500)
+            request
+        }
+        val reopened = ReceiptTrial(directory.root, transport) { now }
+        reopened.queue(account, group) { error("Cannot relabel a queued report") }
+        reopened.send(account, group, true, { true }) { _, _, _ -> error("Unconfirmed") }
+        val original = checkNotNull(transport.saved)
+        check(original.challenge == request && original.captureClock == now)
+        now = now.copy(elapsedMs = 600)
+        trial.send(account, group, false, { true }) { _, _, captured -> check(captured == 500L) }
+        check(transport.saved == original)
+    }
+
     @Test fun lostReplyOnlyDisplaysOnConfirmedRetry() {
         queued().send(account, group, true, { visible }) { _, _, _ -> error("Unconfirmed") }
         now = now.copy(elapsedMs = 119_100)

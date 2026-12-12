@@ -84,6 +84,63 @@ export async function writeShare(actor,id,enabled,slot,previous=null) {
 
 // A separate demo-only receiver. Existing share publications never use this path.
 const receiptPath = (id, uid) => shareName(id, uid).replace('/testShares/', '/testOutbox/');
+const challengePath = (id, uid) => shareName(id, uid).replace('/testShares/', '/testChallenges/');
+
+export function issueChallenge(viewer, id, publisher, nonce) {
+  return commit(viewer, [{
+    update:{name:challengePath(id, publisher), fields:{nonce:str(nonce)}},
+    updateTransforms:[{fieldPath:'updatedAt', setToServerValue:'REQUEST_TIME'}]
+  }]);
+}
+
+export function getChallenge(actor, id, publisher) {
+  return request(BASE + challengePath(id, publisher).slice(RESOURCE.length), {token:actor.token});
+}
+
+// Only capture a new fictional sample after reading the outstanding request.
+export async function prepareAnswer(actor, id, session, capture) {
+  const challenge = await getChallenge(actor, id, actor.uid);
+  if (challenge.fields.seq) throw new Error('Challenge already answered');
+  const previous = await getReceipt(actor, id, actor.uid);
+  if (!previous.fields.enabled.booleanValue || previous.fields.session.stringValue !== session)
+    throw new Error('Inactive receipt session');
+  const {slot, capturedWallMs} = capture();
+  const sequence = Number(previous.fields.seq.integerValue) + 1;
+  const report = Object.freeze({session, sequence, slot, capturedWallMs});
+  return Object.freeze({id, publisher:actor.uid, nonce:challenge.fields.nonce.stringValue,
+    version:challenge.updateTime, previous:previous.updateTime, report});
+}
+
+export function answerWrites(answer) {
+  const {id, publisher, report:r} = answer;
+  return [
+    receiptWrite(id, publisher, r.session, true, r.sequence, r.slot, r.capturedWallMs, answer.previous),
+    {update:{name:challengePath(id, publisher), fields:{nonce:str(answer.nonce), session:str(r.session), seq:{integerValue:String(r.sequence)}}},
+      updateMask:{fieldPaths:['nonce','session','seq']}, currentDocument:{updateTime:answer.version}}
+  ];
+}
+
+export async function readAnswer(actor, id, publisher, nonce) {
+  const receipt = await getReceipt(actor, id, publisher);
+  const challenge = await getChallenge(actor, id, publisher);
+  if (challenge.fields.nonce.stringValue !== nonce || !receipt.fields.enabled.booleanValue ||
+      challenge.fields.session?.stringValue !== receipt.fields.session.stringValue ||
+      challenge.fields.seq?.integerValue !== receipt.fields.seq.integerValue)
+    throw new Error('Unmatched challenge response');
+  return receipt;
+}
+
+export async function sendAnswer(actor, answer) {
+  if (actor.uid !== answer.publisher) throw new Error('Wrong publisher');
+  try {
+    await commit(actor, answerWrites(answer));
+    return 'accepted';
+  } catch (error) {
+    const receipt = await readAnswer(actor, answer.id, actor.uid, answer.nonce).catch(() => null);
+    if (receipt && matchesReport(receipt, answer.report)) return 'already-accepted';
+    throw error;
+  }
+}
 export function getReceipt(actor, id, uid) {
   const path = receiptPath(id, uid).slice(RESOURCE.length);
   return request(BASE + path, {token:actor?.token});
