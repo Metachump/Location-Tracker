@@ -19,6 +19,8 @@ jobs:
           gradle-version: '8.11.1'
       - name: Test, compile and lint synthetic lab
         run: gradle --no-daemon :emulatorlab:testDebugUnitTest :emulatorlab:assembleDebug :emulatorlab:lintDebug
+      - name: Compile and lint offline map benchmark
+        run: gradle --no-daemon :mapbenchmark:assembleDebug :mapbenchmark:lintDebug
       - name: Verify packaged lab permissions
         run: |
           apk=emulatorlab/build/outputs/apk/debug/emulatorlab-debug.apk
@@ -28,10 +30,25 @@ jobs:
             echo "The synthetic lab must have no location permissions."
             exit 1
           fi
+      - name: Verify packaged benchmark permissions
+        run: |
+          apk=mapbenchmark/build/outputs/apk/debug/mapbenchmark-debug.apk
+          permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_(COARSE|FINE|BACKGROUND)_LOCATION)' <<< "$permissions"; then
+            echo "The offline map benchmark must have no Internet or location permission."
+            exit 1
+          fi
       - name: Upload synthetic-only APK
         uses: actions/upload-artifact@v6
         with:
           name: family-tracker-synthetic-lab
           path: emulatorlab/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload offline map benchmark APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: family-tracker-offline-map-benchmark
+          path: mapbenchmark/build/outputs/apk/debug/mapbenchmark-debug.apk
           if-no-files-found: error
           retention-days: 7
