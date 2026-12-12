@@ -23,3 +23,9 @@ On Android 15, both archives rendered with airplane mode enabled, Wi-Fi and data
 Timings include ADB and screenshot overhead. The screen captures used a file-size threshold as a proxy for rendered detail. Zoom 15 ran after zoom 14 in the same process for the warm sequence, so these memory readings cannot isolate the archives' memory costs. Physical Pixel timing, battery and packet capture remain open.
 
 Local checks passed for 156 Kotlin checks, six lab unit tests, 27 offline Node tests, debug lab assembly and lint (nine warnings, zero errors). Firebase integration was not rerun.
+
+## Synthetic marker preview
+
+The signed-out Alexandria previews have four controls. Show demo issues two fictional samples through the existing LabMap policy. Pause B removes the peer sample. Expire advances the simulated elapsed time by the lease duration. Revoke clears the scenario. Backgrounding clears the samples and returning leaves the map empty. The position of each marker comes from the fictional slot and the public archive extent.
+
+On Tracker35, both archives passed the empty, show, peer pause, expire, revoke and background-return checks in airplane mode. The final APK also passed a show/revoke smoke test. The build, 156 core checks, eight lab unit tests and 27 offline Node checks passed. Lint reported nine warnings and zero errors. No physical Pixel was connected. The demo exercises local scenarios. A two-client MapLibre integration test still needs to verify live synthetic events, disconnects and late updates.

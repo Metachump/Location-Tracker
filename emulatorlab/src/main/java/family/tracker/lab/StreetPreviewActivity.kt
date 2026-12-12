@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.WindowCompat
+import family.tracker.core.labPointNumber
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -31,6 +32,8 @@ class StreetPreviewActivity : Activity() {
     private val regional get() = archive != null
     private lateinit var surface: MapView
     private var map: MapLibreMap? = null
+    private val trial = StreetMarkerTrial()
+    private var refreshTrial: (() -> Unit)? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -90,6 +93,58 @@ class StreetPreviewActivity : Activity() {
             }
         }
         frame.addView(labels)
+        fun addMarkerTrial(current: MapLibreMap, region: RegionalArchive.Region) {
+            val overlay = object : View(this@StreetPreviewActivity) {
+                private val anchors = List(4) { slot ->
+                    // Map the fictional slot to a fraction of the public archive.
+                    val x = 0.46 + (slot % 2) * 0.08
+                    val y = 0.52 - (slot / 2) * 0.05
+                    LatLng(region.south + (region.north - region.south) * y,
+                        region.west + (region.east - region.west) * x)
+                }
+                var markers = trial.markers()
+                private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textAlign = Paint.Align.CENTER
+                    textSize = 14 * density
+                    isFakeBoldText = true
+                }
+                override fun onDraw(canvas: Canvas) {
+                    for (marker in markers) {
+                        val point = current.projection.toScreenLocation(anchors[labPointNumber(marker) - 1])
+                        pen.color = Color.WHITE
+                        canvas.drawCircle(point.x, point.y, 15 * density, pen)
+                        pen.color = Color.rgb(22, 92, 113)
+                        canvas.drawCircle(point.x, point.y, 13 * density, pen)
+                        pen.color = Color.WHITE
+                        canvas.drawText(marker.member.name, point.x,
+                            point.y - (pen.ascent() + pen.descent()) / 2, pen)
+                    }
+                }
+            }
+            frame.addView(overlay)
+            val summary = title(getString(R.string.trial_empty), 14f)
+            val row = LinearLayout(this)
+            root.addView(row)
+            refreshTrial = {
+                overlay.markers = trial.markers()
+                val members = overlay.markers.joinToString { it.member.name }
+                summary.text = if (members.isEmpty()) getString(R.string.trial_empty)
+                    else getString(R.string.trial_markers, members)
+                overlay.invalidate()
+            }
+            fun action(label: Int, apply: () -> Unit) {
+                row.addView(Button(this).apply {
+                    setText(label)
+                    isAllCaps = false
+                    setOnClickListener { apply(); refreshTrial?.invoke() }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            action(R.string.trial_start, trial::start)
+            action(R.string.trial_pause, trial::pausePeer)
+            action(R.string.trial_expire, trial::expire)
+            action(R.string.trial_revoke, trial::clear)
+            current.addOnCameraMoveListener { overlay.invalidate() }
+        }
         val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
         root.addView(controls)
         fun button(label: Int, action: () -> Unit) {
@@ -146,6 +201,7 @@ class StreetPreviewActivity : Activity() {
                     map = current
                     if (regional || state == null) center()
                     if (local) {
+                        if (archive != RegionalArchive.MONACO) addMarkerTrial(current, checkNotNull(region))
                         surface.contentDescription = getString(R.string.regional_description)
                         status.setText(R.string.monaco_hint)
                         current.addOnCameraMoveStartedListener { status.setText(R.string.monaco_hint) }
@@ -180,7 +236,12 @@ class StreetPreviewActivity : Activity() {
     override fun onStart() { super.onStart(); surface.onStart() }
     override fun onResume() { super.onResume(); surface.onResume() }
     override fun onPause() { surface.onPause(); super.onPause() }
-    override fun onStop() { surface.onStop(); super.onStop() }
+    override fun onStop() {
+        trial.clear()
+        refreshTrial?.invoke()
+        surface.onStop()
+        super.onStop()
+    }
     override fun onLowMemory() { super.onLowMemory(); surface.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
