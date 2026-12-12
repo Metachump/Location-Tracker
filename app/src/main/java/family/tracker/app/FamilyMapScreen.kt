@@ -10,8 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,15 +21,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import family.tracker.core.*
-
-// Leave room for scrolling beside the square map on short, wide displays.
-@Composable
-internal fun Modifier.previewMapSize(): Modifier {
-    val height = LocalWindowInfo.current.containerSize.height
-    val maxSide = with(LocalDensity.current) { (height * 0.6f).toDp() }
-    return fillMaxWidth().wrapContentWidth().widthIn(max = maxSide)
-        .fillMaxWidth().aspectRatio(1f)
-}
 
 private fun PreviewFreshness.label() = when(this) {
     PreviewFreshness.CURRENT -> "Current"

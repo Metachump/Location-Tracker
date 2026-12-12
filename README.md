@@ -33,3 +33,6 @@ The default `:app` screen is a fictional offline Family Map with selectable memb
 
 ### Phase 5.2 geographic overview (candidate)
 The default family map now uses bundled Natural Earth country outlines with fictional member samples. Drag/pinch or use zoom buttons, fit both, select a member, follow, or switch to the original fictional grid. No street-level tiles or external network requests are used. See [Phase 5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md) for provenance and manual acceptance checks. Production Firebase and real GPS sharing remain disabled.
+
+### Phase 5.3 synthetic family map
+The debug-only Android emulator lab now renders server-confirmed synthetic reports on the shared offline map. The main app remains offline. See [setup, timing and acceptance checks](docs/PHASE_5_3_SYNTHETIC_MAP.md).

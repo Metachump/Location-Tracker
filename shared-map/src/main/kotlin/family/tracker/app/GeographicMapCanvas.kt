@@ -20,11 +20,22 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import family.tracker.core.*
 import kotlin.math.roundToInt
+
+// Leave room for scrolling beside the square map on short, wide displays.
+@Composable
+internal fun Modifier.previewMapSize(): Modifier {
+    val height = LocalWindowInfo.current.containerSize.height
+    val maxSide = with(LocalDensity.current) { (height * 0.6f).toDp() }
+    return fillMaxWidth().wrapContentWidth().widthIn(max = maxSide)
+        .fillMaxWidth().aspectRatio(1f)
+}
 
 private data class ProjectedPolygon(val rings: List<List<WorldPoint>>, val left: Double, val right: Double, val top: Double, val bottom: Double)
 
