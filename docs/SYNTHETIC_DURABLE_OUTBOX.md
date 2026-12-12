@@ -18,3 +18,11 @@ The capture wall time is metadata only. A transport adapter must independently e
 ## Results
 
 Seven new core checks passed, for 163 total. Both Android debug APKs assembled and all 27 offline Node checks passed. These tests use a local file, separate journal instances and a fake receiver. Android storage crash injection, a real emulator-backend transport, Firebase integration and physical-device tests were not run for this phase.
+
+## Android process restart
+
+Build the debug lab and test APK with `gradle :emulatorlab:assembleDebug :emulatorlab:assembleDebugAndroidTest`. Install both on a disposable Tracker35 emulator with Location off, airplane mode on, Wi-Fi and mobile data off. Run `./scripts/test-outbox-android.ps1` with platform-tools on PATH.
+
+All four instrumentation phases passed on Android 15. The script force-stopped the lab between phases so that each used a fresh process. It verified report recovery with the original ID, acknowledgment and sequence advance, an ignored abandoned temporary file, and revocation recovery with retry blocked. The test creates its files in a unique cache directory and deletes that directory's contents after the last successful phase.
+
+This test interrupted the application between committed operations. It did not kill the process during the atomic replacement or simulate storage loss. CI compiles the instrumentation APK. The four device phases were run locally.

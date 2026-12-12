@@ -1,0 +1,75 @@
+package family.tracker.lab
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.os.Bundle
+import android.provider.Settings
+import family.tracker.core.SyntheticOutbox
+import family.tracker.core.SyntheticReportId
+import java.io.File
+import java.util.UUID
+
+/** Executes one storage phase per process. No app Activity or network client is started. */
+class OutboxStorageInstrumentation : Instrumentation() {
+    private lateinit var args: Bundle
+
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        args = checkNotNull(arguments)
+        start()
+    }
+
+    override fun onStart() {
+        val phase = args.getString("phase").orEmpty()
+        try {
+            val run = args.getString("run").orEmpty()
+            require(run.matches(Regex("[a-f0-9]{32}")))
+            check(Settings.Global.getInt(targetContext.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1)
+            val work = File(targetContext.cacheDir, "outbox-test-$run")
+            val fixture = File(work, "fixture")
+            val box = SyntheticOutbox(File(work, "outbox").toPath())
+            when (phase) {
+                "enqueue" -> {
+                    check(work.mkdir())
+                    val session = box.begin()
+                    fixture.writeText(session.toString())
+                    val report = checkNotNull(box.enqueue(session, 2, 1_000))
+                    check(report.id == SyntheticReportId(session, 1))
+                }
+                "retry" -> {
+                    val session = UUID.fromString(fixture.readText())
+                    val report = checkNotNull(box.pendingFor(session))
+                    check(report.id == SyntheticReportId(session, 1) &&
+                        report.slot == 2 && report.capturedWallMs == 1_000L)
+                    check(box.acknowledge(report.id))
+                    val second = checkNotNull(box.enqueue(session, 3, 2_000))
+                    check(second.id == SyntheticReportId(session, 2))
+                    // Model an abandoned temporary file. The journal only reads committed snapshots.
+                    File(work, "synthetic-outbox-abandoned.tmp").writeBytes(byteArrayOf(1))
+                }
+                "revoke" -> {
+                    val session = UUID.fromString(fixture.readText())
+                    check(box.pendingFor(session)?.id == SyntheticReportId(session, 2))
+                    check(box.revoke(session))
+                }
+                "verify" -> {
+                    val session = UUID.fromString(fixture.readText())
+                    check(box.pendingRevocation() == session)
+                    check(box.pendingFor(session) == null)
+                    check(!box.acknowledge(SyntheticReportId(session, 2)))
+                    check(runCatching { box.begin() }.isFailure)
+                    check(box.acknowledgeRevocation(session))
+                    check(box.begin() != session)
+                    work.listFiles()?.forEach { check(it.delete()) }
+                    check(work.delete())
+                }
+                else -> error("Unknown storage phase")
+            }
+            finish(Activity.RESULT_OK, Bundle().apply { putString("storage_result", "PASS $phase") })
+        } catch (failure: Exception) {
+            finish(Activity.RESULT_CANCELED, Bundle().apply {
+                putString("storage_result", "FAIL $phase (${failure.javaClass.simpleName})")
+            })
+        }
+    }
+}

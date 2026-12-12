@@ -11,7 +11,14 @@ android {
     sourceSets["main"].assets.srcDir("../app/src/main/assets")
     namespace = "family.tracker.lab"
     compileSdk = 35
-    defaultConfig { applicationId = "family.tracker.lab"; minSdk = 29; targetSdk = 35; versionCode = 5; versionName = "0.5.0-alpha.4" }
+    defaultConfig {
+        applicationId = "family.tracker.lab"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = 5
+        versionName = "0.5.0-alpha.4"
+        testInstrumentationRunner = "family.tracker.lab.OutboxStorageInstrumentation"
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 kotlin { jvmToolchain(17) }

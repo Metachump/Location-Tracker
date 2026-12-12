@@ -2,6 +2,7 @@
 
 ## Durable synthetic outbox
 - Added atomic local snapshots for a fictional report, a stable retry identity and revocation. Verified journal reopen, lost acknowledgments, stale acknowledgments and concurrent enqueue with seven new core checks.
+- Added four offline Android instrumentation phases and verified journal recovery across process stops. CI compiles the test APK.
 
 ## Alexandria benchmark preparation
 - Added a map-only debug APK and scripts for paired cold render and memory measurements. Added an unplugged battery workload. Verified both archives on Tracker35 and recorded three paired cold launches and one unplugged run per archive on a Pixel 11 Pro XL.
