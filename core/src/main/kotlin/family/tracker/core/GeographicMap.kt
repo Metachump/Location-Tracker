@@ -63,11 +63,13 @@ data class GeoCamera(val centerX: Double = .5, val centerY: Double = .5, val spa
 data class GeoMarker(val member: PreviewMember, val point: GeoPoint, val accuracyMeters: Double, val stale: Boolean) {
     init { require(accuracyMeters.isFinite() && accuracyMeters in 0.0..10000.0) }
 }
+internal fun PreviewPoint.fictionalGeoPoint() = GeoPoint(43.0-8.0*y,-125.0+10.0*x)
+
 /** Only already-authorized presentation samples are converted, and only into fictional geographic examples. */
 fun syntheticGeoMarkers(members: List<PreviewPresentation>): List<GeoMarker> = members.mapNotNull { m ->
     val sample=m.sample ?: return@mapNotNull null
     if(m.freshness !in listOf(PreviewFreshness.CURRENT,PreviewFreshness.STALE)) return@mapNotNull null
-    GeoMarker(m.member,GeoPoint(43.0-8.0*sample.point.y,-125.0+10.0*sample.point.x),
+    GeoMarker(m.member,sample.point.fictionalGeoPoint(),
         sample.accuracyGrid*2000,m.freshness==PreviewFreshness.STALE)
 }
 fun geoHitTest(markers: List<GeoMarker>, camera: GeoCamera, x: Double,y: Double,radius: Double): PreviewMember? {

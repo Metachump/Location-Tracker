@@ -54,3 +54,8 @@ PR #8 merged as ad7b7d5. Validation of 7a50592d follows. Local checks passed for
 ## Phase 5.2 emulator follow-up — 2026-12-11
 - Capped geographic and fictional map sizes on wide windows so users can scroll beside them. Checked portrait, small-display and dark landscape layouts on Android 15.
 - Local debug build, 144 Kotlin checks and lint passed (8 existing warnings). Pinch, TalkBack, detailed accuracy ring inspection, physical device acceptance remain open.
+
+## Phase 5.3 — 2026-12-11
+- Shared the offline geographic renderer with the synthetic Android lab. Added confirmed report markers, stale and expiry handling, Fit route, Follow B and overlap labels.
+- Added Android 15 AOSP emulator recognition and a bounded read for small future clock offsets. No change to publication cadence, permissions or Firebase rules.
+- Passed 156 Kotlin, 27 offline Node and 52 Firebase emulator checks plus both debug builds and lint. Verified peer movement and revocation on a virtual Pixel with a scripted peer. Two-Android-client interaction checks remain open.

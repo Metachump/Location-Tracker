@@ -37,9 +37,11 @@ fun previewPresentation(state: PreviewMemberState, nowSec: Long): PreviewPresent
 
 enum class PreviewScenario { BOTH_CURRENT, PARTNER_STALE, PARTNER_PAUSED, PARTNER_OFFLINE, PAIRING_REVOKED, PARTNER_WALKING }
 /** All values are fictional and deterministically generated in memory. */
+internal val fictionalRoute = listOf(PreviewPoint(.73,.48), PreviewPoint(.73,.76), PreviewPoint(.48,.76), PreviewPoint(.48,.48))
+
 fun previewMembers(scenario: PreviewScenario, lastRouteSec: Long, routeStep: Int): List<PreviewMemberState> {
     require(lastRouteSec >= 0 && routeStep >= 0)
-    val points = listOf(PreviewPoint(.73,.48), PreviewPoint(.73,.76), PreviewPoint(.48,.76), PreviewPoint(.48,.48))
+    val points = fictionalRoute
     val a = PreviewMemberState(PreviewMember.A, PreviewAccess.SHARING,
         PreviewSample(PreviewPoint(.22,.22), 0, 86, PreviewMotion.STATIONARY, .065))
     val access = when(scenario) {

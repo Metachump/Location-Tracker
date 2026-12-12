@@ -1,6 +1,12 @@
 package family.tracker.lab
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.MaterialTheme
+import family.tracker.core.LabMap
+import family.tracker.core.GeoMarker
+import family.tracker.core.PreviewMember
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,7 +20,8 @@ import family.tracker.core.syntheticReportDue
 import family.tracker.core.nextSyntheticSlot
 import family.tracker.core.labListenerExpired
 import family.tracker.core.labListenerTickDelay
-import family.tracker.core.labSampleRemainingMs
+import family.tracker.core.labRecheckDelay
+import java.time.Instant
 import family.tracker.core.LAB_LISTENER_RETRY_MS
 import family.tracker.core.LAB_LISTENER_START_LIMIT
 import family.tracker.core.labCanStartListener
@@ -25,7 +32,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Foreground synthetic lab only. No location permissions, sensors or durable write queue. */
-class LabActivity : Activity() {
+class LabActivity : ComponentActivity() {
     private val sdkDelegate = lazy { LabSdk.get(applicationContext) }
     private val sdk by sdkDelegate
     private val client by lazy { LabClient(sdk) }
@@ -46,11 +53,13 @@ class LabActivity : Activity() {
     private var peerListener: ListenerRegistration? = null
     private var groupEpoch = 0L
     private var peerEpoch = 0L
+    private var peerRevision = 0L
     private var groupConfirmed = false
     private var nextRetryAt = Long.MAX_VALUE
     private var listenerStarts = 0L
     @Volatile private var nextTickAt = Long.MAX_VALUE
-    private var peerDeadline: Long? = null // main thread only
+    private val map = LabMap() // main thread only
+    private val markers = mutableStateOf(emptyList<GeoMarker>())
     private val viewGeneration = AtomicLong(0)
     private lateinit var email: EditText
     private lateinit var password: EditText
@@ -58,11 +67,14 @@ class LabActivity : Activity() {
     private lateinit var groupId: EditText
     private lateinit var summary: TextView
     private lateinit var result: TextView
-    private lateinit var partner: TextView
+
     private lateinit var root: LinearLayout
     private val actions = mutableListOf<Button>()
     private var supported = false
-    private fun emulator() = Build.FINGERPRINT.startsWith("generic") || Build.FINGERPRINT.startsWith("unknown") || Build.MODEL.contains("sdk_gphone") || Build.MODEL.contains("Emulator")
+    private fun emulator() = Build.FINGERPRINT.startsWith("generic") || Build.FINGERPRINT.startsWith("unknown") ||
+        Build.MODEL.contains("sdk_gphone") || Build.MODEL.contains("Emulator") ||
+        (Build.HARDWARE == "ranchu" && Build.PRODUCT == "sdk_phone64_x86_64" &&
+            Build.MODEL == "Android SDK built for x86_64")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supported = emulator()
@@ -76,9 +88,9 @@ class LabActivity : Activity() {
         action("Create test account") { auth(true) }; action("Sign in to test account") { auth(false) }
         summary=label("Signed out")
         peer=field("Peer account UID")
-        action("Create pairing invitation") { val p=peer.text.toString().trim(); submit { check(!gate.isEnabled()); val a=requireAccount(); val id=client.invite(a,p); group=client.group(a,id); id } }
+        action("Create pairing invitation") { val p=peer.text.toString().trim(); submit { check(!gate.isEnabled()); detachAll(); group=null; val a=requireAccount(); val id=client.invite(a,p); group=client.group(a,id); id } }
         groupId=field("Invitation / group ID")
-        action("Open group") { val id=groupId.text.toString().trim(); submit { check(!gate.isEnabled()); group=client.group(requireAccount(),id); "Group loaded" } }
+        action("Open group") { val id=groupId.text.toString().trim(); submit { check(!gate.isEnabled()); detachAll(); group=null; group=client.group(requireAccount(),id); "Group loaded" } }
         action("Accept invitation") { submit { val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"active"); group=client.group(a,g.id); "Invitation accepted" } }
         action("Revoke pairing") { gate.stop(); invalidateDisplay(); submit { detachAll(); val a=requireAccount(); val g=requireGroup(); client.status(a,g.id,"revoked"); group=client.group(a,g.id); "Revoked on server" } }
         label("Synthetic report cadence: 60s still, 30s walking, 15s driving. Foreground test only.")
@@ -97,7 +109,10 @@ class LabActivity : Activity() {
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
         action("Sign out") { gate.stop(); invalidateDisplay(); submit { detachAll(); val outcome=try { pauseServer() } catch(_:Exception) { "Pause not confirmed; lease expires" }; clearIdentity(); published=0; "$outcome; signed out" } }
-        partner=label("Peer sample unavailable")
+        root.addView(ComposeView(this).apply {
+            isSaveEnabled = false
+            setContent { MaterialTheme { LabMapPanel(markers.value) } }
+        })
         result=label("No network calls until you sign in.")
         // Disable Android view-state persistence for synthetic credentials and account/group text.
         root.isSaveEnabled=false
@@ -140,32 +155,38 @@ class LabActivity : Activity() {
         return "Sharing paused on server"
     }
     private fun invalidateDisplay() {
-        viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
+        viewGeneration.incrementAndGet()
+        map.clear()
+        renderMap()
     }
     private fun reserveListener(): Boolean {
         if(!labCanStartListener(listenerStarts)) { nextRetryAt=Long.MAX_VALUE; return false }
         listenerStarts++
         return true
     }
-    private fun clearPeer() {
-        val generation=viewGeneration.get()
-        main.post { if(!destroyed && generation==viewGeneration.get()) { peerDeadline=null; partner.text="Peer sample unavailable" } }
+    private fun renderMap() {
+        markers.value = map.markers(SystemClock.elapsedRealtime())
     }
-    private fun detachPeer() {
-        peerEpoch++; peerListener?.remove(); peerListener=null; clearPeer()
+    private fun clearPeer(all: Boolean = false) {
+        val generation=viewGeneration.get()
+        main.post { if(!destroyed && generation==viewGeneration.get()) { if (all) map.clear() else map.hidePeer(); renderMap() } }
+    }
+    private fun detachPeer(all: Boolean = false) {
+        peerEpoch++; peerListener?.remove(); peerListener=null; clearPeer(all)
     }
     private fun detachAll() {
-        groupEpoch++; groupListener?.remove(); groupListener=null; detachPeer()
+        groupEpoch++; groupListener?.remove(); groupListener=null; detachPeer(all = true)
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
-    private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean) {
-        val remaining=labSampleRemainingMs(System.currentTimeMillis(),serverTime,cached,pending)
-        val deadline=SystemClock.elapsedRealtime()+remaining
-        val generation=viewGeneration.get()
+    private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
+                            firstSeen: Long = SystemClock.elapsedRealtime()) {
+        val received = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        val generation = viewGeneration.get()
         main.post {
-            if(!destroyed && visible.get() && generation==viewGeneration.get()) {
-                peerDeadline=if(slot!=null && slot in 0L..3L && remaining>0) deadline else null
-                partner.text=if(peerDeadline!=null && SystemClock.elapsedRealtime()<deadline) "Peer synthetic point ${slot!!+1} · server-confirmed" else "Peer sample unavailable / paused / expired"
+            if (!destroyed && visible.get() && generation == viewGeneration.get()) {
+                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen)
+                renderMap()
             }
         }
     }
@@ -179,14 +200,40 @@ class LabActivity : Activity() {
         peerListener=sdk.db.document("groups/${g.id}/testShares/${g.peer(a.uid)}")
             .addSnapshotListener(worker, MetadataChanges.INCLUDE) { doc,error ->
                 if(epoch!=peerEpoch || view!=viewGeneration.get() || destroyed || !visible.get() || !groupConfirmed) return@addSnapshotListener
+                val revision = ++peerRevision
                 if(error!=null) {
-                    detachPeer()
+                    detachPeer(all = error.code != FirebaseFirestoreException.Code.PERMISSION_DENIED)
                     // A peer without a readable sample receives PERMISSION_DENIED under the existing rules.
                     // Reattach no sooner than 30s; do not broaden rules merely to permit listeners.
                     if(error.code!=FirebaseFirestoreException.Code.PERMISSION_DENIED) gate.stop()
                     nextRetryAt=SystemClock.elapsedRealtime()+LAB_LISTENER_RETRY_MS
                 } else if(doc!=null && doc.exists() && doc.getBoolean("enabled")==true) {
-                    displayPeer(doc.getLong("slot"),doc.getTimestamp("updatedAt")?.toDate()?.time,doc.metadata.isFromCache,doc.metadata.hasPendingWrites())
+                    val stamp = doc.getTimestamp("updatedAt")?.toDate()?.time
+                    val cached = doc.metadata.isFromCache
+                    val pending = doc.metadata.hasPendingWrites()
+                    val slot = doc.getLong("slot")
+                    val seen = SystemClock.elapsedRealtime()
+                    val delay = labRecheckDelay(System.currentTimeMillis(), stamp, cached, pending)
+                    if (delay == null) {
+                        displayPeer(slot, stamp, cached, pending, seen)
+                    } else {
+                        clearPeer()
+                        // AVD clocks can trail the host. Never render a future snapshot or
+                        // extend its lease. Re-read once, only while this event is current.
+                        main.postDelayed({
+                            worker.execute recheck@{
+                                fun current() = revision == peerRevision && epoch == peerEpoch &&
+                                    view == viewGeneration.get() && !destroyed && visible.get() &&
+                                    groupConfirmed && !labListenerExpired(SystemClock.elapsedRealtime(), a.authenticatedAt)
+                                if (!current()) return@recheck
+                                val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
+                                if (current() && share?.enabled == true && share.slot.toLong() == slot &&
+                                    runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
+                                    displayPeer(slot, stamp, false, false, seen)
+                                }
+                            }
+                        }, delay)
+                    }
                 } else clearPeer()
                 scheduleNext()
             }
@@ -205,7 +252,7 @@ class LabActivity : Activity() {
                     gate.stop(); detachAll(); nextRetryAt=SystemClock.elapsedRealtime()+LAB_LISTENER_RETRY_MS
                 } else if(doc==null || !doc.exists() || doc.metadata.isFromCache || doc.metadata.hasPendingWrites()) {
                     // Never treat a cache-only group snapshot as current authorization.
-                    gate.stop(); groupConfirmed=false; detachPeer()
+                    gate.stop(); groupConfirmed=false; detachPeer(all = true)
                 } else {
                     val owner=doc.getString("ownerUid"); val guest=doc.getString("inviteeUid"); val status=doc.getString("status")
                     if(owner!=g.owner || guest!=g.guest || a.uid !in listOf(owner,guest) || status !in listOf("pending","active","revoked")) {
@@ -213,7 +260,7 @@ class LabActivity : Activity() {
                     } else {
                         group=g.copy(status=checkNotNull(status)); groupConfirmed=true
                         if(status=="active") { nextRetryAt=Long.MAX_VALUE; attachPeer() }
-                        else { gate.stop(); detachPeer(); if(status=="revoked") detachAll() }
+                        else { gate.stop(); detachPeer(all = true); if(status=="revoked") detachAll() }
                     }
                 }
                 scheduleNext()
@@ -227,13 +274,13 @@ class LabActivity : Activity() {
         if(pauseQueued || destroyed || !supported) return
         pauseQueued=true; busy=true; actions.forEach { it.isEnabled=false }
         result.text="Local reports stopped; requesting server pause."
-        viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
+        invalidateDisplay()
         worker.execute {
             detachAll()
             val message=try { pauseServer() } catch(_:Exception) { "Local reports stopped. Server pause unconfirmed; last sample lease expires." }
             attachGroup(); scheduleNext()
             val text=snapshot()
-            main.post { if(!destroyed) { summary.text=text; result.text=message; partner.text="Peer sample unavailable until refreshed"; pauseQueued=false; busy=false; actions.forEach { it.isEnabled=true } } }
+            main.post { if(!destroyed) { summary.text=text; result.text=message; pauseQueued=false; busy=false; actions.forEach { it.isEnabled=true } } }
         }
     }
     private fun finishOperation() { if(!pauseQueued) { busy=false; actions.forEach { it.isEnabled=true } } }
@@ -245,6 +292,7 @@ class LabActivity : Activity() {
             var message: String
             try { if(expireSessionIfNeeded()) message="Test session expired; sign in again" else message=operation() } catch(e:Exception) {
                 val wasSharing=gate.stop()
+                if (wasSharing) clearPeer(all = true)
                 val paused=if(wasSharing) try { pauseServer(); true } catch(_:Exception) { false } else false
                 message="Request rejected or unavailable${if(e is LabError) " (HTTP ${e.status})" else ""}. No update queued. ${if(paused) "Server pause confirmed." else "Check account/group; lease may expire in 2 min."}"
             }
@@ -259,7 +307,7 @@ class LabActivity : Activity() {
         override fun run() {
             if(!visible.get() || destroyed || !supported) return
             val now=SystemClock.elapsedRealtime()
-            if(peerDeadline?.let { now>=it } != false) { peerDeadline=null; partner.text="Peer sample unavailable" }
+            renderMap()
             if(!busy && now>=nextTickAt) {
                 busy=true; actions.forEach { it.isEnabled=false }
                 worker.execute {
@@ -276,7 +324,16 @@ class LabActivity : Activity() {
                                 val previous=client.share(a,g.id,a.uid)
                                 if(visible.get() && gate.isEnabled()) {
                                     check(previous?.enabled==true)
-                                    client.publish(a,g.id,true,sequenceSlot,previous) { visible.get() && !destroyed && gate.isEnabled() }
+                                    val sent = SystemClock.elapsedRealtime()
+                                    val slot = sequenceSlot
+                                    val generation = viewGeneration.get()
+                                    client.publish(a,g.id,true,slot,previous) { visible.get() && !destroyed && gate.isEnabled() }
+                                    main.post {
+                                        if (!destroyed && visible.get() && gate.isEnabled() && generation == viewGeneration.get()) {
+                                            map.acknowledged(slot, sent)
+                                            renderMap()
+                                        }
+                                    }
                                     published++; sequenceSlot=nextSyntheticSlot(sequenceSlot,cadence)
                                     lastSend=SystemClock.elapsedRealtime(); message="Synthetic report acknowledged"
                                 }
@@ -286,7 +343,7 @@ class LabActivity : Activity() {
                         val wasSharing=gate.stop()
                         val paused=if(wasSharing) try { pauseServer(); true } catch(_:Exception) { false } else false
                         if(e is LabError && e.status==401) clearIdentity()
-                        clearPeer()
+                        clearPeer(all = true)
                         message="Request failed; no publication retry. ${if(paused) "Server pause confirmed." else "Remote lease may remain for up to 2 min."}"
                     }
                     scheduleNext()
@@ -312,7 +369,7 @@ class LabActivity : Activity() {
     override fun onStop() {
         visible.set(false); gate.stop(); main.removeCallbacks(ticker)
         if(supported) {
-            viewGeneration.incrementAndGet(); peerDeadline=null; partner.text="Peer sample unavailable"
+            invalidateDisplay()
             worker.execute { detachAll(); try { pauseServer() } catch(_:Exception) { /* no retry; server lease expires */ }; scheduleNext() }
         }
         super.onStop()

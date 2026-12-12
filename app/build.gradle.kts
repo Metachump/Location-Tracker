@@ -4,6 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+    sourceSets["main"].java.srcDir("../shared-map/src/main/kotlin")
     namespace = "family.tracker.app"
     compileSdk = 35
     defaultConfig { applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 5; versionName = "0.5.0-alpha.2" }
