@@ -54,5 +54,6 @@ fun main() {
     geographicMapChecks(::test)
     labMapChecks(::test)
     syntheticOutboxChecks(::test)
+    peerReceiptChecks(::test)
     println("$count checks passed")
 }

@@ -1,5 +1,10 @@
 # Project status — 2026-12-12
 
+## Sender emulator verification and peer freshness model
+Tracker35 with Location off and local Auth/Firestore passed sender UI label checks for lost acknowledgment, retry at point 3, stale after 90 seconds, disappearance after 120 seconds, background/return, receipt revoke, pairing revoke and sign-out. Sending again after server expiry failed with a generic unavailable message. Fresh pairings worked. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
+
+Passed 172 core checks, 11 lab unit tests, 27 offline Node checks, lab debug assembly and lint (zero errors, nine warnings). Full Firebase suite, physical phones and two Android clients were not run. PeerReceiptTrial is a core model only. Next test binding a viewer challenge to a newly captured fictional report in the emulator protocol and clarify expired-session recovery in the UI.
+
 ## Android sender receipt map
 The foreground lab now hands acknowledged reports to a separate geographic panel. The original family and street maps are unchanged. Passed 168 Kotlin checks, 11 lab unit tests including three simulated transport cases, lab debug assembly and lint (zero errors, nine warnings). Android UI, Firebase and physical tests were not run for this step.
 
