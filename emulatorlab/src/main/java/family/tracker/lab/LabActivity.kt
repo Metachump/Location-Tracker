@@ -38,7 +38,14 @@ class LabActivity : ComponentActivity() {
     private val sdkDelegate = lazy { LabSdk.get(applicationContext) }
     private val sdk by sdkDelegate
     private val client by lazy { LabClient(sdk) }
-    private val receiptTrial by lazy { ReceiptTrial(filesDir, client) }
+    private val receiptTrial by lazy {
+        ReceiptTrial(filesDir, client) {
+            val boot = android.provider.Settings.Global.getInt(
+                contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1
+            )
+            if (boot < 0) null else family.tracker.core.SyntheticCaptureClock(boot, SystemClock.elapsedRealtime())
+        }
+    }
     private val worker = LabSdk.worker
     private val main = Handler(Looper.getMainLooper())
     private val gate = SyntheticShareGate()

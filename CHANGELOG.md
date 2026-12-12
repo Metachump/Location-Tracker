@@ -1,5 +1,8 @@
 # Changelog
 
+## Synthetic receipt retry freshness
+- Persisted boot and elapsed capture time for synthetic retries. Verified expiry retires the session without publishing and older journals without a boot stamp fail closed on retry.
+
 ## Android synthetic receipt trial
 - Connected the durable outbox to the local receipt receiver with foreground controls for queueing, retry and revocation. Verified restart after a simulated lost acknowledgment and offline revocation followed by server confirmation.
 

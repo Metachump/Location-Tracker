@@ -11,13 +11,26 @@ import java.util.UUID
 
 data class SyntheticReportId(val session: UUID, val sequence: Long)
 
+data class SyntheticCaptureClock(val boot: Int, val elapsedMs: Long) {
+    init {
+        require(boot >= 0 && elapsedMs >= 0)
+    }
+}
+
 data class QueuedSyntheticReport(
     val id: SyntheticReportId,
     val slot: Int,
-    val capturedWallMs: Long
+    val capturedWallMs: Long,
+    val captureClock: SyntheticCaptureClock? = null
 ) {
     init {
         require(id.sequence > 0 && slot in 0..3 && capturedWallMs >= 0)
+    }
+
+    fun isFreshAt(now: SyntheticCaptureClock?): Boolean {
+        val captured = captureClock ?: return false
+        return now != null && now.boot == captured.boot && now.elapsedMs >= captured.elapsedMs &&
+            now.elapsedMs - captured.elapsedMs < LAB_SAMPLE_LEASE_MS
     }
 }
 
@@ -40,13 +53,14 @@ class SyntheticOutbox(path: Path) {
     }
 
     /** Keep at most one unacknowledged current-state sample. Never replace its identity. */
-    fun enqueue(session: UUID, slot: Int, capturedWallMs: Long): QueuedSyntheticReport? = locked {
+    fun enqueue(session: UUID, slot: Int, capturedWallMs: Long,
+                captureClock: SyntheticCaptureClock? = null): QueuedSyntheticReport? = locked {
         val state = read()
         if (state.consent != Consent.ACTIVE || state.session != session || state.pending != null) {
             return@locked null
         }
         val next = Math.incrementExact(state.sequence)
-        QueuedSyntheticReport(SyntheticReportId(session, next), slot, capturedWallMs).also {
+        QueuedSyntheticReport(SyntheticReportId(session, next), slot, capturedWallMs, captureClock).also {
             save(state.copy(sequence = next, pending = it))
         }
     }
@@ -66,6 +80,15 @@ class SyntheticOutbox(path: Path) {
         val state = read()
         if (state.pending?.id != id) return@locked false
         save(state.copy(pending = null))
+        true
+    }
+
+    /** A skipped receipt sequence cannot be reused, so retire the session atomically. */
+    fun revokeIfStale(id: SyntheticReportId, now: SyntheticCaptureClock?): Boolean = locked {
+        val state = read()
+        val report = state.pending ?: return@locked false
+        if (report.id != id || report.isFreshAt(now)) return@locked false
+        save(State(Consent.REVOKING, id.session))
         true
     }
 
@@ -96,14 +119,19 @@ class SyntheticOutbox(path: Path) {
             return State()
         }
         return input.use {
-            check(it.readInt() == FORMAT)
+            val format = it.readInt()
+            check(format == FORMAT || format == LEGACY_FORMAT)
             val consent = Consent.entries[it.readUnsignedByte()]
             val session = if (consent == Consent.IDLE) null else UUID(it.readLong(), it.readLong())
             val sequence = it.readLong()
             val pending = if (it.readBoolean()) {
                 check(consent == Consent.ACTIVE)
-                QueuedSyntheticReport(SyntheticReportId(checkNotNull(session), sequence),
-                    it.readUnsignedByte(), it.readLong())
+                val slot = it.readUnsignedByte()
+                val wall = it.readLong()
+                val clock = if (format == FORMAT && it.readBoolean()) {
+                    SyntheticCaptureClock(it.readInt(), it.readLong())
+                } else null
+                QueuedSyntheticReport(SyntheticReportId(checkNotNull(session), sequence), slot, wall, clock)
             } else null
             check(sequence >= 0 && (consent == Consent.ACTIVE || sequence == 0L))
             check(it.read() == -1)
@@ -127,6 +155,11 @@ class SyntheticOutbox(path: Path) {
                 state.pending?.let {
                     output.writeByte(it.slot)
                     output.writeLong(it.capturedWallMs)
+                    output.writeBoolean(it.captureClock != null)
+                    it.captureClock?.let { clock ->
+                        output.writeInt(clock.boot)
+                        output.writeLong(clock.elapsedMs)
+                    }
                 }
                 output.flush()
                 stream.fd.sync()
@@ -141,7 +174,8 @@ class SyntheticOutbox(path: Path) {
     private inline fun <T> locked(action: () -> T): T = synchronized(processLock, action)
 
     private companion object {
-        const val FORMAT = 0x534F4201
+        const val LEGACY_FORMAT = 0x534F4201
+        const val FORMAT = 0x534F4202
         val processLock = Any()
     }
 }

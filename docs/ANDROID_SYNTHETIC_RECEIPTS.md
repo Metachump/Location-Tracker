@@ -13,6 +13,14 @@ The receipt trial runs only on explicit commands. Opening the app or authenticat
 
 The server trial accepts one session per publisher and pairing. Use a fresh test pairing for a new trial after a terminal revocation. There is no automated background retry or production transport.
 
+## Retry freshness
+
+A queued report records Android's boot count and elapsed time in the same snapshot as its sequence and fictional slot. The wall capture value remains separate metadata. The lab requires the same boot and an elapsed age strictly below 120 seconds. It checks before the receipt request and again before the transport sends, so time spent renewing a token counts toward the limit.
+
+If the report expires or its boot or elapsed time cannot be verified, the journal clears the report and saves pending revocation in one write. The lab uses the receipt revocation path to retire the session. A fresh pairing is required because the receiver accepts one session per pairing and would reject skipping a receipt sequence. Older journals still open. A pending legacy report without a boot stamp is retired instead of sent. An already-issued request may have completed before expiry, so the UI still distinguishes local clearing and server confirmation.
+
+In the freshness run, the Android 15 lab queued one fictional report and waited 121 seconds before retry. All seven smoke assertions passed. The retry retired the session, the server remained at sequence zero, the peer read was denied, and another send had no active session. Four offline storage phases verified actual boot and elapsed values across process restarts. The 166 core checks covered exact expiry, unknown and changed boot, backward elapsed time and the legacy format. Both debug builds, the instrumentation APK, eight lab unit tests and 27 offline Node tests passed. Lab lint reported zero errors and nine warnings. The full Firebase suite and a device reboot were not rerun for this change.
+
 ## Android verification
 
 The final APK passed 18 assertions on a disposable Android 15 emulator against local Auth and Firestore. A scripted synthetic peer verified the server receipt before and after restart and retry. The version and server timestamp were identical. Offline revocation cleared the second local report and kept the revoke pending. Reconnecting confirmed the tombstone, blocked the peer's read and rejected a replay. A subsequent restart did not restore a sendable report. Four offline instrumentation phases also passed with process stops between them. Device Location was off throughout.

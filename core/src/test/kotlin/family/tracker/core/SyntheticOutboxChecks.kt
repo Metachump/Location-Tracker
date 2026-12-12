@@ -1,6 +1,7 @@
 package family.tracker.core
 
 import java.nio.file.Files
+import java.io.DataOutputStream
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -97,6 +98,50 @@ fun syntheticOutboxChecks(test: (String, () -> Unit) -> Unit) {
             Files.write(file, byteArrayOf(0))
             check(runCatching { box.begin() }.isFailure)
             check(runCatching { box.pendingFor(UUID.randomUUID()) }.isFailure)
+        }
+    }
+    test("outbox keeps retry freshness across process reopen and wall clock changes") {
+        journal { file, box ->
+            val session = box.begin()
+            val captured = SyntheticCaptureClock(9, 10_000)
+            val report = checkNotNull(box.enqueue(session, 2, Long.MAX_VALUE, captured))
+            val reopened = SyntheticOutbox(file)
+            check(reopened.pendingFor(session) == report)
+            check(report.isFreshAt(SyntheticCaptureClock(9, 129_999)))
+            check(!reopened.revokeIfStale(report.id, SyntheticCaptureClock(9, 129_999)))
+            check(reopened.revokeIfStale(report.id, SyntheticCaptureClock(9, 130_000)))
+            check(SyntheticOutbox(file).pendingRevocation() == session)
+            check(SyntheticOutbox(file).pendingFor(session) == null)
+        }
+    }
+    test("outbox refuses unknown boot, reboot and backward elapsed time") {
+        journal { _, box ->
+            val session = box.begin()
+            val report = checkNotNull(box.enqueue(session, 2, 1_000, SyntheticCaptureClock(1, 20)))
+            check(!report.isFreshAt(null))
+            check(!report.isFreshAt(SyntheticCaptureClock(2, 21)))
+            check(!report.isFreshAt(SyntheticCaptureClock(1, 19)))
+            check(!box.revokeIfStale(report.id.copy(sequence = 2), null))
+            check(box.revokeIfStale(report.id, SyntheticCaptureClock(2, 21)))
+        }
+    }
+    test("outbox legacy pending report can be revoked without allowing stale replay") {
+        journal { file, box ->
+            val session = UUID.randomUUID()
+            DataOutputStream(Files.newOutputStream(file)).use {
+                it.writeInt(0x534F4201)
+                it.writeByte(1)
+                it.writeLong(session.mostSignificantBits)
+                it.writeLong(session.leastSignificantBits)
+                it.writeLong(1)
+                it.writeBoolean(true)
+                it.writeByte(2)
+                it.writeLong(1_000)
+            }
+            val report = checkNotNull(box.pendingFor(session))
+            check(report.captureClock == null)
+            check(box.revokeIfStale(report.id, SyntheticCaptureClock(1, 1)))
+            check(SyntheticOutbox(file).pendingRevocation() == session)
         }
     }
 }
