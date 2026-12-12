@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Phase 5.4B · Monaco sample
+Phase 5.4 merged as f725c68. The signed-out lab now supports one approved offline Protomaps sample. The file stays out of Git, CI and the APK. Android 15 offline rendering, road lookup, rotation, verified installation and missing/corrupt fallback passed. Both debug builds and lint passed (8 app and 9 lab warnings), as did 156 Kotlin, six lab unit and 27 offline Node checks. Firebase integration was not rerun locally. See docs/PHASE_5_4B_MONACO.md for measurements, licensing and remaining physical-device, coverage and network checks. No broader data source or real sharing approved.
+
 ## Phase 5.3 merged and Phase 5.4 evaluation
 PR #10 merged as e9eff27 after all six GitHub Actions runs passed. Two Android 15 emulator instances passed 15 integration checks using separate synthetic accounts. Both displayed the other member, the driving peer moved, the stationary peer stayed fixed, pausing hid only that peer and revocation cleared both maps. Longer offline recovery, full-duration expiry, interaction and lifecycle tests remain open. See docs/PHASE_5_4_STREET_MAPS.md for the next offline evaluation.
 

@@ -1,4 +1,5 @@
 .gradle/
+*.pmtiles
 **/build/
 .idea/
 local.properties

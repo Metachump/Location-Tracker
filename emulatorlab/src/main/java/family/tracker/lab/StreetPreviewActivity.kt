@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -20,9 +21,13 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import java.io.File
+import kotlin.concurrent.thread
 
 /** Non-exported, signed-out lab screen. No identity, sharing state or location component. */
 class StreetPreviewActivity : Activity() {
+    companion object { const val REGIONAL = "regional" }
+    private val regional by lazy { intent.getBooleanExtra(REGIONAL, false) }
     private lateinit var surface: MapView
     private var map: MapLibreMap? = null
 
@@ -46,13 +51,14 @@ class StreetPreviewActivity : Activity() {
             root.addView(this)
         }
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = true
-        title(getString(R.string.street_title), 21f)
+        val heading = title(getString(if (regional) R.string.monaco_title else R.string.street_title), 21f)
         val status = title(getString(R.string.street_loading), 14f)
+        val credit = title(getString(R.string.monaco_credit), 12f).apply { visibility = View.GONE }
         val frame = FrameLayout(this)
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
         surface = MapView(this)
         frame.addView(surface)
-        surface.onCreate(state)
+        surface.onCreate(if (regional) null else state)
 
         // Android draws labels using the system font so the style needs no glyph server.
         val labels = object : View(this) {
@@ -94,7 +100,9 @@ class StreetPreviewActivity : Activity() {
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        fun center() = map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(0.0, 0.0), 16.1))
+        var origin = LatLng(0.0, 0.0)
+        var initialZoom = 16.1
+        fun center() = map?.moveCamera(CameraUpdateFactory.newLatLngZoom(origin, initialZoom))
         button(R.string.street_back) { finish() }
         button(R.string.street_reset) { center() }
         button(R.string.street_out) { map?.moveCamera(CameraUpdateFactory.zoomOut()) }
@@ -102,26 +110,67 @@ class StreetPreviewActivity : Activity() {
         surface.addOnDidFailLoadingMapListener {
             status.setText(R.string.street_unavailable)
         }
-        surface.getMapAsync { current ->
-            if (isDestroyed || isFinishing) return@getMapAsync
-            current.uiSettings.apply {
-                isRotateGesturesEnabled = false
-                isTiltGesturesEnabled = false
-                isAttributionEnabled = false
-                isLogoEnabled = false
+        fun load(region: MonacoArchive.Region?, fallback: Int) {
+            if (isDestroyed || isFinishing) return
+            val local = region != null
+            if (local) {
+                labels.visibility = View.GONE
+                credit.visibility = View.VISIBLE
+            } else heading.setText(R.string.street_title)
+            surface.getMapAsync { current ->
+                if (isDestroyed || isFinishing) return@getMapAsync
+                current.uiSettings.apply {
+                    isRotateGesturesEnabled = false
+                    isTiltGesturesEnabled = false
+                    isAttributionEnabled = false
+                    isLogoEnabled = false
+                }
+                current.setMinZoomPreference(if (local) 13.0 else 15.5)
+                current.setMaxZoomPreference(19.0)
+                val edge = 450 * FictionalStreets.UNIT
+                val bounds = if (region != null) {
+                    // The geometric midpoint is offshore. Frame the urban quarter of the
+                    // pinned extract using only relative offsets from its own bounds.
+                    initialZoom = 14.6
+                    origin = LatLng(
+                        region.south + (region.north - region.south) * 0.625,
+                        region.west + (region.east - region.west) * 0.385
+                    )
+                    LatLngBounds.from(region.north, region.east, region.south, region.west)
+                } else LatLngBounds.from(edge, edge, -edge, -edge)
+                current.setLatLngBoundsForCameraTarget(bounds)
+                val style = if (local) MonacoArchive.style(filesDir) else FictionalStreets.style()
+                current.setStyle(Style.Builder().fromJson(style)) {
+                    if (isDestroyed || isFinishing) return@setStyle
+                    map = current
+                    if (regional || state == null) center()
+                    if (local) {
+                        surface.contentDescription = getString(R.string.monaco_description)
+                        status.setText(R.string.monaco_hint)
+                        current.addOnCameraMoveStartedListener { status.setText(R.string.monaco_hint) }
+                        current.addOnMapClickListener { position ->
+                            val p = current.projection.toScreenLocation(position)
+                            val hit = RectF(p.x, p.y, p.x, p.y).apply { inset(-pad.toFloat(), -pad.toFloat()) }
+                            val name = current.queryRenderedFeatures(hit, "streets")
+                                .firstNotNullOfOrNull { it.getStringProperty("name")?.takeIf(String::isNotBlank) }
+                            status.text = name ?: getString(R.string.monaco_hint)
+                            true
+                        }
+                        return@setStyle
+                    }
+                    status.setText(fallback)
+                    labels.contentDescription = getString(R.string.street_description)
+                    current.addOnCameraMoveListener { labels.invalidate() }
+                    labels.invalidate()
+                }
             }
-            current.setMinZoomPreference(15.5)
-            current.setMaxZoomPreference(19.0)
-            val edge = 450 * FictionalStreets.UNIT
-            current.setLatLngBoundsForCameraTarget(LatLngBounds.from(edge, edge, -edge, -edge))
-            current.setStyle(Style.Builder().fromJson(FictionalStreets.style())) {
-                if (isDestroyed || isFinishing) return@setStyle
-                map = current
-                if (state == null) center()
-                status.setText(R.string.street_ready)
-                labels.contentDescription = getString(R.string.street_description)
-                current.addOnCameraMoveListener { labels.invalidate() }
-                labels.invalidate()
+        }
+        if (!regional) load(null, R.string.street_ready) else {
+            val archive = File(filesDir, MonacoArchive.NAME)
+            thread(name = "Verify public map") {
+                val region = runCatching { MonacoArchive.verify(archive) }.getOrNull()
+                val fallback = if (archive.exists()) R.string.monaco_invalid else R.string.monaco_missing
+                runOnUiThread { load(region, fallback) }
             }
         }
     }
@@ -133,7 +182,7 @@ class StreetPreviewActivity : Activity() {
     override fun onLowMemory() { super.onLowMemory(); surface.onLowMemory() }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        surface.onSaveInstanceState(outState)
+        if (!regional) surface.onSaveInstanceState(outState)
     }
     override fun onDestroy() {
         map = null

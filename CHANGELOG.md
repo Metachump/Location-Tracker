@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 5.4B — 2026-12-11
+- Added an optional signed-out Monaco map with on-device verification, visible attribution, offline road lookup and fictional fallback. The sample stays outside the repository and APK.
+- Verified both Android builds, lint, 156 Kotlin checks, six lab tests and 27 offline Node tests. Tested offline on Android 15. Larger regions, physical performance and traffic auditing remain open.
+
 ## Phase 5.4 evaluation — 2026-12-11
 - Added an offline MapLibre preview of an invented neighborhood to the signed-out lab. Removed transitive location permissions and added three style tests to lab CI. Both builds, lint and 156 Kotlin checks passed locally. Tested Android 15 offline navigation. Real street data and member overlays remain outside the trial.
 - Recorded Phase 5.3 two-client validation and compared offline and hosted street-map options. All 27 offline Node tests passed again. No tile service or billing was enabled.
