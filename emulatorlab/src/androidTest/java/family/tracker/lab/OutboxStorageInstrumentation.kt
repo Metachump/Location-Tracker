@@ -38,6 +38,7 @@ class OutboxStorageInstrumentation : Instrumentation() {
                 }
                 "retry" -> {
                     val session = UUID.fromString(fixture.readText())
+                    check(box.activeSession() == session)
                     val report = checkNotNull(box.pendingFor(session))
                     check(report.id == SyntheticReportId(session, 1) &&
                         report.slot == 2 && report.capturedWallMs == 1_000L)

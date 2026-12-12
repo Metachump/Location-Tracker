@@ -1,6 +1,7 @@
 package family.tracker.lab
 
 import android.os.SystemClock
+import family.tracker.core.QueuedSyntheticReport
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -13,6 +14,14 @@ internal data class Group(val id: String, val owner: String, val guest: String, 
     fun peer(uid: String) = if (owner == uid) guest else owner
 }
 internal data class Share(val seq: Int, val slot: Int, val enabled: Boolean, val updatedAt: String, val version: String)
+private data class Receipt(
+    val session: String, val enabled: Boolean, val sequence: Long, val slot: Int,
+    val capturedWallMs: Long, val version: String
+) {
+    fun matches(report: QueuedSyntheticReport): Boolean = enabled &&
+        session == report.id.session.toString() && sequence == report.id.sequence &&
+        slot == report.slot && capturedWallMs == report.capturedWallMs
+}
 internal class LabError(val status: Int) : Exception("Emulator HTTP $status")
 
 /** Emulator-only REST writes and explicit reads, using SDK-issued renewable ID tokens. */
@@ -90,5 +99,65 @@ internal class LabClient(private val sdk: LabSdk) {
         val f = JSONObject().put("enabled",JSONObject().put("booleanValue",enabled)).put("seq",integer(seq)).put("slot",integer(slot))
         val pre = if(previous==null) JSONObject().put("exists",false) else JSONObject().put("updateTime",previous.version)
         commit(a,write(shareName(id,a.uid),f).put("updateTransforms",serverTime("updatedAt")).put("currentDocument",pre),allowed)
+    }
+
+    private fun receiptName(id: String, user: String) = "${groupName(id)}/testOutbox/${uid(user)}"
+
+    private fun receipt(a: Account, id: String, allowed: () -> Boolean): Receipt? {
+        val doc = try {
+            request("$base/groups/${groupId(id)}/testOutbox/${uid(a.uid)}", a, allowed = allowed)
+        } catch (e: LabError) {
+            if (e.status == 404) return null
+            throw e
+        }
+        val f = fields(doc)
+        return Receipt(string(f, "session"), f.getJSONObject("enabled").getBoolean("booleanValue"),
+            f.getJSONObject("seq").getLong("integerValue"), number(f, "slot"),
+            f.getJSONObject("capturedWallMs").getLong("integerValue"), doc.getString("updateTime"))
+    }
+
+    fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+        val current = receipt(a, id, allowed)
+        if (current != null) {
+            check(current.enabled && current.session == session.toString())
+            return
+        }
+        val f = JSONObject().put("session", text(session.toString()))
+            .put("enabled", JSONObject().put("booleanValue", true)).put("seq", integer(0))
+            .put("slot", integer(-1)).put("capturedWallMs", integer(0))
+        commit(a, write(receiptName(id, a.uid), f).put("updateTransforms", serverTime("updatedAt"))
+            .put("currentDocument", JSONObject().put("exists", false)), allowed)
+    }
+
+    /** Returns true for a duplicate confirmation, false for a new write. */
+    fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean {
+        val current = checkNotNull(receipt(a, id, allowed))
+        check(current.enabled && current.session == report.id.session.toString())
+        if (current.matches(report)) return true
+        check(report.id.sequence == current.sequence + 1)
+        val f = JSONObject().put("session", text(report.id.session.toString()))
+            .put("enabled", JSONObject().put("booleanValue", true))
+            .put("seq", JSONObject().put("integerValue", report.id.sequence.toString()))
+            .put("slot", integer(report.slot))
+            .put("capturedWallMs", JSONObject().put("integerValue", report.capturedWallMs.toString()))
+        commit(a, write(receiptName(id, a.uid), f).put("updateTransforms", serverTime("updatedAt"))
+            .put("currentDocument", JSONObject().put("updateTime", current.version)), allowed)
+        return false
+    }
+
+    fun revokeReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+        val f = JSONObject().put("session", text(session.toString()))
+            .put("enabled", JSONObject().put("booleanValue", false))
+            .put("slot", integer(-1)).put("capturedWallMs", integer(0))
+        try {
+            commit(a, write(receiptName(id, a.uid), f)
+                .put("updateMask", JSONObject().put("fieldPaths", JSONArray(listOf(
+                    "session", "enabled", "slot", "capturedWallMs"
+                )))).put("updateTransforms", serverTime("updatedAt"))
+                .put("currentDocument", JSONObject().put("exists", true)), allowed)
+        } catch (e: Exception) {
+            val current = receipt(a, id, allowed) ?: throw e
+            if (current.enabled || current.session != session.toString()) throw e
+        }
     }
 }

@@ -64,6 +64,36 @@ service cloud.firestore {
               && request.resource.data.slot >= 0
               && (resource.data.slot == -1 || request.time >= resource.data.updatedAt + duration.value(5, 's'))));
     }
+    // Separate synthetic receipt trial. One current receipt per member and pairing.
+    match /groups/{groupId}/testOutbox/{uid} {
+      function pairing() { return get(/databases/$(database)/documents/groups/$(groupId)).data; }
+      function pairingAfter() { return getAfter(/databases/$(database)/documents/groups/$(groupId)).data; }
+      function self() { return signedIn() && request.auth.uid == uid; }
+      function validReceipt(d) {
+        return d.keys().hasAll(['session', 'enabled', 'seq', 'slot', 'capturedWallMs', 'updatedAt'])
+          && d.keys().hasOnly(['session', 'enabled', 'seq', 'slot', 'capturedWallMs', 'updatedAt'])
+          && d.session is string && d.session.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+          && d.enabled is bool && d.seq is int && d.seq >= 0 && d.seq <= 2147483647
+          && d.slot is int && d.slot >= -1 && d.slot <= 3
+          && d.capturedWallMs is int && d.capturedWallMs >= 0 && d.capturedWallMs <= 9007199254740991
+          && d.updatedAt == request.time;
+      }
+      allow get: if activeGroup(pairing())
+        && ((self() && (!exists(/databases/$(database)/documents/groups/$(groupId)/testOutbox/$(uid))
+                        || !resource.data.enabled || fresh(resource.data)))
+            || (!self() && resource.data.enabled && resource.data.slot >= 0 && fresh(resource.data)));
+      allow list, delete: if false;
+      allow create: if self() && activeGroup(pairingAfter()) && validReceipt(request.resource.data)
+        && request.resource.data.enabled && request.resource.data.seq == 0
+        && request.resource.data.slot == -1 && request.resource.data.capturedWallMs == 0;
+      allow update: if self() && activeGroup(pairingAfter()) && validReceipt(request.resource.data)
+        && resource.data.enabled && request.resource.data.session == resource.data.session
+        && ((!request.resource.data.enabled && request.resource.data.slot == -1
+             && request.resource.data.capturedWallMs == 0 && request.resource.data.seq == resource.data.seq)
+            || (request.resource.data.enabled && fresh(resource.data)
+                && request.resource.data.seq == resource.data.seq + 1 && request.resource.data.slot >= 0
+                && (resource.data.seq == 0 || request.time >= resource.data.updatedAt + duration.value(5, 's'))));
+    }
     // Actual location, telemetry, history and user profiles remain denied.
     match /{document=**} { allow read, write: if false; }
   }

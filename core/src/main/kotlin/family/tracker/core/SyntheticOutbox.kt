@@ -56,6 +56,12 @@ class SyntheticOutbox(path: Path) {
         if (state.consent == Consent.ACTIVE && state.session == authorizedSession) state.pending else null
     }
 
+    /** For an explicit foreground operation after the caller authenticates the journal's owner. */
+    fun activeSession(): UUID? = locked {
+        val state = read()
+        state.session.takeIf { state.consent == Consent.ACTIVE }
+    }
+
     fun acknowledge(id: SyntheticReportId): Boolean = locked {
         val state = read()
         if (state.pending?.id != id) return@locked false
