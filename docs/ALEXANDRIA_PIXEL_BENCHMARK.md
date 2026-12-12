@@ -23,4 +23,28 @@ For battery, choose an archive, unplug the Pixel and tap **Run 5-minute unplugge
 
 On Tracker35 in airplane mode, both archives passed three cold launches each. Zoom 14 reported 1,128–1,297 ms from `onCreate` to render and 88,283–91,812 KiB PSS. Zoom 15 reported 1,115–1,178 ms and 86,913–90,363 KiB PSS. The APK refused to start a battery workload while externally powered. The preflight does not measure physical Pixel battery or establish a meaningful performance difference.
 
-No physical Pixel was visible to ADB during the preflight. One Pixel is available for the first comparison and a second-device repeat remains pending.
+During the preflight no physical Pixel was connected. The first-device results follow below.
+
+## Pixel 11 Pro XL
+
+Three paired process-cold launches per archive completed over USB with Location disabled. The benchmark APK has no sharing feature. The original Location setting was restored after these measurements.
+
+| Archive | On-create to rendered, median (range) | Process PSS, median (range) |
+| --- | ---: | ---: |
+| Zoom 14 | 231 ms (227–280) | 267.7 MiB (264.8–268.8) |
+| Zoom 15 | 234 ms (214–249) | 268.0 MiB (259.2–270.5) |
+
+The ranges overlap and the sample is small. Neither archive showed a clear cold-start or memory advantage in this run.
+
+### Unplugged workload
+
+The user reported one five-minute run per archive, in zoom 15 then zoom 14 order.
+
+| Archive | Charge delta | End-of-run process PSS |
+| --- | ---: | ---: |
+| Zoom 14 | 20,000 µAh | 291,230 KiB (284.4 MiB) |
+| Zoom 15 | 20,000 µAh | 284,972 KiB (278.3 MiB) |
+
+Both runs reported the same whole-device charge delta. The 6.1 MiB difference in end-of-run PSS is a single observation. Repeating in reverse order and testing on a second Pixel remain open.
+
+CI builds, lints and uploads the debug benchmark independently of the emulator lab APK. It checks the packaged benchmark manifest for Internet and location permissions.

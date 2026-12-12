@@ -1,7 +1,7 @@
 # Changelog
 
 ## Alexandria benchmark preparation
-- Added a map-only debug APK and scripts for paired cold render and memory measurements. Added an unplugged battery workload. Verified both archives on Tracker35. Physical results are pending.
+- Added a map-only debug APK and scripts for paired cold render and memory measurements. Added an unplugged battery workload. Verified both archives on Tracker35 and recorded three paired cold launches and one unplugged run per archive on a Pixel 11 Pro XL.
 
 ## Live synthetic street map
 - Added a foreground MapLibre view backed by the lab's existing authorized synthetic markers and the local Alexandria zoom 15 archive. Verified both clients, peer pause, revocation and background closure on the Android 15 emulators.
