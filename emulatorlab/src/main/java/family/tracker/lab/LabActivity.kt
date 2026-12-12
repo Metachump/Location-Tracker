@@ -33,19 +33,20 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Foreground synthetic lab only. No location permissions, sensors or durable write queue. */
+/** Foreground synthetic lab only. No location permissions or sensors. */
 class LabActivity : ComponentActivity() {
     private val sdkDelegate = lazy { LabSdk.get(applicationContext) }
     private val sdk by sdkDelegate
     private val client by lazy { LabClient(sdk) }
-    private val receiptTrial by lazy {
-        ReceiptTrial(filesDir, client) {
-            val boot = android.provider.Settings.Global.getInt(
-                contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1
-            )
-            if (boot < 0) null else family.tracker.core.SyntheticCaptureClock(boot, SystemClock.elapsedRealtime())
-        }
+    private fun captureClock(): family.tracker.core.SyntheticCaptureClock? {
+        val boot = android.provider.Settings.Global.getInt(
+            contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1
+        )
+        return if (boot < 0) null else family.tracker.core.SyntheticCaptureClock(boot, SystemClock.elapsedRealtime())
     }
+    private val receiptTrial by lazy { ReceiptTrial(filesDir, client, ::captureClock) }
+    private val receiptMarkers = mutableStateOf(emptyList<GeoMarker>())
+    private var receiptRefresh: Runnable? = null
     private val worker = LabSdk.worker
     private val main = Handler(Looper.getMainLooper())
     private val gate = SyntheticShareGate()
@@ -159,14 +160,18 @@ class LabActivity : ComponentActivity() {
         action("Start receipt session") { receiptCommand(true) { a, g, allowed -> receiptTrial.begin(a, g, allowed) } }
         action("Queue synthetic report") { receiptCommand(false) { a, g, _ -> receiptTrial.queue(a, g) } }
         action("Send and simulate lost acknowledgment") {
-            receiptCommand(true) { a, g, allowed -> receiptTrial.send(a, g, true, allowed) }
+            sendReceipt(true)
         }
         action("Send or retry queued report") {
-            receiptCommand(true) { a, g, allowed -> receiptTrial.send(a, g, false, allowed) }
+            sendReceipt(false)
         }
         action("Revoke receipt session") {
             receiptCommand(false) { a, g, allowed -> receiptTrial.revoke(a, g, allowed) }
         }
+        root.addView(ComposeView(this).apply {
+            isSaveEnabled = false
+            setContent { MaterialTheme { LabMapPanel(receiptMarkers.value, receipt = true) } }
+        })
         regionalButton = Button(this).apply {
             setText(R.string.live_regional_open)
             setOnClickListener { if (regionalOpen) closeRegionalMap() else openRegionalMap() }
@@ -197,10 +202,44 @@ class LabActivity : ComponentActivity() {
         return receiptTrial.revoke(a, g) { visible.get() && !destroyed }
     }
 
+    private fun clearReceiptMap() {
+        receiptRefresh?.let { main.removeCallbacks(it) }
+        receiptRefresh = null
+        receiptMarkers.value = emptyList()
+    }
+
+    private fun sendReceipt(simulateLoss: Boolean) {
+        receiptCommand(true) { a, g, allowed ->
+            receiptTrial.send(a, g, simulateLoss, allowed) { marker, session, captured ->
+                // Transfer the confirmed marker from the serialized worker to the UI once.
+                main.post {
+                    if (!allowed()) return@post
+                    clearReceiptMap()
+                    receiptRefresh = object : Runnable {
+                        override fun run() {
+                            if (receiptRefresh !== this) return
+                            val now = runCatching { captureClock() }.getOrNull()
+                            val points = marker.markers(session.takeIf { allowed() }, now)
+                            if (points.isEmpty() || now == null) {
+                                clearReceiptMap()
+                                return
+                            }
+                            receiptMarkers.value = points
+                            val remaining = family.tracker.core.LAB_SAMPLE_LEASE_MS - (now.elapsedMs - captured)
+                            main.postDelayed(this, minOf(1000L, remaining))
+                        }
+                    }
+                    receiptRefresh?.run()
+                }
+            }
+        }
+    }
+
     private fun receiptCommand(
         requireConfirmedGroup: Boolean,
         operation: (Account, Group, () -> Boolean) -> String
     ) {
+        clearReceiptMap()
         val generation = viewGeneration.get()
         val allowed = {
             visible.get() && !destroyed && generation == viewGeneration.get()
@@ -248,6 +287,7 @@ class LabActivity : ComponentActivity() {
     }
     private fun invalidateDisplay() {
         viewGeneration.incrementAndGet()
+        clearReceiptMap()
         map.clear()
         renderMap()
     }
@@ -304,7 +344,15 @@ class LabActivity : ComponentActivity() {
     }
     private fun clearPeer(all: Boolean = false) {
         val generation=viewGeneration.get()
-        main.post { if(!destroyed && generation==viewGeneration.get()) { if (all) map.clear() else map.hidePeer(); renderMap() } }
+        main.post {
+            if (!destroyed && generation == viewGeneration.get()) {
+                if (all) {
+                    clearReceiptMap()
+                    map.clear()
+                } else map.hidePeer()
+                renderMap()
+            }
+        }
     }
     private fun detachPeer(all: Boolean = false) {
         peerEpoch++; peerListener?.remove(); peerListener=null; clearPeer(all)

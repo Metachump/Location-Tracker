@@ -1,9 +1,14 @@
 # Project status — 2026-12-12
 
+## Android sender receipt map
+The foreground lab now hands acknowledged reports to a separate geographic panel. The original family and street maps are unchanged. Passed 168 Kotlin checks, 11 lab unit tests including three simulated transport cases, lab debug assembly and lint (zero errors, nine warnings). Android UI, Firebase and physical tests were not run for this step.
+
+Next run the sender UI checks in docs/ANDROID_SYNTHETIC_RECEIPTS.md and validate the proposed peer freshness protocol before showing peer receipts.
+
 ## Synthetic receipt marker model
 PR #19 merged at a6c06a8. The first sender-side integration test connects a reopened outbox to LabMap through ReceiptMarker. A simulated acknowledgment at age 119 seconds showed the correct stale fictional marker for only the remaining second. Revocation and changed boot cleared the marker. Passed 168 Kotlin checks and eight Android lab unit tests offline. No Firebase, Android device or reboot runs in this step.
 
-Next connect the foreground receipt controls to this model in an isolated view. The peer still needs a way to bound capture age across devices. A recent server write alone cannot prove recent capture. The existing live map remains unchanged.
+The peer still needs a way to bound capture age across devices. A recent server write alone cannot prove recent capture.
 
 ## Synthetic receipt retry freshness
 The debug lab now binds pending synthetic reports to the Android boot count and elapsed capture time. An expired report, changed boot or unverified timestamp clears the report and saves revocation atomically. Seven end-to-end smoke assertions passed after a real 121-second wait. The Firestore receipt stayed at sequence zero and peer access was denied. Also passed 166 Kotlin, eight lab, 27 offline Node and four Android storage checks, both builds and lab lint. Full Firebase suite and actual device reboot were not rerun for this change.
