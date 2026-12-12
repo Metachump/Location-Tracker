@@ -18,6 +18,42 @@ fun syntheticOutboxChecks(test: (String, () -> Unit) -> Unit) {
         }
     }
 
+    test("lost acknowledgment retry maps only the remaining capture lease") {
+        journal { file, box ->
+            val session = box.begin()
+            val original = checkNotNull(box.enqueue(session, 2, 1000, SyntheticCaptureClock(1, 500)))
+            val marker = ReceiptMarker()
+            val retry = SyntheticOutbox(file)
+            val now = SyntheticCaptureClock(1, 119_500)
+            check(marker.markers(session, now).isEmpty())
+            check(!marker.confirm(retry, original.copy(slot = 1), now))
+            check(marker.confirm(retry, original, now))
+            check(!marker.confirm(retry, original, now))
+            val visible = marker.markers(session, now).single()
+            check(visible.stale && labPointNumber(visible) == 3)
+            check(marker.markers(session, now.copy(elapsedMs = 120_500)).isEmpty())
+            check(marker.markers(session, now).isEmpty())
+        }
+    }
+    test("receipt marker cannot return after revocation or a boot change") {
+        journal { _, box ->
+            val session = box.begin()
+            val now = SyntheticCaptureClock(1, 500)
+            val marker = ReceiptMarker()
+            fun publish() {
+                val report = checkNotNull(box.enqueue(session, 1, 1000, now))
+                check(marker.confirm(box, report, now))
+                check(marker.markers(session, now).size == 1)
+            }
+            publish()
+            check(marker.markers(session, now.copy(boot = 2)).isEmpty())
+            check(marker.markers(session, now).isEmpty())
+            publish()
+            check(box.revoke(session))
+            check(marker.markers(box.activeSession(), now).isEmpty())
+            check(marker.markers(session, now).isEmpty())
+        }
+    }
     test("outbox recovers payload and sequence in the same snapshot") {
         journal { file, box ->
             val session = box.begin()

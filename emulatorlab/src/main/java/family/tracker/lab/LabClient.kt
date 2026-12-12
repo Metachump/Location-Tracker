@@ -25,7 +25,7 @@ private data class Receipt(
 internal class LabError(val status: Int) : Exception("Emulator HTTP $status")
 
 /** Emulator-only REST writes and explicit reads, using SDK-issued renewable ID tokens. */
-internal class LabClient(private val sdk: LabSdk) {
+internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
     var readAttempts = 0L
         private set
     var commitAttempts = 0L
@@ -116,7 +116,7 @@ internal class LabClient(private val sdk: LabSdk) {
             f.getJSONObject("capturedWallMs").getLong("integerValue"), doc.getString("updateTime"))
     }
 
-    fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+    override fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
         val current = receipt(a, id, allowed)
         if (current != null) {
             check(current.enabled && current.session == session.toString())
@@ -130,7 +130,7 @@ internal class LabClient(private val sdk: LabSdk) {
     }
 
     /** Returns true for a duplicate confirmation, false for a new write. */
-    fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean {
+    override fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean {
         val current = checkNotNull(receipt(a, id, allowed))
         check(current.enabled && current.session == report.id.session.toString())
         if (current.matches(report)) return true
@@ -145,7 +145,7 @@ internal class LabClient(private val sdk: LabSdk) {
         return false
     }
 
-    fun revokeReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+    override fun revokeReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
         val f = JSONObject().put("session", text(session.toString()))
             .put("enabled", JSONObject().put("booleanValue", false))
             .put("slot", integer(-1)).put("capturedWallMs", integer(0))

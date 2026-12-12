@@ -1,5 +1,14 @@
 # Changelog
 
+## Synthetic receipt verification and peer freshness
+- Verified sender panel expiry and clearing on Tracker35. Documented the expired-session limitation. Added a viewer-side challenge model and four core checks for retry deadlines, mismatches, authorization loss and clock rollback. Peer transport remains pending.
+
+## Android sender receipt map
+- Connected the synthetic receipt controls to an isolated sender panel. Added tests for lost replies, expiry during transport and foreground loss. Peer receipt display remains pending.
+
+## Synthetic sender marker model
+- Added a core-only receipt marker that requires a matching queued report and successful acknowledgment. Retries preserve the original capture deadline. Passed 168 core and eight lab unit checks.
+
 ## Synthetic receipt retry freshness
 - Persisted boot and elapsed capture time for synthetic retries. Verified expiry retires the session without publishing and older journals without a boot stamp fail closed on retry.
 

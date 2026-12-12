@@ -2,13 +2,22 @@ package family.tracker.lab
 
 import family.tracker.core.SyntheticOutbox
 import family.tracker.core.SyntheticCaptureClock
+import family.tracker.core.ReceiptMarker
+import java.util.UUID
 import java.io.File
 import java.security.MessageDigest
+import family.tracker.core.QueuedSyntheticReport
+
+internal interface ReceiptTransport {
+    fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean)
+    fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean
+    fun revokeReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean)
+}
 
 /** Explicit synthetic operations only, serialized by the existing lab worker. */
 internal class ReceiptTrial(
     private val directory: File,
-    private val client: LabClient,
+    private val client: ReceiptTransport,
     private val clock: () -> SyntheticCaptureClock?
 ) {
     private fun journal(a: Account, g: Group): SyntheticOutbox {
@@ -35,7 +44,8 @@ internal class ReceiptTrial(
         } else "A synthetic report is already queued"
     }
 
-    fun send(a: Account, g: Group, simulateLoss: Boolean, allowed: () -> Boolean): String {
+    fun send(a: Account, g: Group, simulateLoss: Boolean, allowed: () -> Boolean,
+             onConfirmed: (ReceiptMarker, UUID, Long) -> Unit): String {
         val box = journal(a, g)
         val session = box.activeSession() ?: return "No active receipt session"
         val pending = box.pendingFor(session) ?: return "No synthetic report queued"
@@ -52,7 +62,11 @@ internal class ReceiptTrial(
         }
         retireIfStale()?.let { return it }
         if (simulateLoss || !allowed()) return "Acknowledgment not recorded. Report remains queued"
-        check(box.acknowledge(pending.id))
+        val marker = ReceiptMarker()
+        if (!marker.confirm(box, pending, clock())) {
+            return retireIfStale() ?: "Receipt confirmation unavailable"
+        }
+        if (allowed()) onConfirmed(marker, session, checkNotNull(pending.captureClock).elapsedMs)
         return if (duplicate) "Existing receipt confirmed. Queue cleared" else "Receipt accepted. Queue cleared"
     }
 

@@ -9,7 +9,7 @@ import family.tracker.app.GeographicMapCanvas
 import family.tracker.core.*
 
 @Composable
-internal fun LabMapPanel(markers: List<GeoMarker>) {
+internal fun LabMapPanel(markers: List<GeoMarker>, receipt: Boolean = false) {
     val peer = markers.firstOrNull { it.member == PreviewMember.B }
     // Discard the camera and selection immediately when a member disappears.
     key(markers.map { it.member }) {
@@ -17,8 +17,9 @@ internal fun LabMapPanel(markers: List<GeoMarker>) {
         var following by remember { mutableStateOf(false) }
         val view = if (following && peer != null) GeoCamera.center(peer.point, camera.span) else camera
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Synthetic family map", style = MaterialTheme.typography.titleLarge)
-            Text("A · This emulator    B · Paired emulator")
+            Text(if (receipt) "Confirmed synthetic receipt" else "Synthetic family map",
+                style = MaterialTheme.typography.titleLarge)
+            Text(if (receipt) "A · This emulator only" else "A · This emulator    B · Paired emulator")
             if (markers.isEmpty()) {
                 Text("No confirmed samples. Only active, server-confirmed fictional points appear here.")
                 return@Column
@@ -39,7 +40,7 @@ internal fun LabMapPanel(markers: List<GeoMarker>) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { following = false; camera = labOverview }) { Text("Fit route") }
-                OutlinedButton(enabled = peer != null, onClick = {
+                if (!receipt) OutlinedButton(enabled = peer != null, onClick = {
                     camera = if (following) view else GeoCamera.center(checkNotNull(peer).point, labOverview.span / 2)
                     following = !following
                 }) { Text(if (following) "Stop follow" else "Follow B") }
