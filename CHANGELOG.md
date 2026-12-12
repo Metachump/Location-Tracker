@@ -64,3 +64,5 @@ PR #8 merged as ad7b7d5. Validation of 7a50592d follows. Local checks passed for
 - Shared the offline geographic renderer with the synthetic Android lab. Added confirmed report markers, stale and expiry handling, Fit route, Follow B and overlap labels.
 - Added Android 15 AOSP emulator recognition and a bounded read for small future clock offsets. No change to publication cadence, permissions or Firebase rules.
 - Passed 156 Kotlin, 27 offline Node and 52 Firebase emulator checks plus both debug builds and lint. Verified peer movement and revocation on a virtual Pixel with a scripted peer. Two-Android-client interaction checks remain open.
+
+Phase 5.4 permission regression check: require explicit lab location removals and inspect the merged APK in CI. Reproduced the original source-check failure locally and passed all 27 offline checks after the correction.

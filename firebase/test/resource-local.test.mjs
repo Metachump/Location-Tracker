@@ -7,7 +7,16 @@ test('phase4.4 typical two-person planning includes dependent reads',()=>assert.
 test('phase4.4 continuous fast polling exceeds free read quota',()=>assert.equal(estimateUsage({visibleMinutes:1440,fastFraction:1}).withinModeledFreeQuota,false));
 test('phase4.4 no visible UI means no peer polling in model',()=>assert.equal(estimateUsage({visibleMinutes:0}).polls,0));
 test('phase4.4 rejects invalid cost model inputs',()=>{for(const input of [{phones:3},{visibleMinutes:-1},{fastFraction:2},{reportsPerPhone:NaN}])assert.throws(()=>estimateUsage(input));});
-test('phase4.4 manifest separation retained',()=>{const lab=file('../../emulatorlab/src/main/AndroidManifest.xml');const tracker=file('../../app/src/main/AndroidManifest.xml');assert.doesNotMatch(lab,/ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION/);assert.match(tracker,/<uses-permission\s+android:name="android\.permission\.INTERNET"\s+tools:node="remove"\s*\/>/);assert.equal((tracker.match(/android\.permission\.INTERNET/g)||[]).length,1);assert.match(lab,/android.permission.INTERNET/);});
+test('phase4.4 manifest separation retained', () => {
+  const lab = file('../../emulatorlab/src/main/AndroidManifest.xml');
+  const tracker = file('../../app/src/main/AndroidManifest.xml');
+  const removals = /<uses-permission\s+android:name="android\.permission\.ACCESS_(FINE|COARSE)_LOCATION"\s+tools:node="remove"\s*\/>/g;
+  assert.deepEqual([...lab.matchAll(removals)].map(match => match[1]).sort(), ['COARSE', 'FINE']);
+  assert.doesNotMatch(lab.replace(removals, ''), /ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION/);
+  assert.match(tracker, /<uses-permission\s+android:name="android\.permission\.INTERNET"\s+tools:node="remove"\s*\/>/);
+  assert.equal((tracker.match(/android\.permission\.INTERNET/g) || []).length, 1);
+  assert.match(lab, /android\.permission\.INTERNET/);
+});
 test('phase4.4 emulator targets remain fixed and no release lab variant',()=>{const client=file('../../emulatorlab/src/main/java/family/tracker/lab/LabClient.kt');assert.match(client,/http:\/\/10\.0\.2\.2:8080/);assert.match(file('../../emulatorlab/src/main/java/family/tracker/lab/LabSdk.kt'),/useEmulator\("10\.0\.2\.2",9099\)/);assert.match(client,/instanceFollowRedirects = false/);assert.match(file('../../emulatorlab/build.gradle.kts'),/withBuildType\("release"\).*it.enable = false/);});
 test('phase4.4B SDK has fixed demo endpoints and memory-only Firestore cache',()=>{const s=file('../../emulatorlab/src/main/java/family/tracker/lab/LabSdk.kt');assert.match(s,/setProjectId\("demo-family-tracker"\)/);assert.match(s,/useEmulator\("10\.0\.2\.2",8080\)/);assert.match(s,/MemoryCacheSettings/);assert.match(s,/getIdToken\(false\)/);assert.match(s,/signOut\(\)/);});
 test('phase4.4B server snapshots reject cache and pending writes',()=>{const s=file('../../emulatorlab/src/main/java/family/tracker/lab/LabActivity.kt');assert.match(s,/addSnapshotListener\(worker, MetadataChanges\.INCLUDE\)/);assert.match(s,/doc\.metadata\.isFromCache/);assert.match(s,/doc\.metadata\.hasPendingWrites\(\)/);assert.match(s,/peerEpoch\+\+; peerListener\?\.remove\(\)/);});

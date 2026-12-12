@@ -19,6 +19,15 @@ jobs:
           gradle-version: '8.11.1'
       - name: Test, compile and lint synthetic lab
         run: gradle --no-daemon :emulatorlab:testDebugUnitTest :emulatorlab:assembleDebug :emulatorlab:lintDebug
+      - name: Verify packaged lab permissions
+        run: |
+          apk=emulatorlab/build/outputs/apk/debug/emulatorlab-debug.apk
+          permissions=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk")
+          grep -Fq 'android.permission.INTERNET' <<< "$permissions"
+          if grep -Eq 'android\.permission\.ACCESS_(COARSE|FINE|BACKGROUND)_LOCATION' <<< "$permissions"; then
+            echo "The synthetic lab must have no location permissions."
+            exit 1
+          fi
       - name: Upload synthetic-only APK
         uses: actions/upload-artifact@v6
         with:
