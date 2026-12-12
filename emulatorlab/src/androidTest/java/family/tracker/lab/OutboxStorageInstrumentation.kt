@@ -3,7 +3,9 @@ package family.tracker.lab
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import family.tracker.core.SyntheticCaptureClock
 import family.tracker.core.SyntheticOutbox
 import family.tracker.core.SyntheticReportId
 import java.io.File
@@ -33,7 +35,9 @@ class OutboxStorageInstrumentation : Instrumentation() {
                     check(work.mkdir())
                     val session = box.begin()
                     fixture.writeText(session.toString())
-                    val report = checkNotNull(box.enqueue(session, 2, 1_000))
+                    val boot = Settings.Global.getInt(targetContext.contentResolver, Settings.Global.BOOT_COUNT)
+                    val report = checkNotNull(box.enqueue(session, 2, 1_000,
+                        SyntheticCaptureClock(boot, SystemClock.elapsedRealtime())))
                     check(report.id == SyntheticReportId(session, 1))
                 }
                 "retry" -> {
@@ -42,6 +46,8 @@ class OutboxStorageInstrumentation : Instrumentation() {
                     val report = checkNotNull(box.pendingFor(session))
                     check(report.id == SyntheticReportId(session, 1) &&
                         report.slot == 2 && report.capturedWallMs == 1_000L)
+                    val boot = Settings.Global.getInt(targetContext.contentResolver, Settings.Global.BOOT_COUNT)
+                    check(report.isFreshAt(SyntheticCaptureClock(boot, SystemClock.elapsedRealtime())))
                     check(box.acknowledge(report.id))
                     val second = checkNotNull(box.enqueue(session, 3, 2_000))
                     check(second.id == SyntheticReportId(session, 2))

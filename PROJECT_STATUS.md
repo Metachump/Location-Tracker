@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Synthetic receipt retry freshness
+The debug lab now binds pending synthetic reports to the Android boot count and elapsed capture time. An expired report, changed boot or unverified timestamp clears the report and saves revocation atomically. Seven end-to-end smoke assertions passed after a real 121-second wait. The Firestore receipt stayed at sequence zero and peer access was denied. Also passed 166 Kotlin, eight lab, 27 offline Node and four Android storage checks, both builds and lab lint. Full Firebase suite and actual device reboot were not rerun for this change.
+
 ## Android synthetic receipt trial
 Connected the Android outbox to the demo receipt protocol through explicit foreground lab controls. Passed 18 Android emulator assertions including restart after simulated acknowledgment loss, unchanged receipt on retry, offline revocation and replay denial after reconnect. Passed four offline Android storage phases, 163 Kotlin checks, eight lab unit tests, 27 offline Node checks and all 63 Firebase emulator checks on standalone rerun. Both Android builds and lab lint passed with nine lab warnings. Production deployment and physical-device integration were outside this phase. See docs/ANDROID_SYNTHETIC_RECEIPTS.md.
 

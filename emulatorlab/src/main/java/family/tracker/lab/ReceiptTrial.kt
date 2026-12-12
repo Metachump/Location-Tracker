@@ -1,11 +1,16 @@
 package family.tracker.lab
 
 import family.tracker.core.SyntheticOutbox
+import family.tracker.core.SyntheticCaptureClock
 import java.io.File
 import java.security.MessageDigest
 
 /** Explicit synthetic operations only, serialized by the existing lab worker. */
-internal class ReceiptTrial(private val directory: File, private val client: LabClient) {
+internal class ReceiptTrial(
+    private val directory: File,
+    private val client: LabClient,
+    private val clock: () -> SyntheticCaptureClock?
+) {
     private fun journal(a: Account, g: Group): SyntheticOutbox {
         check(a.uid == g.owner || a.uid == g.guest)
         val key = MessageDigest.getInstance("SHA-256")
@@ -24,7 +29,8 @@ internal class ReceiptTrial(private val directory: File, private val client: Lab
         check(g.status == "active")
         val box = journal(a, g)
         val session = checkNotNull(box.activeSession())
-        return if (box.enqueue(session, 2, System.currentTimeMillis()) != null) {
+        val captured = clock() ?: return "Could not verify the device boot. Report not queued"
+        return if (box.enqueue(session, 2, System.currentTimeMillis(), captured) != null) {
             "Synthetic report queued locally"
         } else "A synthetic report is already queued"
     }
@@ -33,7 +39,18 @@ internal class ReceiptTrial(private val directory: File, private val client: Lab
         val box = journal(a, g)
         val session = box.activeSession() ?: return "No active receipt session"
         val pending = box.pendingFor(session) ?: return "No synthetic report queued"
-        val duplicate = client.sendReceipt(a, g.id, pending, allowed)
+        fun retireIfStale(): String? {
+            if (!box.revokeIfStale(pending.id, clock())) return null
+            return "Queued report expired or boot changed. ${revoke(a, g, allowed)}"
+        }
+        retireIfStale()?.let { return it }
+        val duplicate = try {
+            client.sendReceipt(a, g.id, pending) { allowed() && pending.isFreshAt(clock()) }
+        } catch (failure: Exception) {
+            retireIfStale()?.let { return it }
+            throw failure
+        }
+        retireIfStale()?.let { return it }
         if (simulateLoss || !allowed()) return "Acknowledgment not recorded. Report remains queued"
         check(box.acknowledge(pending.id))
         return if (duplicate) "Existing receipt confirmed. Queue cleared" else "Receipt accepted. Queue cleared"
@@ -50,6 +67,7 @@ internal class ReceiptTrial(private val directory: File, private val client: Lab
         revokeLocal(a, g)
         val session = box.pendingRevocation() ?: return "No receipt revocation pending"
         if (g.status != "revoked") {
+            if (!allowed()) return "Local queue cleared. Server revocation pending"
             try {
                 client.revokeReceipt(a, g.id, session, allowed)
             } catch (_: Exception) {
