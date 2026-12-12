@@ -1,5 +1,8 @@
 # Changelog
 
+## Synthetic receipt receiver
+- Tested idempotent retry, server expiry and terminal revocation in the local demo Auth and Firestore emulators. All 63 emulator and 27 offline Node checks passed. The Android publisher is unchanged.
+
 ## Durable synthetic outbox
 - Added atomic local snapshots for a fictional report, a stable retry identity and revocation. Verified journal reopen, lost acknowledgments, stale acknowledgments and concurrent enqueue with seven new core checks.
 - Added four offline Android instrumentation phases and verified journal recovery across process stops. CI compiles the test APK.

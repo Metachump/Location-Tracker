@@ -1,5 +1,8 @@
 # Project status — 2026-12-11
 
+## Synthetic receipt receiver
+Added a local emulator-only receipt protocol with one current fictional receipt per publisher and pairing. Exact retries preserve the server timestamp, changed payloads and other sessions are denied, and terminal revocation clears the sample. Passed all 63 local Firebase emulator tests (11 new) and 27 offline Node checks. The full 120-second server lease and concurrent revoke test passed. Android integration, Android build and physical tests were not run for this server-only phase. See docs/SYNTHETIC_RECEIPT_EMULATOR.md.
+
 ## Durable synthetic outbox prototype
 Implemented an offline, single-process journal for one pending fictional report and a durable revocation intent. Passed 163 Kotlin checks including seven new queue checks, both Android debug builds and 27 offline Node checks. Four Android 15 instrumentation phases passed with force-stop between commits. The test verified stable retry identity, ignored temporary data and durable revocation. Interruption during replacement, power-loss behavior and Firebase transport integration remain open. No real location data or network path was added. See docs/SYNTHETIC_DURABLE_OUTBOX.md.
 

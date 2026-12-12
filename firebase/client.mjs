@@ -81,3 +81,71 @@ export async function writeShare(actor,id,enabled,slot,previous=null) {
   const seq=previous?Number(previous.fields.seq.integerValue)+1:1;
   return commit(actor,[shareWrite(id,actor.uid,enabled,seq,slot,previous?.updateTime)]);
 }
+
+// A separate demo-only receiver. Existing share publications never use this path.
+const receiptPath = (id, uid) => shareName(id, uid).replace('/testShares/', '/testOutbox/');
+export function getReceipt(actor, id, uid) {
+  const path = receiptPath(id, uid).slice(RESOURCE.length);
+  return request(BASE + path, {token:actor?.token});
+}
+
+export function receiptWrite(id, uid, session, enabled, seq, slot, capturedWallMs, version=null) {
+  if (typeof session !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(session)
+      || typeof enabled !== 'boolean' || !Number.isInteger(seq) || seq < 0 || seq > 2147483647
+      || !Number.isInteger(slot) || slot < -1 || slot > 3
+      || !Number.isSafeInteger(capturedWallMs) || capturedWallMs < 0) {
+    throw new Error('Invalid synthetic receipt');
+  }
+  return {
+    update: {name:receiptPath(id, uid), fields:{
+      session:str(session), enabled:{booleanValue:enabled}, seq:{integerValue:String(seq)},
+      slot:{integerValue:String(slot)}, capturedWallMs:{integerValue:String(capturedWallMs)}
+    }},
+    updateTransforms:[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}],
+    currentDocument:version ? {updateTime:version} : {exists:false}
+  };
+}
+
+export const beginReceiptSession = (actor, id, session) =>
+  commit(actor, [receiptWrite(id, actor.uid, session, true, 0, -1, 0)]);
+
+function matchesReport(receipt, report) {
+  const fields = receipt.fields;
+  return fields.enabled.booleanValue === true && fields.session.stringValue === report.session
+    && Number(fields.seq.integerValue) === report.sequence && Number(fields.slot.integerValue) === report.slot
+    && Number(fields.capturedWallMs.integerValue) === report.capturedWallMs;
+}
+
+export async function sendReceipt(actor, id, report) {
+  const write = receiptWrite(id, actor.uid, report.session, true, report.sequence, report.slot, report.capturedWallMs);
+  if (report.sequence < 1 || report.slot < 0) throw new Error('A fictional sample is required');
+  const current = await getReceipt(actor, id, actor.uid);
+  if (matchesReport(current, report)) return 'already-accepted';
+  write.currentDocument = {updateTime:current.updateTime};
+  try {
+    await commit(actor, [write]);
+    return 'accepted';
+  } catch (error) {
+    // A racing identical commit or a lost response can be confirmed by an authorized read.
+    const latest = await getReceipt(actor, id, actor.uid).catch(() => null);
+    if (latest && matchesReport(latest, report)) return 'already-accepted';
+    throw error;
+  }
+}
+
+export async function revokeReceiptSession(actor, id, session) {
+  const write = receiptWrite(id, actor.uid, session, false, 0, -1, 0);
+  delete write.update.fields.seq;
+  write.updateMask = {fieldPaths:Object.keys(write.update.fields)};
+  write.currentDocument = {exists:true};
+  try {
+    await commit(actor, [write]);
+    return 'revoked';
+  } catch (error) {
+    const current = await getReceipt(actor, id, actor.uid).catch(() => null);
+    if (current && !current.fields.enabled.booleanValue && current.fields.session.stringValue === session) {
+      return 'already-revoked';
+    }
+    throw error;
+  }
+}
