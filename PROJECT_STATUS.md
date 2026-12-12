@@ -1,4 +1,11 @@
 # Project status — 2026-12-11
+
+## Phase 5.3 merged and Phase 5.4 evaluation
+PR #10 merged as e9eff27 after all six GitHub Actions runs passed. Two Android 15 emulator instances passed 15 integration checks using separate synthetic accounts. Both displayed the other member, the driving peer moved, the stationary peer stayed fixed, pausing hid only that peer and revocation cleared both maps. Longer offline recovery, full-duration expiry, interaction and lifecycle tests remain open. See docs/PHASE_5_4_STREET_MAPS.md for the next offline evaluation.
+
+## Phase 5.4 offline prototype
+Signed-out emulator lab only. Passed 156 Kotlin checks, three local style tests, 27 offline Node tests, both debug builds and lint (8 app and 9 lab warnings). Verified offline pan, zoom, reset, rotation, resume and Back on Android 15. Checked packaged permissions. Firebase integration and two-client sharing were not rerun locally for this prototype. No external service, licensed regional dataset or billing was approved. Next evaluate offline archive fallback and storage before choosing real data.
+
 Version 0.3.0 development candidate. User reported green GitHub Actions for Phase 1 (run 48849976397) and Phase 2 after the explicit SecurityException cleanup fix. No authenticated repo access to verify actual logs or merge state. Phase 1/2 build acceptance reported; physical Pixel acceptance remains open. Keep successful Gradle 8.11.1 baseline and root CI unchanged. Dependency modernization and official wrapper deferred.
 
 ## Phase 3 implementation (pending CI and device acceptance)
@@ -49,3 +56,5 @@ Next: verify physical pinch, high-zoom accuracy rendering and TalkBack and repea
 The debug lab uses the Phase 5.2 canvas for acknowledged local reports and confirmed peer listener updates. See docs/PHASE_5_3_SYNTHETIC_MAP.md. The Android 15 AOSP image needed a specific emulator identification match. The first Android integration run missed a peer update with the emulator clock about 0.55 seconds behind the host. Added one bounded server recheck per slightly future event. The rerun passed sign-in, peer point 3, local acknowledgment, both markers, movement to point 2 and remote revocation clearing both. Used one Tracker35 virtual Pixel and a scripted second account on local demo Auth and Firestore. Location was off and the lab had no fine or coarse permission.
 
 Local results: 156 Kotlin checks, 27 offline Node tests and 52 Firebase emulator tests passed. Both debug APKs built. Lint passed with 8 app warnings and 9 lab warnings. No production changes. Next run CI and repeat with two Android clients, including Follow B, overlap, pause, expiry, reconnection, lifecycle changes and sign-out during a delayed recheck. Physical Pixel testing and production review remain open.
+
+Phase 5.4 verification follow-up: initial CI rejected the source manifest because the old check also matched permission removal directives. The revised check requires both removals and rejects extra location declarations. All 27 offline Node checks passed on rerun. Local aapt inspection passed and lab CI now checks the packaged APK before upload.
