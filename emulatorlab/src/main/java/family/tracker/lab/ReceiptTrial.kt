@@ -9,6 +9,13 @@ import java.security.MessageDigest
 import family.tracker.core.QueuedSyntheticReport
 import family.tracker.core.SyntheticChallenge
 
+internal const val PENDING_RECEIPT = "Server revocation pending. The local queue is clear. " +
+    "Your peer may still see the last sample until it expires. " +
+    "Reconnect and tap Revoke receipt session again to confirm."
+internal const val CLOSED_RECEIPT = "This receipt session has ended. Use a new pairing to start another session."
+internal class ReceiptAccessDenied : Exception()
+internal class ReceiptClosed : Exception()
+
 internal interface ReceiptTransport {
     fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean)
     fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean
@@ -28,17 +35,28 @@ internal class ReceiptTrial(
         return SyntheticOutbox(File(directory, "receipt-$key").toPath())
     }
 
+    fun pendingNotice(a: Account, g: Group): String? =
+        PENDING_RECEIPT.takeIf { journal(a, g).pendingRevocation() != null }
+
     fun begin(a: Account, g: Group, allowed: () -> Boolean): String {
         val box = journal(a, g)
+        if (box.pendingRevocation() != null) return PENDING_RECEIPT
         val session = box.activeSession() ?: box.begin()
-        client.beginReceipt(a, g.id, session, allowed)
+        try {
+            client.beginReceipt(a, g.id, session, allowed)
+        } catch (_: ReceiptClosed) {
+            // A confirmed tombstone cannot be reopened, even with a new local session ID.
+            check(box.retireClosedSession(session))
+            return CLOSED_RECEIPT
+        }
         return "Synthetic receipt session confirmed"
     }
 
     fun queue(a: Account, g: Group, readChallenge: (() -> SyntheticChallenge)? = null): String {
         check(g.status == "active")
         val box = journal(a, g)
-        val session = checkNotNull(box.activeSession())
+        if (box.pendingRevocation() != null) return PENDING_RECEIPT
+        val session = box.activeSession() ?: return "Start a receipt session before queuing a report."
         if (box.pendingFor(session) != null) return "A synthetic report is already queued"
         val challenge = readChallenge?.invoke()
         val captured = clock() ?: return "Could not verify the device boot. Report not queued"
@@ -51,11 +69,12 @@ internal class ReceiptTrial(
     fun send(a: Account, g: Group, simulateLoss: Boolean, allowed: () -> Boolean,
              onConfirmed: (ReceiptMarker, UUID, Long) -> Unit): String {
         val box = journal(a, g)
-        val session = box.activeSession() ?: return "No active receipt session"
+        if (box.pendingRevocation() != null) return PENDING_RECEIPT
+        val session = box.activeSession() ?: return "No active receipt session. Start a session in a new pairing."
         val pending = box.pendingFor(session) ?: return "No synthetic report queued"
         fun retireIfStale(): String? {
             if (!box.revokeIfStale(pending.id, clock())) return null
-            return "Queued report expired or boot changed. ${revoke(a, g, allowed)}"
+            return "Queued report expired or its capture time could not be verified. ${revoke(a, g, allowed)}"
         }
         retireIfStale()?.let { return it }
         val duplicate = try {
@@ -85,14 +104,14 @@ internal class ReceiptTrial(
         revokeLocal(a, g)
         val session = box.pendingRevocation() ?: return "No receipt revocation pending"
         if (g.status != "revoked") {
-            if (!allowed()) return "Local queue cleared. Server revocation pending"
+            if (!allowed()) return PENDING_RECEIPT
             try {
                 client.revokeReceipt(a, g.id, session, allowed)
             } catch (_: Exception) {
-                return "Local queue cleared. Server revocation pending"
+                return PENDING_RECEIPT
             }
         }
         check(box.acknowledgeRevocation(session))
-        return "Receipt revoked. Queue cleared"
+        return "Receipt revoked. Queue cleared. Use a new pairing to start another session."
     }
 }

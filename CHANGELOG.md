@@ -1,5 +1,11 @@
 # Changelog
 
+## Receipt recovery guidance
+- Kept pending revocation visible across reconnect and restart, distinguished expired reports from server access denial and prevented a confirmed closed session from leaving a locally active queue. Tested on two virtual Pixels.
+
+## Two-Pixel network recovery
+- Documented four passing virtual Pixel scenarios covering offline sends, explicit retries, pending and remote revocation, simultaneous disconnects and lease expiry. No application or backend behavior changed.
+
 ## Two-way Android receipt map
 - Added explicit peer requests, durable challenge-bound answers and a foreground receipt listener. Verified both directions on two virtual Pixels with fictional points. The journal still reads v1 and v2 records. The original family map and street overlay remain separate.
 

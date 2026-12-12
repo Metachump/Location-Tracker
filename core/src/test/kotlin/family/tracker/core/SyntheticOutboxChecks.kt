@@ -161,6 +161,17 @@ fun syntheticOutboxChecks(test: (String, () -> Unit) -> Unit) {
             check(box.revokeIfStale(report.id, SyntheticCaptureClock(2, 21)))
         }
     }
+    test("confirmed closure cannot retire another session or erase a pending revocation") {
+        journal { file, box ->
+            val session = box.begin()
+            val report = box.enqueue(session, 1, 1000, SyntheticCaptureClock(1, 100))
+            check(!box.retireClosedSession(UUID.randomUUID()))
+            check(box.pendingFor(session) == report)
+            check(box.revoke(session))
+            check(!box.retireClosedSession(session))
+            check(SyntheticOutbox(file).pendingRevocation() == session)
+        }
+    }
     test("outbox v2 preserves capture clock without inheriting a peer request") {
         journal { file, box ->
             val session = UUID.randomUUID()

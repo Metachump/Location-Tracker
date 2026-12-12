@@ -14,10 +14,15 @@ class ReceiptTrialTest {
     private var visible = true
     private var afterSend: () -> Unit = {}
     private var revoked = false
+    private var closed = false
+    private var offline = false
     private val transport = object : ReceiptTransport {
         var saved: QueuedSyntheticReport? = null
-        override fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) = Unit
+        override fun beginReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+            if (closed) throw ReceiptClosed()
+        }
         override fun revokeReceipt(a: Account, id: String, session: UUID, allowed: () -> Boolean) {
+            check(!offline)
             revoked = true
         }
         override fun sendReceipt(a: Account, id: String, report: QueuedSyntheticReport, allowed: () -> Boolean): Boolean {
@@ -32,6 +37,41 @@ class ReceiptTrialTest {
     private fun queued() = ReceiptTrial(directory.root, transport) { now }.apply {
         begin(account, group) { true }
         queue(account, group)
+    }
+
+    @Test fun pendingWarningSurvivesReopenAndStaysScopedToPublisherAndPairing() {
+        val trial = queued()
+        offline = true
+        check(trial.revoke(account, group) { true } == PENDING_RECEIPT)
+        val reopened = ReceiptTrial(directory.root, transport) { now }
+        check(reopened.pendingNotice(account, group) == PENDING_RECEIPT)
+        check(reopened.pendingNotice(account.copy(uid = "b"), group) == null)
+        check(reopened.pendingNotice(account, group.copy(id = "other")) == null)
+        check(reopened.begin(account, group) { true } == PENDING_RECEIPT)
+        check(reopened.queue(account, group) == PENDING_RECEIPT)
+        check(reopened.send(account, group, false, { true }) { _, _, _ -> error("Revoking") } == PENDING_RECEIPT)
+        check(transport.saved == null)
+        offline = false
+        check(reopened.revoke(account, group) { true }.contains("new pairing"))
+        check(reopened.pendingNotice(account, group) == null && revoked)
+    }
+
+    @Test fun confirmedClosedSessionDoesNotLeaveASendableJournal() {
+        val trial = queued()
+        closed = true
+        check(trial.begin(account, group) { true } == CLOSED_RECEIPT)
+        check(trial.queue(account, group).startsWith("Start a receipt session"))
+        check(trial.pendingNotice(account, group) == null)
+        check(transport.saved == null)
+    }
+
+    @Test fun expiredReportWithUnavailableServerStillWarnsAboutPendingRevocation() {
+        val trial = queued()
+        now = now.copy(elapsedMs = 120_100)
+        offline = true
+        val message = trial.send(account, group, false, { true }) { _, _, _ -> error("Expired") }
+        check(message.contains("expired") && message.contains(PENDING_RECEIPT))
+        check(trial.pendingNotice(account, group) == PENDING_RECEIPT)
     }
 
     @Test fun answerKeepsOriginalChallengeAndCaptureAcrossReopen() {

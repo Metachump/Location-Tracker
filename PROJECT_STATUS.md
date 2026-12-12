@@ -1,5 +1,15 @@
 # Project status — 2026-12-12
 
+## Receipt recovery guidance
+The lab account summary now shows pending revocation from the selected journal. Two Tracker35 virtual Pixels with Location off passed offline revocation, reconnect, force-stop and reopen, blocked queue attempts, explicit confirmation, warning removal and denied peer reads. After 121 seconds the owner correctly reported queued expiry and the guest reported denied receipt access for a fresh report under an expired server lease. Both displayed new-pairing guidance and could not queue after an attempted restart of a closed session.
+
+Passed 174 core checks, 15 lab unit tests, lab debug assembly and lint (zero errors, nine warnings). Full Firebase regression and physical phones were not run. Manual confirmation and fresh pairing after terminal closure are still required. Next verify the receipt overlay on the separate Alexandria map.
+
+## Network interruption and reconnection
+PR #21 merged at 2b874ed. Four network scenarios passed on two Tracker35 virtual Pixels with Location off and local Auth/Firestore. Tested each publisher offline, both offline with markers and both offline for 121 seconds with queued answers. Reconnection alone did not replay reports. A pairing revoked while the guest was disconnected remained revoked. Both expired answers retired at sequence zero.
+
+Offline receipt revocation requires explicit confirmation after reconnection. Until then the last authorized receipt can remain readable within its lease. See docs/ANDROID_SYNTHETIC_RECEIPTS.md. This documentation-only step used the existing lab APK. Unit, lint, full backend regression and physical-device tests were not rerun. Next improve pending revocation and expired-session guidance before extending the receipt display to Alexandria.
+
 ## Android two-way synthetic receipt map
 Two read-only Tracker35 Android 15 virtual Pixels with Location off used distinct synthetic accounts and local Auth/Firestore. The receipt panel showed owner and guest at opposite fictional points on both devices. Simulated acknowledgment loss, retry, independent receipt revocation and pairing revocation passed. A separate process restart run recovered the original answer, cleared the backgrounded panel and verified stale then expired labels on the viewer. UI checks inspected Compose labels, not rendered pixels.
 
