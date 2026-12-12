@@ -11,27 +11,27 @@ class MonacoArchiveTest {
     @get:Rule val temp = TemporaryFolder()
 
     @Test fun missingAndTruncatedArchivesFailClosed() {
-        val file = File(temp.root, MonacoArchive.NAME)
-        assertNull(MonacoArchive.verify(file))
+        val file = File(temp.root, RegionalArchive.MONACO.fileName)
+        assertNull(RegionalArchive.MONACO.verify(file))
         file.writeText("PMTiles")
-        assertNull(MonacoArchive.verify(file))
+        assertNull(RegionalArchive.MONACO.verify(file))
     }
 
     @Test fun matchingSizeDoesNotBypassVerification() {
-        val file = temp.newFile(MonacoArchive.NAME)
+        val file = temp.newFile(RegionalArchive.MONACO.fileName)
         file.writeBytes(ByteArray(761425))
-        assertNull(MonacoArchive.verify(file))
+        assertNull(RegionalArchive.MONACO.verify(file))
     }
 
     @Test fun styleHasOneLocalSourceAndNoRemoteAssets() {
         val directory = File("/private/maps")
-        val style = JSONObject(MonacoArchive.style(directory))
+        val style = JSONObject(RegionalArchive.MONACO.style(directory))
         assertEquals(setOf("version", "sources", "layers"), style.keys().asSequence().toSet())
         val sources = style.getJSONObject("sources")
         assertEquals(1, sources.length())
         val source = sources.getJSONObject("region")
         assertEquals("vector", source.getString("type"))
-        assertEquals("pmtiles://file://" + File(directory, MonacoArchive.NAME).absolutePath, source.getString("url"))
+        assertEquals("pmtiles://file://" + File(directory, RegionalArchive.MONACO.fileName).absolutePath, source.getString("url"))
         val layers = style.getJSONArray("layers")
         for (i in 0 until layers.length()) {
             val layer = layers.getJSONObject(i)

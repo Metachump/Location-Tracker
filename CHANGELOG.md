@@ -1,5 +1,9 @@
 # Changelog
 
+## Alexandria offline map evaluation — 2026-12-12
+- Measured and structurally verified two public Alexandria extracts for an offline street-detail and storage comparison.
+- Added both pinned archives to the signed-out Android lab and verified offline road lookup, coverage edges and rough opening times on Tracker35.
+
 ## Phase 5.4B — 2026-12-11
 - Added an optional signed-out Monaco map with on-device verification, visible attribution, offline road lookup and fictional fallback. The sample stays outside the repository and APK.
 - Verified both Android builds, lint, 156 Kotlin checks, six lab tests and 27 offline Node tests. Tested offline on Android 15. Larger regions, physical performance and traffic auditing remain open.

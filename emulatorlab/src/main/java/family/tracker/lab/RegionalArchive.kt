@@ -7,20 +7,25 @@ import java.security.MessageDigest
 import org.json.JSONObject
 
 /** Only the reviewed public extract can reach the native decoder. No user-supplied URLs. */
-internal object MonacoArchive {
-    const val NAME = "monaco.pmtiles"
-    private const val SIZE = 761425L
-    private const val SHA256 = "61d9fb6f16e561d865cce0ec2bad6aa208f06ab5098b9401fce25508586acf0a"
+internal enum class RegionalArchive(val fileName: String, private val size: Long,
+    private val sha256: String, val title: Int, val button: Int, val x: Double = 0.5, val y: Double = 0.5) {
+    MONACO("monaco.pmtiles", 761425, "61d9fb6f16e561d865cce0ec2bad6aa208f06ab5098b9401fce25508586acf0a",
+        R.string.monaco_title, R.string.monaco_open, 0.385, 0.625),
+    ALEXANDRIA_14("alexandria-z14.pmtiles", 1891214, "e63c1ce19be6fa243e07f26e19e144723a3563419928722d02497df8bafd83f6",
+        R.string.alex14_title, R.string.alex14_title),
+    ALEXANDRIA_15("alexandria-z15.pmtiles", 4572733, "9542ff55307f13eb5db73e2518008981e6692e33f921f1ff5c8848da4245eb83",
+        R.string.alex15_title, R.string.alex15_title);
+
 
     data class Region(val west: Double, val south: Double, val east: Double, val north: Double)
 
     fun verify(file: File): Region? {
-        if (!file.isFile || file.length() != SIZE) return null
+        if (!file.isFile || file.length() != size) return null
         val bytes = file.inputStream().use { input ->
-            ByteArray(SIZE.toInt()).also { java.io.DataInputStream(input).readFully(it) }
+            ByteArray(size.toInt()).also { java.io.DataInputStream(input).readFully(it) }
         }
         val hash = MessageDigest.getInstance("SHA-256").digest(bytes)
-        if (hash.joinToString("") { "%02x".format(it) } != SHA256) return null
+        if (hash.joinToString("") { "%02x".format(it) } != sha256) return null
         // PMTiles v3 stores signed little-endian bounds in units of 1e-7 degrees.
         val header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
         fun bound(offset: Int) = header.getInt(offset) / 1e7
@@ -28,7 +33,7 @@ internal object MonacoArchive {
     }
 
     fun style(directory: File): String {
-        val local = JSONObject.quote("pmtiles://file://" + File(directory, NAME).absolutePath)
+        val local = JSONObject.quote("pmtiles://file://" + File(directory, fileName).absolutePath)
         return """
         {
           "version":8,
