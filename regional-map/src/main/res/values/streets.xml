@@ -1,11 +1,16 @@
 <resources>
     <string name="live_regional_open">Show live synthetic street map</string>
+    <string name="receipt_regional_open">Show Alexandria receipt map</string>
+    <string name="receipt_regional_close">Close Alexandria receipt map</string>
+    <string name="receipt_regional_credit">Verified synthetic receipts · Alexandria zoom 15\nA · This emulator    B · Paired emulator\n%1$s</string>
     <string name="live_regional_close">Close live synthetic street map</string>
     <string name="live_regional_missing">Install the verified Alexandria zoom 15 archive to use the street map.</string>
     <string name="live_regional_loading">Verifying the local street archive…</string>
     <string name="live_regional_credit">Live synthetic samples · Alexandria zoom 15\n%1$s</string>
     <string name="trial_empty">Synthetic markers: none</string>
     <string name="trial_markers">Synthetic markers: %1$s</string>
+    <string name="regional_stale">%1$s stale</string>
+    <string name="regional_current">%1$s current</string>
     <string name="trial_start">Show demo</string>
     <string name="trial_pause">Pause B</string>
     <string name="trial_expire">Expire</string>

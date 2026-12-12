@@ -1,5 +1,19 @@
 # Live synthetic street map
 
+## Alexandria receipt overlay
+
+Use **Show Alexandria receipt map** for the durable outbox experiment. **Show live synthetic street map** still uses the earlier sharing controls. Only one street map is open at a time. Selecting the other closes the previous MapLibre view. Opening either map starts no additional Firebase listener. The receipt view combines the confirmed sender and verified peer lists already used by the receipt panel.
+
+1. Follow [the two virtual Pixel setup](ANDROID_SYNTHETIC_RECEIPTS.md#two-virtual-pixels). Install the verified Alexandria15 archive on each emulator. Leave device Location and legacy sharing off.
+2. Start both receipt sessions and open **Show Alexandria receipt map** on both. Expect an empty overlay. On both devices request, queue, send and then show the peer answer, completing each step on both before moving on. Expect A and B current on both. The owner is at fictional point 3 and the guest at point 2. A always denotes the local publisher.
+3. Follow [network interruption and recovery](ANDROID_SYNTHETIC_RECEIPTS.md#network-interruption-and-recovery) with the map open. Check both overlay descriptions and receipt panel labels after each transition. Reconnecting must not restore old markers. Request fresh answers to resume. Revoke the pairing while one client is offline and verify both stay empty after reconnect.
+4. In a fresh pairing, keep the maps open without further reports. Check both markers become stale after 90 seconds and disappear at their respective 120-second deadlines. The viewer timer starts before requesting and the sender timer starts at capture. They can expire at different times.
+5. In another fresh pairing, revoke the owner's receipt session. Expect only B on the owner and only A on the guest. Revoke the guest session and verify both maps clear. Confirm peer reads fail after each revocation.
+
+The signed-in lab keeps Android screenshot protection enabled. Use accessibility descriptions beginning with `Synthetic markers` on the MapLibre container. They report the drawn member list and freshness after a complete base-map render and the overlay draw callback. These checks do not prove pixel appearance, color, placement or legibility. An offscreen marker can still be in the draw list.
+
+## Original sharing stream
+
 The debug lab can render the authorized Phase 5.3 marker list on the verified Alexandria zoom 15 archive. The view stays in the foreground lab beside the sharing controls. It renders memory-only samples from the existing listener and acknowledgment path. Opening the map adds no listener, reads, writes or publication retries. The renderer uses a local PMTiles source. A missing or invalid archive leaves the existing geographic map available.
 
 The overlay represents a fictional slot as a fraction of the public archive bounds. Two members at the same slot are drawn next to each other. Stale marks use a darker amber color. Closing or backgrounding releases the MapLibre view. The lab continues to apply its existing foreground and lease policy.

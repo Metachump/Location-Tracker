@@ -13,9 +13,16 @@ import family.tracker.core.SyntheticReportId
 import java.util.UUID
 
 /** Main thread only. No restored challenges, cache reads or background listeners. */
-internal class PeerReceiptView(private val main: Handler) {
+internal class PeerReceiptView(private val main: Handler, private val onChange: () -> Unit) {
     private val trial = PeerReceiptTrial()
-    val markers = mutableStateOf(emptyList<GeoMarker>())
+    private val state = mutableStateOf(emptyList<GeoMarker>())
+    var markers: List<GeoMarker>
+        get() = state.value
+        private set(value) {
+            if (state.value == value) return
+            state.value = value
+            onChange()
+        }
     var nonce: UUID? = null
         private set
     private var listener: ListenerRegistration? = null
@@ -28,7 +35,7 @@ internal class PeerReceiptView(private val main: Handler) {
         listener = null
         nonce = null
         trial.clear()
-        markers.value = emptyList()
+        markers = emptyList()
         main.removeCallbacks(refresh)
     }
 
@@ -36,7 +43,7 @@ internal class PeerReceiptView(private val main: Handler) {
         override fun run() {
             val now = SystemClock.elapsedRealtime()
             if (now >= deadline || nonce == null) return clear()
-            markers.value = trial.markers(now, authorized = true)
+            markers = trial.markers(now, authorized = true)
             main.postDelayed(this, minOf(1000L, deadline - now))
         }
     }
@@ -64,7 +71,7 @@ internal class PeerReceiptView(private val main: Handler) {
                     return@addSnapshotListener
                 }
                 if (doc.metadata.isFromCache) {
-                    if (markers.value.isNotEmpty()) clear()
+                    if (markers.isNotEmpty()) clear()
                     return@addSnapshotListener
                 }
                 val slot = doc.getLong("slot")
