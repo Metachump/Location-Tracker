@@ -1,16 +1,18 @@
 # Windows PowerShell 7. Use only with a disposable Tracker35 and local demo services.
 # Stream Ethernet frames through a private pipe. Never persist packets or print payloads.
+param([ValidateSet('5554','5556')][string]$EmulatorPort = '5554')
 $ErrorActionPreference = 'Stop'
 $devices = adb devices
-if ($LASTEXITCODE -or $devices -match '^emulator-5554\s') { throw 'Require free emulator-5554' }
+if ($LASTEXITCODE -or $devices -match "^emulator-$EmulatorPort\s") { throw "Require free emulator-$EmulatorPort" }
 $name = "lab-$([Guid]::NewGuid())"
 $options = [IO.Pipes.PipeOptions]::Asynchronous -bor [IO.Pipes.PipeOptions]::CurrentUserOnly
 $pipe = [IO.Pipes.NamedPipeServerStream]::new($name, [IO.Pipes.PipeDirection]::In, 1,
     [IO.Pipes.PipeTransmissionMode]::Byte, $options)
 $counts = @{ txPackets=0; txBytes=0; rxPackets=0; rxBytes=0; auth=0; firestore=0; otherFrames=0 }
+$flows = @{}
 try {
     $ready = $pipe.WaitForConnectionAsync()
-    $arguments = "-avd Tracker35 -no-window -no-audio -no-snapshot -read-only -port 5554 -gpu swiftshader_indirect -tcpdump \\.\pipe\$name"
+    $arguments = "-avd Tracker35 -no-window -no-audio -no-snapshot -read-only -port $EmulatorPort -gpu swiftshader_indirect -tcpdump \\.\pipe\$name"
     Start-Process -FilePath (Get-Command emulator.exe).Source -ArgumentList $arguments -WindowStyle Hidden
     if (!$ready.Wait(30000)) { throw 'Emulator did not connect to the private pipe' }
     $reader = [IO.BinaryReader]::new($pipe)
@@ -41,15 +43,40 @@ try {
                 else { continue }
                 $counts.txPackets++
                 $counts.txBytes += $bytes
+                $local = 256 * [int]$frame[$tcp] + $frame[$tcp+1]
+                $direction = 'tx'
             } elseif ($source -eq '10.0.2.2' -and $dest -eq '10.0.2.15') {
                 $port = 256 * [int]$frame[$tcp] + $frame[$tcp+1]
                 if ($port -notin 8080,9099) { continue }
                 $counts.rxPackets++
                 $counts.rxBytes += $bytes
+                $local = 256 * [int]$frame[$tcp+2] + $frame[$tcp+3]
+                $direction = 'rx'
             } else { continue }
+            # Correlate packets in memory only. Never print ephemeral ports or payloads.
+            $key = "$port/$local"
+            if (!$flows.ContainsKey($key)) {
+                $flows[$key] = @{ service=$port; tx=0; rx=0; txBytes=0; rxBytes=0; close=''; syn=0; full=0 }
+            }
+            $flow = $flows[$key]
+            $flow[$direction]++
+            $flow[$direction + 'Bytes'] += $bytes
+            $flags = $frame[$tcp+13]
+            # Test the Android segmentation estimate against observed full frames.
+            if ($direction -eq 'tx' -and $bytes -eq 1500 -and $tcp -eq 34 -and
+                ($frame[$tcp+12] -shr 4) -eq 5) { $flow.full++ }
+            if ($flags -band 2) { $flow.syn++ }
+            if ($flags -band 5) {
+                $event = if ($flags -band 4) { 'RST' } else { 'FIN' }
+                $flow.close += " $direction$event($bytes)"
+            } elseif ($flow.close) {
+                $flow.close += " $direction($bytes)"
+            }
             $counts.otherFrames--
         } finally { $frame.Clear() }
     }
     [pscustomobject]$counts
+    $flows.Values | ForEach-Object { [pscustomobject]$_ } |
+        Format-Table service,syn,tx,txBytes,rx,rxBytes,full,close -Wrap
     if (!$counts.auth -or !$counts.firestore -or !$counts.rxPackets) { throw 'Demo traffic coverage incomplete' }
 } finally { $pipe.Dispose() }

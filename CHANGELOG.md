@@ -1,5 +1,8 @@
 # Changelog
 
+## Reconnection and authentication renewal
+- Added a synthetic network outage test, TCP accounting controls and forced and real-expiry SDK renewal phases. Both reconnect runs and renewal paths passed. Documented residual measurement differences and remaining peer-listener coverage.
+
 ## Lab network and permission review
 - Added a packaged tracker permission check and an in-memory emulator traffic measurement script. Three synthetic lifecycle runs passed. The repeated Ethernet counter discrepancy requires connection-level follow-up.
 

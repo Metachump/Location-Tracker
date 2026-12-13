@@ -1,5 +1,12 @@
 # Project status — 2026-12-12
 
+## Reconnection, renewal and network accounting
+Two Tracker35 outage runs with Location off cleared receipts and reconnected without replay. Explicit fresh sends passed. Both forced renewal and a non-forced SDK request after a full one-hour token lifetime passed, including authenticated access, wrong-account rejection and sign-out. All disposable services stopped. No production changes.
+
+The [audit](docs/LAB_EGRESS.md) now reproduces differences from TCP teardown and segmented writes. Observed packet gaps and full frames accounted for both short repeats' byte differences. The large-write control and long-run receive gap remain incompletely explained. Next measure both directions during peer listener renewal and reconnect. No exclusive-routing conclusion or real-data clearance.
+
+Passed 174 core checks, 18 lab tests, 27 offline Node tests, lab debug and test APK builds, lab lint (zero errors, nine warnings), accounting probes and four offline storage phases. Full Firebase regression, physical phones and hosted CI were not run in this phase.
+
 ## Network and permission review after PR #24
 Verified merge bf398cc. Both debug builds and lint passed (zero errors, six app and nine lab warnings), along with 174 core checks and 18 lab tests. Packaged permissions preserved the tracker/lab split. The new tracker CI check passed locally with two negative controls. All three single-AVD lifecycle tests passed with Location off. No physical tests, extended token refresh, full Firebase or Node suite, or hosted CI in this phase.
 

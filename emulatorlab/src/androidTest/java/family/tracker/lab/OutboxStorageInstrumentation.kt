@@ -11,7 +11,7 @@ import family.tracker.core.SyntheticReportId
 import java.io.File
 import java.util.UUID
 
-/** Executes one storage phase per process. No app Activity or network client is started. */
+/** Storage phases stay offline. Only explicitly selected network tests use demo services. */
 class OutboxStorageInstrumentation : Instrumentation() {
     private lateinit var args: Bundle
 
@@ -23,6 +23,14 @@ class OutboxStorageInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val phase = args.getString("phase").orEmpty()
+        if (phase == "accounting") {
+            runAccounting()
+            return
+        }
+        if (phase == "renewal" || phase == "renewal-expiry") {
+            runRenewal(waitForExpiry = phase == "renewal-expiry")
+            return
+        }
         try {
             val run = args.getString("run").orEmpty()
             require(run.matches(Regex("[a-f0-9]{32}")))
