@@ -1,6 +1,7 @@
 # Changelog
 
 ## Synthetic map lifecycle
+- Verified both map fallbacks and lifecycle transitions with two active Android emulators. Full network audit and physical acceptance remain pending.
 - Close the street map on display invalidation and reject callbacks from earlier openings. Added three unit tests and a repeatable Tracker35 fallback and lifecycle test. Both UI runs and all 18 lab tests passed. Two-client repetition and a full traffic audit remain open.
 
 ## Alexandria receipt overlay

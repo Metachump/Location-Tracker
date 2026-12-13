@@ -1,5 +1,8 @@
 # Project status — 2026-12-12
 
+## Two-client lifecycle validation · PR #24
+Two disposable Tracker35 devices with Location off passed both archive fallbacks, receipt/live isolation, return to receipts, background clearing, no replay, fresh two-way exchange and rapid sign-out on a453c60. Both remained clear after 5.5 seconds. Checked accessibility and draw descriptions only. The first automation attempt missed a moved control. Reading fresh bounds before switching fixed the test. See docs/LIVE_SYNTHETIC_STREET_MAP.md. Check PR #24 for final CI. Independent egress review and consented physical acceptance remain open.
+
 ## Map lifecycle after PR #23
 Verified merge b098ab3. Sign-out, pause, pairing revocation and background invalidation now close the regional map and cancel pending archive requests. Passed 174 core checks, 18 lab tests, debug lab assembly and lint (zero errors, nine warnings). Both [lifecycle runs](docs/LIVE_SYNTHETIC_STREET_MAP.md#lifecycle-regression-test) passed on one Tracker35 with Location off and two local demo accounts. Verified geographic fallback, source switching, background return without replay, fresh receipt and rapid sign-out using accessibility state. Three unit tests cover obsolete requests.
 
