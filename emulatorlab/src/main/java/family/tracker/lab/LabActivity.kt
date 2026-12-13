@@ -76,10 +76,8 @@ class LabActivity : ComponentActivity() {
     private lateinit var regionalHost: LinearLayout
     private lateinit var regionalButton: Button
     private var regionalMap: LiveRegionalMap? = null
-    private var regionalRequest = 0
+    private val regionalSelection = RegionalSelection()
     private lateinit var receiptRegionalButton: Button
-    private enum class RegionalSource { RECEIPTS, LIVE }
-    private var regionalSource: RegionalSource? = null
     private val viewGeneration = AtomicLong(0)
     private lateinit var email: EditText
     private lateinit var password: EditText
@@ -331,6 +329,8 @@ class LabActivity : ComponentActivity() {
     }
     private fun invalidateDisplay() {
         viewGeneration.incrementAndGet()
+        // Cancel pending archive loads before clearing either marker stream.
+        closeRegionalMap()
         receiptPeer.clear()
         clearReceiptMap()
         map.clear()
@@ -346,15 +346,14 @@ class LabActivity : ComponentActivity() {
         renderRegional()
     }
     private fun renderRegional() {
-        regionalMap?.show(when (regionalSource) {
+        regionalMap?.show(when (regionalSelection.source) {
             RegionalSource.RECEIPTS -> confirmedReceipts()
             RegionalSource.LIVE -> markers.value
             null -> emptyList()
         })
     }
     private fun closeRegionalMap() {
-        regionalRequest++
-        regionalSource = null
+        regionalSelection.close()
         regionalMap?.close()
         regionalMap = null
         regionalHost.removeAllViews()
@@ -363,11 +362,10 @@ class LabActivity : ComponentActivity() {
     }
 
     private fun toggleRegionalMap(source: RegionalSource) {
-        val closing = regionalSource == source
+        val closing = regionalSelection.source == source
         closeRegionalMap()
         if (closing) return
-        val request = ++regionalRequest
-        regionalSource = source
+        val request = regionalSelection.open(source)
         if (source == RegionalSource.RECEIPTS) receiptRegionalButton.setText(R.string.receipt_regional_close)
         else regionalButton.setText(R.string.live_regional_close)
         regionalHost.addView(TextView(this).apply { setText(R.string.live_regional_loading) })
@@ -376,7 +374,7 @@ class LabActivity : ComponentActivity() {
         worker.execute {
             val region = runCatching { archive.verify(file) }.getOrNull()
             main.post {
-                if (destroyed || !visible.get() || request != regionalRequest) return@post
+                if (destroyed || !visible.get() || !regionalSelection.accepts(request)) return@post
                 regionalHost.removeAllViews()
                 if (region == null) {
                     regionalHost.addView(TextView(this).apply { setText(R.string.live_regional_missing) })
@@ -388,7 +386,7 @@ class LabActivity : ComponentActivity() {
                     text = getString(credit, getString(R.string.monaco_credit))
                 })
                 val view = LiveRegionalMap(this, archive, region) {
-                    if (request == regionalRequest) {
+                    if (regionalSelection.accepts(request)) {
                         closeRegionalMap()
                         result.setText(R.string.street_unavailable)
                     }
@@ -639,7 +637,6 @@ class LabActivity : ComponentActivity() {
         visible.set(false); gate.stop(); main.removeCallbacks(ticker)
         if(supported) {
             invalidateDisplay()
-            closeRegionalMap()
             worker.execute { detachAll(); try { pauseServer() } catch(_:Exception) { /* no retry; server lease expires */ }; scheduleNext() }
         }
         super.onStop()
