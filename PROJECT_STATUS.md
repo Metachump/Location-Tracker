@@ -1,4 +1,21 @@
-# Project status — 2026-12-12
+# Project status — 2026-12-13
+
+## Paired foreground expiry and recovery
+Both read-only Tracker35 clients showed live peer markers before losing virtual Ethernet at minute 51. Both stayed clear past minute 61 and renewed the same accounts after reconnect without a forced refresh. No automatic replay was observed. Explicit re-enabling restored current markers on both devices and both signed out. Location stayed off. The first attempt stopped after a missing UI snapshot. Bounded snapshot retries passed on a fresh pair. Both AVDs and the demo services were stopped.
+
+Passed 174 core checks, 18 lab tests, debug lab and test builds, and lab lint (zero errors, nine warnings). Check the audit PR for hosted CI. The outbound differences matched the short-run model. Both inbound gaps exceeded it by 129 bytes. See [paired measurements](docs/LAB_EGRESS.md#paired-foreground-expiry). Next isolate inbound traffic during network loss. No exclusive-routing conclusion, physical tracking or deployment.
+
+## Reconnection, renewal and network accounting
+Two Tracker35 outage runs with Location off cleared receipts and reconnected without replay. Explicit fresh sends passed. Both forced renewal and a non-forced SDK request after a full one-hour token lifetime passed, including authenticated access, wrong-account rejection and sign-out. All disposable services stopped. No production changes.
+
+The [audit](docs/LAB_EGRESS.md) now reproduces differences from TCP teardown and segmented writes. Observed packet gaps and full frames accounted for both short repeats' byte differences. The large-write control and long-run receive gap remain incompletely explained. Next measure both directions during peer listener renewal and reconnect. No exclusive-routing conclusion or real-data clearance.
+
+Passed 174 core checks, 18 lab tests, 27 offline Node tests, lab debug and test APK builds, lab lint (zero errors, nine warnings), accounting probes and four offline storage phases. Full Firebase regression, physical phones and hosted CI were not run in this phase.
+
+## Network and permission review after PR #24
+Verified merge bf398cc. Both debug builds and lint passed (zero errors, six app and nine lab warnings), along with 174 core checks and 18 lab tests. Packaged permissions preserved the tracker/lab split. The new tracker CI check passed locally with two negative controls. All three single-AVD lifecycle tests passed with Location off. No physical tests, extended token refresh, full Firebase or Node suite, or hosted CI in this phase.
+
+[Network audit](docs/LAB_EGRESS.md) remains open. Wi-Fi capture missed demo traffic. Two Ethernet runs counted three more demo packets each way than Android attributed to the lab. Next correlate connection lifetimes and UID accounting before extending coverage. All disposable services stopped.
 
 ## Two-client lifecycle validation · PR #24
 Two disposable Tracker35 devices with Location off passed both archive fallbacks, receipt/live isolation, return to receipts, background clearing, no replay, fresh two-way exchange and rapid sign-out on a453c60. Both remained clear after 5.5 seconds. Checked accessibility and draw descriptions only. The first automation attempt missed a moved control. Reading fresh bounds before switching fixed the test. See docs/LIVE_SYNTHETIC_STREET_MAP.md. Check PR #24 for final CI. Independent egress review and consented physical acceptance remain open.

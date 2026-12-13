@@ -1,5 +1,14 @@
 # Changelog
 
+## Paired foreground token expiry
+- Added a two-client Android test spanning an offline interval across real token expiry. Both clients renewed and resumed only after explicit sharing controls. Added inbound full-frame counts. The matching inbound discrepancies need further investigation.
+
+## Reconnection and authentication renewal
+- Added a synthetic network outage test, TCP accounting controls and forced and real-expiry SDK renewal phases. Both reconnect runs and renewal paths passed. Documented residual measurement differences and remaining peer-listener coverage.
+
+## Lab network and permission review
+- Added a packaged tracker permission check and an in-memory emulator traffic measurement script. Three synthetic lifecycle runs passed. The repeated Ethernet counter discrepancy requires connection-level follow-up.
+
 ## Synthetic map lifecycle
 - Verified both map fallbacks and lifecycle transitions with two active Android emulators. Full network audit and physical acceptance remain pending.
 - Close the street map on display invalidation and reject callbacks from earlier openings. Added three unit tests and a repeatable Tracker35 fallback and lifecycle test. Both UI runs and all 18 lab tests passed. Two-client repetition and a full traffic audit remain open.

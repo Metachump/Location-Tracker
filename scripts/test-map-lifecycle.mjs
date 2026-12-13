@@ -2,8 +2,10 @@ import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
 import {syntheticCredentials,signUp,createInvitation,setStatus} from '../firebase/client.mjs'
 Object.assign(process.env,{FIREBASE_AUTH_EMULATOR_HOST:'127.0.0.1:9099',FIRESTORE_EMULATOR_HOST:'127.0.0.1:8080'})
+const serial = process.env.ANDROID_SERIAL || 'emulator-5554'
+if (!/^emulator-555[46]$/.test(serial)) throw Error('Select a disposable lab emulator')
 function adb(...args) {
-  try { return execFileSync('adb',['-s','emulator-5554',...args],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:15000}) }
+  try { return execFileSync('adb',['-s',serial,...args],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:15000}) }
   catch { throw Error('ADB command failed') }
 }
 const shell = s => adb('shell',s)
@@ -62,6 +64,29 @@ if(process.argv.includes('--missing')){
   await check('signed out',t=>closed(t)&&t.includes('Account: signed out'))
 } else {
   await check('receipt overlay',current)
+  if(process.argv.includes('--reconnect')){
+    const commits = tree => Number(tree.match(/commit attempts: (\d+)/)?.[1])
+    const previous = commits(xml())
+    if (!Number.isFinite(previous)) throw Error('Missing commit counter')
+    const empty = t => t.includes('Synthetic markers: none') && !t.includes(' · Point ')
+    try {
+      shell('cmd connectivity airplane-mode enable')
+      shell('svc wifi disable')
+      shell('svc data disable')
+      await wait(4000)
+      if (shell('ip route').trim()) throw Error('Network route still present')
+      await check('offline clears receipt',empty)
+    } finally {
+      shell('cmd connectivity airplane-mode disable')
+      shell('svc wifi disable')
+      shell('svc data enable')
+    }
+    await wait(10000)
+    if (!shell('ip route get 10.0.2.2').includes('eth0')) throw Error('Demo route unavailable')
+    await check('reconnected without replay',t=>empty(t) && commits(t)===previous)
+    await send()
+    await check('fresh receipt after reconnect',t=>current(t) && commits(t)>previous)
+  }
   await tap(live)
   await check('live stream isolated',t=>t.includes('Synthetic markers: none') && t.includes('A · Point '))
   await tap(receipt)
