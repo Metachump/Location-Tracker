@@ -1,5 +1,9 @@
 # Changelog
 
+## Synthetic map lifecycle
+- Verified both map fallbacks and lifecycle transitions with two active Android emulators. Full network audit and physical acceptance remain pending.
+- Close the street map on display invalidation and reject callbacks from earlier openings. Added three unit tests and a repeatable Tracker35 fallback and lifecycle test. Both UI runs and all 18 lab tests passed. Two-client repetition and a full traffic audit remain open.
+
 ## Alexandria receipt overlay
 - Passed all 69 Firebase emulator tests and 27 offline Node tests on the overlay branch. Core checks, lab tests, debug assembly and lint passed. CI review precedes lifecycle and map-switching tests.
 - Added a separate street map for authorized synthetic receipts. Verified network recovery, expiry and revocation on two virtual Pixels. Added draw-state accessibility descriptions and a project handoff.

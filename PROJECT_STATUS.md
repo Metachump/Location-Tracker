@@ -1,5 +1,13 @@
 # Project status — 2026-12-12
 
+## Two-client lifecycle validation · PR #24
+Two disposable Tracker35 devices with Location off passed both archive fallbacks, receipt/live isolation, return to receipts, background clearing, no replay, fresh two-way exchange and rapid sign-out on a453c60. Both remained clear after 5.5 seconds. Checked accessibility and draw descriptions only. The first automation attempt missed a moved control. Reading fresh bounds before switching fixed the test. See docs/LIVE_SYNTHETIC_STREET_MAP.md. Check PR #24 for final CI. Independent egress review and consented physical acceptance remain open.
+
+## Map lifecycle after PR #23
+Verified merge b098ab3. Sign-out, pause, pairing revocation and background invalidation now close the regional map and cancel pending archive requests. Passed 174 core checks, 18 lab tests, debug lab assembly and lint (zero errors, nine warnings). Both [lifecycle runs](docs/LIVE_SYNTHETIC_STREET_MAP.md#lifecycle-regression-test) passed on one Tracker35 with Location off and two local demo accounts. Verified geographic fallback, source switching, background return without replay, fresh receipt and rapid sign-out using accessibility state. Three unit tests cover obsolete requests.
+
+Across 95 socket samples only emulator-host ports 8080 and 9099 appeared for the lab UID. Android denied netlink access, so brief or hidden traffic cannot be excluded. No payload capture. The AVD and demo services were stopped. Next run branch CI, repeat with two active Android clients and independently audit egress. Full Firebase regression, offline Node suite, physical devices and pixel-level verification were not repeated in this phase.
+
 ## Alexandria overlay review
 Local validation of 40bd1e1 passed all 69 demo Auth/Firestore emulator tests, 27 offline Node tests, 174 core checks, 15 lab tests, lab debug assembly and lint (zero errors, nine warnings). The two-Pixel scenarios below were not repeated. Check the PR for CI results before merging. Next test map switching, delayed callbacks, background return, rapid sign-out and missing archives with Location off. Packet capture, protected-screen visual review and physical acceptance remain open.
 

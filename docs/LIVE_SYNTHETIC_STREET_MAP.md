@@ -12,6 +12,28 @@ Use **Show Alexandria receipt map** for the durable outbox experiment. **Show li
 
 The signed-in lab keeps Android screenshot protection enabled. Use accessibility descriptions beginning with `Synthetic markers` on the MapLibre container. They report the drawn member list and freshness after a complete base-map render and the overlay draw callback. These checks do not prove pixel appearance, color, placement or legibility. An offscreen marker can still be in the draw list.
 
+## Lifecycle regression test
+
+Use a fresh disposable Tracker35 at emulator-5554 with Location off, the debug lab installed and signed out, English labels, and only local demo Auth and Firestore running. Use Node 22 and adb on PATH. The script creates two disposable accounts and an accepted pairing, then drives the owner UI. Run from the repository root. The tall display keeps the controls visible. Use these commands only on the disposable AVD after checking its name and Location setting.
+
+```powershell
+adb -s emulator-5554 shell wm size 1080x6400
+adb -s emulator-5554 shell wm density 240
+# Start without the Alexandria archive.
+node scripts/test-map-lifecycle.mjs --missing
+./scripts/install-monaco.ps1 -Region Alexandria15 -Serial emulator-5554
+adb -s emulator-5554 shell am force-stop family.tracker.lab
+node scripts/test-map-lifecycle.mjs
+```
+
+The first run requires an installation prompt alongside the confirmed geographic receipt. The second checks a current receipt, an empty live overlay while the receipt remains authorized, the return to receipts, and no replay after Home and resume. A fresh receipt must display before rapidly opening the map and signing out. Both maps must stay closed and both panels empty after a further 5.5 seconds. The timing of native callbacks varies. RegionalSelectionTest separately checks rejection of obsolete requests after close, source switch and same-source reopen.
+
+### Two-client repeat
+
+Start with two fresh Tracker35 devices without the archive. Use the receipt exchange above and leave legacy sharing off. After each layout change, locate controls again. Confirm both geographic receipts remain visible alongside the install prompt for each street map. Install the pinned Alexandria15 archive on both and switch to receipts. Verify both current markers, switch to live and expect an empty overlay with both geographic receipts intact, then switch back and expect both markers again.
+
+Press Home on both, return and check both maps are closed and the panels clear. Reopen receipts and verify no replay. Exchange fresh answers in both directions, confirm both markers again, then close the receipt maps. Rapidly open receipts and sign out on each device. Verify signed-out summaries, empty panels and closed maps immediately and again after 5.5 seconds. Both devices passed on a453c60 using local demo services with Location off.
+
 ## Original sharing stream
 
 The debug lab can render the authorized Phase 5.3 marker list on the verified Alexandria zoom 15 archive. The view stays in the foreground lab beside the sharing controls. It renders memory-only samples from the existing listener and acknowledgment path. Opening the map adds no listener, reads, writes or publication retries. The renderer uses a local PMTiles source. A missing or invalid archive leaves the existing geographic map available.
