@@ -23,6 +23,10 @@ class OutboxStorageInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val phase = args.getString("phase").orEmpty()
+        if (phase == "paired-expiry") {
+            observePairedExpiry()
+            return
+        }
         if (phase == "accounting") {
             runAccounting()
             return

@@ -1,4 +1,9 @@
-# Project status — 2026-12-12
+# Project status — 2026-12-13
+
+## Paired foreground expiry and recovery
+Both read-only Tracker35 clients showed live peer markers before losing virtual Ethernet at minute 51. Both stayed clear past minute 61 and renewed the same accounts after reconnect without a forced refresh. No automatic replay was observed. Explicit re-enabling restored current markers on both devices and both signed out. Location stayed off. The first attempt stopped after a missing UI snapshot. Bounded snapshot retries passed on a fresh pair. Both AVDs and the demo services were stopped.
+
+Passed 174 core checks, 18 lab tests, debug lab and test builds, and lab lint (zero errors, nine warnings). Check the audit PR for hosted CI. The outbound differences matched the short-run model. Both inbound gaps exceeded it by 129 bytes. See [paired measurements](docs/LAB_EGRESS.md#paired-foreground-expiry). Next isolate inbound traffic during network loss. No exclusive-routing conclusion, physical tracking or deployment.
 
 ## Reconnection, renewal and network accounting
 Two Tracker35 outage runs with Location off cleared receipts and reconnected without replay. Explicit fresh sends passed. Both forced renewal and a non-forced SDK request after a full one-hour token lifetime passed, including authenticated access, wrong-account rejection and sign-out. All disposable services stopped. No production changes.

@@ -1,5 +1,8 @@
 # Changelog
 
+## Paired foreground token expiry
+- Added a two-client Android test spanning an offline interval across real token expiry. Both clients renewed and resumed only after explicit sharing controls. Added inbound full-frame counts. The matching inbound discrepancies need further investigation.
+
 ## Reconnection and authentication renewal
 - Added a synthetic network outage test, TCP accounting controls and forced and real-expiry SDK renewal phases. Both reconnect runs and renewal paths passed. Documented residual measurement differences and remaining peer-listener coverage.
 

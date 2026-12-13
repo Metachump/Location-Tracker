@@ -56,15 +56,16 @@ try {
             # Correlate packets in memory only. Never print ephemeral ports or payloads.
             $key = "$port/$local"
             if (!$flows.ContainsKey($key)) {
-                $flows[$key] = @{ service=$port; tx=0; rx=0; txBytes=0; rxBytes=0; close=''; syn=0; full=0 }
+                $flows[$key] = @{ service=$port; tx=0; rx=0; txBytes=0; rxBytes=0; close=''; syn=0; txFull=0; rxFull=0 }
             }
             $flow = $flows[$key]
             $flow[$direction]++
             $flow[$direction + 'Bytes'] += $bytes
             $flags = $frame[$tcp+13]
             # Test the Android segmentation estimate against observed full frames.
-            if ($direction -eq 'tx' -and $bytes -eq 1500 -and $tcp -eq 34 -and
-                ($frame[$tcp+12] -shr 4) -eq 5) { $flow.full++ }
+            if ($bytes -eq 1500 -and $tcp -eq 34 -and ($frame[$tcp+12] -shr 4) -eq 5) {
+                $flow[$direction + 'Full']++
+            }
             if ($flags -band 2) { $flow.syn++ }
             if ($flags -band 5) {
                 $event = if ($flags -band 4) { 'RST' } else { 'FIN' }
@@ -77,6 +78,6 @@ try {
     }
     [pscustomobject]$counts
     $flows.Values | ForEach-Object { [pscustomobject]$_ } |
-        Format-Table service,syn,tx,txBytes,rx,rxBytes,full,close -Wrap
+        Format-Table service,syn,tx,txBytes,rx,rxBytes,txFull,rxFull,close -Wrap
     if (!$counts.auth -or !$counts.firestore -or !$counts.rxPackets) { throw 'Demo traffic coverage incomplete' }
 } finally { $pipe.Dispose() }

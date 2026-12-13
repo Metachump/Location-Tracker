@@ -1,5 +1,25 @@
 # Synthetic Android network audit
 
+## Paired foreground expiry
+
+On 2026-12-13 two fresh Tracker35 devices passed a 61-minute foreground test against local demo Auth and Firestore. The observer ran in each test APK and checked one-hour token lifetimes, unchanged account identity, different tokens, later issuance and expiry, and eventual sign-out. It did not force a refresh. The foreground lab used its existing controls and listeners. No real locations were available.
+
+Both devices displayed current peer markers at startup and again before the minute 51 outage. Both lost their routes, cleared markers and stayed offline through minute 61. Neither reported a renewal while disconnected. After Ethernet returned both observed renewal. Local sharing remained off, markers stayed clear and REST commit attempts did not increase during the observed recovery interval. Explicitly enabling sharing on both restored current A and B markers. Both signed out. These checks sample the UI and counters at checkpoints. They do not continuously assert state between checks.
+
+| AVD | Android UID sent / received (packets, bytes) | Demo Ethernet sent / received (packets, bytes) | Full sent / received | Other device frames |
+|---|---|---|---|---|
+| 5554 | 1020, 398325 / 1020, 227595 | 1022, 398405 / 1022, 227804 | 0 / 0 | 253 |
+| 5556 | 1030, 398674 / 1031, 228145 | 1032, 398742 / 1033, 228354 | 1 / 0 | 222 |
+
+Compared with the cumulative Android UID map, each capture had two extra packets in each direction. The 80 and 68 extra outbound bytes matched the earlier model. Both inbound differences were 209 bytes with no observed full inbound frame, leaving 129 bytes above the two-packet estimate. Other device frames were not attributed to the lab. Next take separate pre-outage, offline and recovery measurements and compare a time-matched connected control. These results do not establish exclusive demo routing.
+
+### Reproduce the paired test
+
+1. Start local demo Auth and Firestore. Build the debug lab and androidTest APKs. In separate Windows PowerShell terminals run `./scripts/measure-lab-egress.ps1 -EmulatorPort 5554` and then the same command with 5556. Let each pipe connect before starting the next device.
+2. For each serial, follow the setup below through route verification, including disabling Location, the tall display and the Alexandria15 archive. Install the test APK on both. Keep the fresh AVDs signed out. Use an English UI and leave the foreground lab undisturbed.
+3. With adb and Node 22 on PATH, run `node scripts/test-paired-expiry.mjs` once instead of the single-device test. The script targets only emulator-5554 and emulator-5556. It creates two disposable accounts and an accepted group, drives the two controls independently and restores virtual Ethernet after the outage. Allow about 65 minutes.
+4. Read the cumulative UID map in `adb shell dumpsys netstats detail` for the exact lab package on each device. Exclude the test APK UID. Do not save raw dumps. Shut down both read-only AVDs to flush the aggregate counts, then stop the demo services. On interruption discard both disposable instances before retrying.
+
 ## Results on 2026-12-12
 
 The packaged tracker had foreground service, foreground location, activity recognition and notification permissions, with no Internet or background location. The lab had Internet, network state and READ_GSERVICES, with no coarse, fine or background location. Both declared an app-specific receiver permission. The tracker CI gate accepted its APK and rejected simulated additions of Internet and background location independently.
