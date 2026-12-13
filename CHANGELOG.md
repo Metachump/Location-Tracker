@@ -1,5 +1,8 @@
 # Changelog
 
+## Lab network and permission review
+- Added a packaged tracker permission check and an in-memory emulator traffic measurement script. Three synthetic lifecycle runs passed. The repeated Ethernet counter discrepancy requires connection-level follow-up.
+
 ## Synthetic map lifecycle
 - Verified both map fallbacks and lifecycle transitions with two active Android emulators. Full network audit and physical acceptance remain pending.
 - Close the street map on display invalidation and reject callbacks from earlier openings. Added three unit tests and a repeatable Tracker35 fallback and lifecycle test. Both UI runs and all 18 lab tests passed. Two-client repetition and a full traffic audit remain open.

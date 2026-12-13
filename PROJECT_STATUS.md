@@ -1,5 +1,10 @@
 # Project status — 2026-12-12
 
+## Network and permission review after PR #24
+Verified merge bf398cc. Both debug builds and lint passed (zero errors, six app and nine lab warnings), along with 174 core checks and 18 lab tests. Packaged permissions preserved the tracker/lab split. The new tracker CI check passed locally with two negative controls. All three single-AVD lifecycle tests passed with Location off. No physical tests, extended token refresh, full Firebase or Node suite, or hosted CI in this phase.
+
+[Network audit](docs/LAB_EGRESS.md) remains open. Wi-Fi capture missed demo traffic. Two Ethernet runs counted three more demo packets each way than Android attributed to the lab. Next correlate connection lifetimes and UID accounting before extending coverage. All disposable services stopped.
+
 ## Two-client lifecycle validation · PR #24
 Two disposable Tracker35 devices with Location off passed both archive fallbacks, receipt/live isolation, return to receipts, background clearing, no replay, fresh two-way exchange and rapid sign-out on a453c60. Both remained clear after 5.5 seconds. Checked accessibility and draw descriptions only. The first automation attempt missed a moved control. Reading fresh bounds before switching fixed the test. See docs/LIVE_SYNTHETIC_STREET_MAP.md. Check PR #24 for final CI. Independent egress review and consented physical acceptance remain open.
 
