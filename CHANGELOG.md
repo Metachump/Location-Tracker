@@ -1,5 +1,8 @@
 # Changelog
 
+## Inbound accounting
+- Added synchronized UID and Ethernet checkpoints, an uninterrupted control and an outage test before token expiry. Two short runs isolated a 181-byte difference when sharing resumed. The confirmation run observed an immediate reset on the idle Firestore connection. Combined expiry and outage attribution still needs a complete repeat.
+
 ## Paired foreground token expiry
 - Added a two-client Android test spanning an offline interval across real token expiry. Both clients renewed and resumed only after explicit sharing controls. Added inbound full-frame counts. The matching inbound discrepancies need further investigation.
 
