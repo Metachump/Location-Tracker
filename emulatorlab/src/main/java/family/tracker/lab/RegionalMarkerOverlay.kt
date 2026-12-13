@@ -13,7 +13,7 @@ import org.maplibre.android.maps.MapLibreMap
 
 @SuppressLint("ViewConstructor") // Created programmatically with a live map and verified bounds.
 internal class RegionalMarkerOverlay(context: Context, private val current: MapLibreMap,
-    region: RegionalArchive.Region) : View(context) {
+    region: RegionalArchive.Region, private val onDrawn: ((List<GeoMarker>) -> Unit)? = null) : View(context) {
     private val density = resources.displayMetrics.density
     private val anchors = List(4) { slot ->
         // Map the fictional slot to a fraction of the public archive.
@@ -42,5 +42,6 @@ internal class RegionalMarkerOverlay(context: Context, private val current: MapL
             canvas.drawText(marker.member.name, x,
                 point.y - (pen.ascent() + pen.descent()) / 2, pen)
         }
+        onDrawn?.invoke(markers)
     }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Alexandria receipt overlay
+- Passed all 69 Firebase emulator tests and 27 offline Node tests on the overlay branch. Core checks, lab tests, debug assembly and lint passed. CI review precedes lifecycle and map-switching tests.
+- Added a separate street map for authorized synthetic receipts. Verified network recovery, expiry and revocation on two virtual Pixels. Added draw-state accessibility descriptions and a project handoff.
+
 ## Receipt recovery guidance
 - Kept pending revocation visible across reconnect and restart, distinguished expired reports from server access denial and prevented a confirmed closed session from leaving a locally active queue. Tested on two virtual Pixels.
 

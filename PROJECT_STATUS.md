@@ -1,5 +1,13 @@
 # Project status — 2026-12-12
 
+## Alexandria overlay review
+Local validation of 40bd1e1 passed all 69 demo Auth/Firestore emulator tests, 27 offline Node tests, 174 core checks, 15 lab tests, lab debug assembly and lint (zero errors, nine warnings). The two-Pixel scenarios below were not repeated. Check the PR for CI results before merging. Next test map switching, delayed callbacks, background return, rapid sign-out and missing archives with Location off. Packet capture, protected-screen visual review and physical acceptance remain open.
+
+## Alexandria receipt overlay and pause point
+PR #22 merged at 4612db2. The lab now offers a separate Alexandria zoom 15 map for verified receipt markers. Both virtual Pixels passed network loss, no replay on reconnection, fresh exchange, pairing revocation with a disconnected peer, stale and expired states, and independent receipt revocations. Checked MapLibre render completion, overlay draw state, receipt labels and server reads. Screenshot protection prevents pixel verification.
+
+Passed 174 core checks, 15 lab tests, debug lab assembly and lint (zero errors, nine warnings). No full Firebase regression, physical phones, packet capture or CI for this branch yet. See [CODEX_HANDOFF.md](CODEX_HANDOFF.md) for the local branch, reproduction steps and pending review.
+
 ## Receipt recovery guidance
 The lab account summary now shows pending revocation from the selected journal. Two Tracker35 virtual Pixels with Location off passed offline revocation, reconnect, force-stop and reopen, blocked queue attempts, explicit confirmation, warning removal and denied peer reads. After 121 seconds the owner correctly reported queued expiry and the guest reported denied receipt access for a fresh report under an expired server lease. Both displayed new-pairing guidance and could not queue after an attempted restart of a closed session.
 
