@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Paired family map
+The debug emulator lab uses the offline app's family cards and geographic canvas with the existing foreground testShares listener. No new network access in the offline app. Receipts, fictional history and alerts stay separate. Age measures elapsed lease time. Stale markers remain inspectable but stop following. A missing peer is hidden without guessing why.
+
+Acceptance: run Paired family exchange on two disposable API 35 emulators with Location off. The workflow creates fictional accounts, pairs them, checks both phones see changing peer points and verifies pause propagation. Three core checks cover freshness and clearing. CI pending at submission. Manually check card selection, dragging, overlap, stale follow and TalkBack using the paired walkthrough in docs/LIVE_SYNTHETIC_STREET_MAP.md. No physical sharing.
+
 ## Integrated preview UI checks
 Five Android instrumentation tests launch MainActivity and exercise all tabs with fictional data. Coverage includes independent replay, notification filters, accessible switch states and grid description, sharing pause across landscape rotation, revocation and battery dismissal. Run Family preview UI on a disposable API 35 emulator with Location off. The workflow checks Location before and after testing. CI pending at submission. Manual TalkBack, large font and physical device checks remain open.
 

@@ -72,7 +72,9 @@ class LabActivity : ComponentActivity() {
     private var listenerStarts = 0L
     @Volatile private var nextTickAt = Long.MAX_VALUE
     private val map = LabMap() // main thread only
-    private val markers = mutableStateOf(emptyList<GeoMarker>())
+    private val familyRows = mutableStateOf(emptyList<family.tracker.core.LabReading>())
+    private val localSharing = mutableStateOf(false)
+    private lateinit var familyStatus: TextView
     private lateinit var regionalHost: LinearLayout
     private lateinit var regionalButton: Button
     private var regionalMap: LiveRegionalMap? = null
@@ -143,13 +145,18 @@ class LabActivity : ComponentActivity() {
             if (gate.isEnabled()) { result.text="Already sharing"; return@action }
             val ticket=gate.beginEnable()
             submit {
-                check(visible.get()); val a=requireAccount(); val g=requireGroup(); check(g.status=="active" && groupConfirmed)
+                check(visible.get()); val a=requireAccount(); val g=requireGroup(); if (g.status != "active" || !groupConfirmed) return@submit "Wait for confirmed sharing authorization before enabling."
                 client.publish(a,g.id,true,-1,client.share(a,g.id,a.uid))
                 if(!visible.get() || !gate.confirmEnable(ticket)) { pauseServer(); "Enable canceled" }
                 else { lastSend=null; sequenceSlot=0; "Synthetic sharing enabled" }
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
+        familyStatus = label("Waiting for confirmed samples").apply { isSaveEnabled = false }
+        root.addView(ComposeView(this).apply {
+            isSaveEnabled = false
+            setContent { MaterialTheme { PairedFamilyMap(familyRows.value, localSharing.value, ::requestPause) } }
+        })
         action("Sign out") { gate.stop(); invalidateDisplay(); submit {
             detachAll()
             val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
@@ -213,10 +220,6 @@ class LabActivity : ComponentActivity() {
         }
         regionalHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(regionalHost)
-        root.addView(ComposeView(this).apply {
-            isSaveEnabled = false
-            setContent { MaterialTheme { LabMapPanel(markers.value) } }
-        })
         result=label("No network calls until you sign in.")
         // Disable Android view-state persistence for synthetic credentials and account/group text.
         root.isSaveEnabled=false
@@ -342,13 +345,23 @@ class LabActivity : ComponentActivity() {
         return true
     }
     private fun renderMap() {
-        markers.value = map.markers(SystemClock.elapsedRealtime())
+        val sharing = gate.isEnabled()
+        val rows = map.readings(SystemClock.elapsedRealtime()).filter { sharing || it.marker.member != PreviewMember.A }
+        familyRows.value = rows
+        localSharing.value = sharing
+        if (::familyStatus.isInitialized) {
+            val summary = PreviewMember.entries.joinToString(" · ", prefix = "Live demo: ") { person ->
+                val marker = rows.firstOrNull { it.marker.member == person }?.marker
+                if (marker == null) "$person hidden" else "$person point ${family.tracker.core.labPointNumber(marker)}"
+            }
+            if (familyStatus.text != summary) familyStatus.text = summary
+        }
         renderRegional()
     }
     private fun renderRegional() {
         regionalMap?.show(when (regionalSelection.source) {
             RegionalSource.RECEIPTS -> confirmedReceipts()
-            RegionalSource.LIVE -> markers.value
+            RegionalSource.LIVE -> familyRows.value.map { it.marker }
             null -> emptyList()
         })
     }
@@ -499,7 +512,7 @@ class LabActivity : ComponentActivity() {
                     if(owner!=g.owner || guest!=g.guest || a.uid !in listOf(owner,guest) || status !in listOf("pending","active","revoked")) {
                         gate.stop(); detachAll()
                     } else {
-                        group=g.copy(status=checkNotNull(status)); groupConfirmed=true
+                        group=g.copy(status=checkNotNull(status)); groupConfirmed = status == "active"
                         if(status=="active") { nextRetryAt=Long.MAX_VALUE; attachPeer() }
                         else {
                             gate.stop()
@@ -522,7 +535,7 @@ class LabActivity : ComponentActivity() {
         val notice = if (a == null || g == null) null else runCatching {
             receiptTrial.pendingNotice(a, g)
         }.getOrElse { "Unable to verify local receipt status." }
-        return "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${if(sdkDelegate.isInitialized()) client.readAttempts else 0} · commit attempts: ${if(sdkDelegate.isInitialized()) client.commitAttempts else 0} · listener starts: $listenerStarts/$LAB_LISTENER_START_LIMIT (not billed totals; sign in again if exhausted)" +
+        return "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nSharing authorization: ${if (groupConfirmed && g?.status == "active") "confirmed" else "unconfirmed"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${if(sdkDelegate.isInitialized()) client.readAttempts else 0} · commit attempts: ${if(sdkDelegate.isInitialized()) client.commitAttempts else 0} · listener starts: $listenerStarts/$LAB_LISTENER_START_LIMIT (not billed totals; sign in again if exhausted)" +
             (notice?.let { "\n$it" } ?: "")
     }
     private fun requestPause() {

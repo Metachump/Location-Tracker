@@ -53,3 +53,9 @@ The overlay represents a fictional slot as a fraction of the public archive boun
 The final debug APK passed 15 checks on two Android 15 Tracker35 instances against local Auth and Firestore. The test used separate generated synthetic accounts and a prearranged accepted group. Both regional maps received A and B, pause cleared B on the peer, revocation cleared both maps, and backgrounding closed the regional view. Device location was off. The test read the map's accessibility status after the renderer initialized. It did not attempt to capture the protected signed-in screen.
 
 Both debug builds, 156 core checks, eight lab unit tests, 27 offline Node tests and both lint tasks passed. Lint reported eight app warnings and nine lab warnings with zero errors. APK inspection confirmed the lab has no location permission and the main app has no Internet permission. The standalone Firebase integration suite, packet capture and physical Pixel comparisons were not run.
+
+## Paired family cards
+
+Use the two virtual Pixel setup in ANDROID_SYNTHETIC_RECEIPTS.md with Location off and only demo Auth and Firestore. Open an accepted pairing on both. Choose Driving on one and Walking on the other. Explicitly enable synthetic sharing on each. Scroll below Pause synthetic sharing. A is always local and B is the other phone. Initial peer access may wait for the existing listener retry. No street archive is needed.
+
+Select B's card and Follow selected. Check for changing points, drag to stop follow and use Fit route to restore the overview. Test overlapping markers using the cards. Pause A and check that its peer loses B while retaining its own point. Check stale follow stops at 90 seconds and expired markers disappear at 120 seconds if no new confirmation arrives. Background and sign out on both phones. Keep real device tracking off. The workflow asserts the displayed point summaries rather than screenshot pixels.

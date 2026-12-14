@@ -333,4 +333,30 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         check(notices(DemoPreferences(), 1).update(DemoPreferences(), defaultDemoPlaces(),
             start.nextSample(), start, false).items.isEmpty())
     }
+    test("paired family cards stop following at stale and vanish at expiry") {
+        val map = LabMap()
+        map.acknowledged(1, 1000L)
+        check(map.readings(90000L).single().canFollow)
+        val stale = map.readings(91000L).single()
+        check(stale.leaseAgeSeconds == 90L && !stale.canFollow)
+        check(map.readings(1000L + LAB_SAMPLE_LEASE_MS).isEmpty())
+    }
+    test("paired peer age includes time already spent on server") {
+        val map = LabMap()
+        map.peer(2L, 2000L, 200000L, 180000L, false, false)
+        val peer = map.readings(5000L).single()
+        check(peer.leaseAgeSeconds == 23L && labPointNumber(peer.marker) == 3)
+        map.peer(2L, 5000L, 200000L, 180000L, true, false)
+        check(map.readings(5000L).isEmpty())
+    }
+    test("paired cards clear on invalidation and never infer an absent member") {
+        val map = LabMap()
+        map.acknowledged(0, 100L)
+        map.peer(1L, 100L, 100000L, 100000L, false, false)
+        check(map.readings(100L).size == 2)
+        map.hidePeer()
+        check(map.readings(100L).single().marker.member == PreviewMember.A)
+        map.clear()
+        check(map.readings(100L).isEmpty())
+    }
 }
