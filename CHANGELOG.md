@@ -1,5 +1,8 @@
 # Changelog
 
+## Integrated preview UI tests
+- Added five Compose instrumentation tests and an Android 35 emulator workflow for the offline family app. No runtime permissions or tracking changes.
+
 ## Offline notification preferences
 - Added preview sharing and history switches, category filters, a 12-message simulated inbox and seven core checks. No Android notification, permission or service changes.
 

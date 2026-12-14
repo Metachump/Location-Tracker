@@ -1,0 +1,60 @@
+name: Family preview UI
+"on": [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android 35 and build app and tests
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Exercise the offline preview on a disposable emulator
+        run: |
+          set -euo pipefail
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/preview-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name Preview35 --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+          test -s "$ANDROID_AVD_HOME/Preview35.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          export ANDROID_SERIAL=emulator-5554
+          "$ANDROID_HOME/emulator/emulator" -avd Preview35 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/preview-boot.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..150}; do
+            kill -0 "$pid" || { tail -40 "$RUNNER_TEMP/preview-boot.log"; exit 1; }
+            if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb emu avd name | head -1 | tr -d '\r')" = Preview35
+          adb shell cmd location set-location-enabled false
+          test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
+          adb shell input keyevent 82
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global "$scale" 0
+          done
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell cmd location set-location-enabled false
+          test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
+          adb shell am instrument -w -r family.tracker.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$RUNNER_TEMP/results.txt"
+          test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
+          grep -Fxq 'OK (5 tests)' "$RUNNER_TEMP/results.txt"
+          grep -Fxq 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/results.txt"
+          test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' "$RUNNER_TEMP/results.txt")" = 5
