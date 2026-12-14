@@ -145,7 +145,7 @@ class LabActivity : ComponentActivity() {
             if (gate.isEnabled()) { result.text="Already sharing"; return@action }
             val ticket=gate.beginEnable()
             submit {
-                check(visible.get()); val a=requireAccount(); val g=requireGroup(); check(g.status=="active" && groupConfirmed)
+                check(visible.get()); val a=requireAccount(); val g=requireGroup(); if (g.status != "active" || !groupConfirmed) return@submit "Wait for confirmed sharing authorization before enabling."
                 client.publish(a,g.id,true,-1,client.share(a,g.id,a.uid))
                 if(!visible.get() || !gate.confirmEnable(ticket)) { pauseServer(); "Enable canceled" }
                 else { lastSend=null; sequenceSlot=0; "Synthetic sharing enabled" }
@@ -512,7 +512,7 @@ class LabActivity : ComponentActivity() {
                     if(owner!=g.owner || guest!=g.guest || a.uid !in listOf(owner,guest) || status !in listOf("pending","active","revoked")) {
                         gate.stop(); detachAll()
                     } else {
-                        group=g.copy(status=checkNotNull(status)); groupConfirmed=true
+                        group=g.copy(status=checkNotNull(status)); groupConfirmed = status == "active"
                         if(status=="active") { nextRetryAt=Long.MAX_VALUE; attachPeer() }
                         else {
                             gate.stop()
@@ -535,7 +535,7 @@ class LabActivity : ComponentActivity() {
         val notice = if (a == null || g == null) null else runCatching {
             receiptTrial.pendingNotice(a, g)
         }.getOrElse { "Unable to verify local receipt status." }
-        return "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${if(sdkDelegate.isInitialized()) client.readAttempts else 0} · commit attempts: ${if(sdkDelegate.isInitialized()) client.commitAttempts else 0} · listener starts: $listenerStarts/$LAB_LISTENER_START_LIMIT (not billed totals; sign in again if exhausted)" +
+        return "Account: ${account?.uid ?: "signed out"}\nGroup: ${group?.id ?: "none"}\nPairing: ${group?.status ?: "none"}\nSharing authorization: ${if (groupConfirmed && g?.status == "active") "confirmed" else "unconfirmed"}\nLocal test sharing: ${if(gate.isEnabled()) "enabled" else "off"} · reports: $published\nHTTP read attempts: ${if(sdkDelegate.isInitialized()) client.readAttempts else 0} · commit attempts: ${if(sdkDelegate.isInitialized()) client.commitAttempts else 0} · listener starts: $listenerStarts/$LAB_LISTENER_START_LIMIT (not billed totals; sign in again if exhausted)" +
             (notice?.let { "\n$it" } ?: "")
     }
     private fun requestPause() {

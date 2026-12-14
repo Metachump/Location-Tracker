@@ -40,7 +40,10 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
                     rejected = nodes.any { it.text.startsWith("Request rejected or unavailable") }
                     success = probe(nodes)
                 }
-                if (rejected) error("request rejected")
+                if (rejected) {
+                    stage = "$name (request rejected)"
+                    error("request rejected")
+                }
                 if (success) return
                 SystemClock.sleep(400)
             }
@@ -88,10 +91,11 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
             }
             signal("group-id", id)
         }
-        await("active") { summary(it).contains("Pairing: active") }
+        await("server confirmation") { summary(it).contains("Sharing authorization: confirmed") }
         click("Driving · 15 sec")
         await("cadence") { all -> all.any { it.text.toString() == "Driving cadence" } }
         click("Enable synthetic sharing")
+        await("local activation") { summary(it).contains("Local test sharing: enabled") }
         val points = mutableSetOf<String>()
         await("two distinct confirmed peer points") { all ->
             val label = all.firstOrNull { it.text.startsWith("Live demo: ") }?.text.toString()
