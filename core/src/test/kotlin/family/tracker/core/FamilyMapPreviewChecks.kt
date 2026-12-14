@@ -51,4 +51,45 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         check(locked.resolve(emptyList()) == PreviewFocus())
         check(locked.resolve(view() + view()) == PreviewFocus())
     }
+    test("stationary card counts down to stale then hidden") {
+        check(view(now = 89)[0].indicators(null)?.untilChangeSec == 1L)
+        check(view(now = 90)[0].indicators(null)?.untilChangeSec == 30L)
+    }
+    test("moving card changes at 45 seconds") {
+        check(view(now = 44)[1].indicators(null)?.untilChangeSec == 1L)
+        check(view(now = 45)[1].indicators(null)?.untilChangeSec == 75L)
+    }
+    test("last visible second and expiry") {
+        check(view(now = 119).all { it.indicators(null)?.untilChangeSec == 1L })
+        check(view(now = 120).all { it.indicators(null) == null })
+    }
+    test("hidden card states suppress even an attached sample") {
+        for (state in PreviewFreshness.entries - setOf(PreviewFreshness.CURRENT, PreviewFreshness.STALE)) {
+            check(view()[1].copy(freshness = state).indicators(null) == null)
+        }
+    }
+    test("invalid ages cannot expose readings") {
+        for (age in listOf(null, -1L, 45L, 120L)) check(view()[1].copy(ageSec = age).indicators(null) == null)
+    }
+    test("accuracy matches the selected geographic ring only") {
+        val rows = view()
+        val markers = syntheticGeoMarkers(rows)
+        check(rows[0].indicators(markers[0])?.radiusMeters == 130.0)
+        check(rows[1].indicators(markers[1])?.radiusMeters == 70.0)
+        check(rows[1].indicators(markers[0])?.radiusMeters == null)
+        check(rows[0].indicators(null)?.radiusMeters == null)
+    }
+    test("low battery indicator boundary and endpoints") {
+        val row = view()[0]
+        for (percent in listOf(0, 15, 16, 100)) {
+            val card = checkNotNull(row.copy(sample = row.sample!!.copy(battery = percent)).indicators(null))
+            check(card.batteryPercent == percent && card.lowBattery == (percent <= 15))
+        }
+    }
+    test("low battery demo only changes B and preserves sample age") {
+        val rows = previewMembers(PreviewScenario.BOTH_CURRENT, 0, 0, lowBatteryDemo = true)
+        check(rows[0].sample?.battery == 86 && rows[1].sample?.battery == 12)
+        check(previewPresentation(rows[1], 60).indicators(null)?.ageSec == 60L)
+        check(view()[1].sample?.battery == 64)
+    }
 }

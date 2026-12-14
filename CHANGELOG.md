@@ -1,5 +1,8 @@
 # Changelog
 
+## Offline member indicators
+- Added freshness badges, manual-time countdowns, geographic accuracy radii and battery gauges with a fictional low-battery scenario. Hidden readings stay suppressed. Added eight policy checks.
+
 ## Interactive family map
 - Added full-card recentering, matching marker initials, wide-screen member panel and current-only follow behavior. Added seven focus checks. All map data remains fictional.
 

@@ -54,12 +54,13 @@ private fun PreviewMotion.label() = when(this) {
 @Composable
 internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     var scenario by remember { mutableStateOf(PreviewScenario.BOTH_CURRENT) }
+    var lowBatteryDemo by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(0L) }
     var lastRoute by remember { mutableLongStateOf(0L) }
     var routeStep by remember { mutableIntStateOf(0) }
     var focus by remember { mutableStateOf(PreviewFocus()) }
     var viewport by remember { mutableStateOf(PreviewViewport()) }
-    val members = previewMembers(scenario, lastRoute, routeStep).map { previewPresentation(it, now) }
+    val members = previewMembers(scenario, lastRoute, routeStep, lowBatteryDemo).map { previewPresentation(it, now) }
     var geographic by remember { mutableStateOf(true) }
     val markers = syntheticGeoMarkers(members)
     var geoCamera by remember { mutableStateOf(GeoCamera.fit(markers)) }
@@ -70,6 +71,7 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     val scope = rememberCoroutineScope()
     fun showMap() { scope.launch { mapScroll.animateScrollTo(0) } }
     fun choose(value: PreviewScenario) {
+        lowBatteryDemo = false
         scenario = value; now = if(value == PreviewScenario.PARTNER_STALE) 60L else 0L
         lastRoute = 0L; routeStep = 0; focus = PreviewFocus(); viewport = PreviewViewport()
         geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,now) }))
@@ -153,11 +155,20 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
         for (pair in PreviewScenario.entries.chunked(2)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 for (value in pair) {
-                    if (scenario==value) Button(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
+                    if (scenario==value && !lowBatteryDemo) Button(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
                     else OutlinedButton(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
                 }
             }
         }
+        FilterChip(
+            selected = lowBatteryDemo,
+            onClick = {
+                val enable = !lowBatteryDemo
+                choose(PreviewScenario.BOTH_CURRENT)
+                lowBatteryDemo = enable
+            },
+            label = { Text("Person B at 12% battery") }
+        )
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick={ now=(now+30).coerceAtMost(3600) },enabled=now<3600,modifier=Modifier.weight(1f)) { Text("+30 sec") }
             OutlinedButton(onClick={ now=(now+15).coerceAtMost(3600); lastRoute=now; routeStep=(routeStep+1)%4 },enabled=now<3600 && scenario in listOf(PreviewScenario.BOTH_CURRENT,PreviewScenario.PARTNER_WALKING),modifier=Modifier.weight(1f)) { Text("Next sample") }
@@ -190,17 +201,17 @@ private fun MemberPreviewCard(
     member: PreviewPresentation, active: Boolean, following: Boolean,
     geoMarker: GeoMarker?, onSelect: () -> Unit
 ) {
-    val sample = member.sample
+    val reading = member.indicators(geoMarker)
     val scheme = MaterialTheme.colorScheme
     val stale = member.freshness == PreviewFreshness.STALE
     val tint = when {
-        sample == null -> scheme.surfaceVariant
+        reading == null -> scheme.surfaceVariant
         stale -> Color(0xFF855E0A)
         member.member == PreviewMember.A -> Color(0xFF245BC1)
         else -> Color(0xFF087F78)
     }
     val action = if (active) "Recenter" else "Center"
-    val touch = if (sample == null) Modifier else Modifier.clickable(
+    val touch = if (reading == null) Modifier else Modifier.clickable(
         onClickLabel = "$action ${member.member.label()} on map", onClick = onSelect
     )
     Card(
@@ -209,22 +220,28 @@ private fun MemberPreviewCard(
     ) {
         Row(Modifier.fillMaxWidth().then(touch).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Surface(shape = CircleShape, color = tint,
-                contentColor = if (sample == null) scheme.onSurfaceVariant else Color.White) {
+                contentColor = if (reading == null) scheme.onSurfaceVariant else Color.White) {
                 Box(Modifier.sizeIn(minWidth = 42.dp, minHeight = 42.dp), contentAlignment = Alignment.Center) {
                     Text(member.member.name, style = MaterialTheme.typography.titleMedium)
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(member.member.label(), style = MaterialTheme.typography.titleMedium)
-                Text(member.freshness.label(), style = MaterialTheme.typography.labelLarge,
-                    color = if (stale) scheme.error else LocalContentColor.current)
-                if (sample == null) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = when {
+                        reading == null -> scheme.surfaceVariant
+                        stale -> scheme.errorContainer
+                        else -> scheme.tertiaryContainer
+                    }
+                ) {
+                    Text(member.freshness.label(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+                if (reading == null) {
                     Text("Position and telemetry hidden", style = MaterialTheme.typography.bodySmall)
                 } else {
-                    Text("${sample.motion.label()} · Battery ${sample.battery}%", style = MaterialTheme.typography.bodyMedium)
-                    Text("Simulated · ${member.ageSec} sec ago", style = MaterialTheme.typography.bodySmall)
-                    if (geoMarker != null) Text("Simulated accuracy: ${geoMarker.accuracyMeters.toInt()} m",
-                        style = MaterialTheme.typography.bodySmall)
+                    SampleIndicators(reading, stale)
                     Text(when {
                         following -> "Following · Recenter"
                         active -> "Selected · Recenter"
@@ -232,6 +249,31 @@ private fun MemberPreviewCard(
                     }, color = scheme.primary, style = MaterialTheme.typography.labelLarge)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SampleIndicators(reading: PreviewIndicators, stale: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val age = if (reading.ageSec == 0L) "just now" else "${reading.ageSec} s ago"
+    val transition = if (stale) "Hidden" else "Stale"
+    Text("Simulated sample · $age", style = MaterialTheme.typography.bodyMedium)
+    Text("$transition in ${reading.untilChangeSec} s of demo time", style = MaterialTheme.typography.bodySmall)
+    Text("Motion at capture · ${reading.motion.label()}", style = MaterialTheme.typography.bodySmall)
+    val accuracy = reading.radiusMeters?.let { "Accuracy radius · ${it.toInt()} m" }
+        ?: "Grid accuracy ring · no meter scale"
+    Text(accuracy, style = MaterialTheme.typography.bodySmall)
+    val battery = if (reading.lowBattery) "Low battery" else "Battery"
+    val fill = if (reading.lowBattery) scheme.error else scheme.primary
+    Text("$battery at capture · ${reading.batteryPercent}%", color = fill,
+        style = MaterialTheme.typography.labelLarge)
+    Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        val corner = CornerRadius(size.height / 2)
+        drawRoundRect(scheme.outline.copy(alpha = 0.24f), cornerRadius = corner)
+        if (reading.batteryPercent > 0) {
+            drawRoundRect(fill, size = Size(size.width * reading.batteryPercent / 100f, size.height),
+                cornerRadius = corner)
         }
     }
 }
