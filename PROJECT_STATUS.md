@@ -1,5 +1,8 @@
 # Project status — 2026-12-14
 
+## Integrated preview UI checks
+Five Android instrumentation tests launch MainActivity and exercise all tabs with fictional data. Coverage includes independent replay, notification filters, accessible switch states and grid description, sharing pause across landscape rotation, revocation and battery dismissal. Run Family preview UI on a disposable API 35 emulator with Location off. The workflow checks Location before and after testing. CI pending at submission. Manual TalkBack, large font and physical device checks remain open.
+
 ## Preview settings and alerts
 Settings switches apply to the fictional family demo only. Sharing and history initially match the existing enabled demo. Arrival, departure and low-battery alerts default on for demonstration. Switches survive rotation. Messages are in memory only, capped at 12 and reset with the route, loss of freshness or place changes. Turning off trip history clears trips and crossings independently of alerts. Pausing sharing clears all activity and hides the family tabs' content until explicit resume. Local tracking and the simulator remain separate.
 
