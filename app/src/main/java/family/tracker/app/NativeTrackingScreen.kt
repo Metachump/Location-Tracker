@@ -1,6 +1,16 @@
 package family.tracker.app
 
+import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
+import android.location.LocationManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,8 +62,23 @@ internal fun NativeTrackingScreen() {
     var permissionMessage by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val busy = status.running || status.starting
+    var revision by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                revision++
+                permissionMessage = ""
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val missing = remember(revision, busy) { context.missingTrackingPermissions() }
+    val blocker = remember(revision, busy) { context.trackingBlocker() }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        permissionMessage = context.trackingBlocker() ?: "Permissions granted. Tap Start local tracking to begin."
+        revision++
+        permissionMessage = context.trackingBlocker() ?: "Permissions granted. Tracking remains off."
     }
     // Refresh age only while this screen is displayed; no background UI polling.
     LaunchedEffect(status.running) {
@@ -63,15 +88,50 @@ internal fun NativeTrackingScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Family Tracker", style = MaterialTheme.typography.headlineMedium)
-        Text("Phase 3 · Adaptive tracking", style = MaterialTheme.typography.titleMedium)
+        Text("Local sensor check", style = MaterialTheme.typography.titleMedium)
         Text("This phone collects its own location only after you start. Nothing is sent to another phone or to our cloud. No location history is saved. Stop clears the in-memory session. Android and Google Play services handle the sensor requests.")
         Text(status.message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         if (!busy) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Checkbox(checked = consent, onCheckedChange = { consent = it })
+            Text("1. Check access", style = MaterialTheme.typography.titleLarge)
+            Text("Choose Precise and While using the app. Physical activity adapts sampling. Notifications provide a visible Stop action. Tracking can continue with the screen off until stopped.")
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val notificationReady = manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(TRACKING_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            val locationOn = context.getSystemService(LocationManager::class.java).isLocationEnabled
+            CheckLine("Precise location", Manifest.permission.ACCESS_FINE_LOCATION !in missing)
+            CheckLine("Physical activity", Manifest.permission.ACTIVITY_RECOGNITION !in missing)
+            CheckLine("Tracking notification", notificationReady)
+            CheckLine("Device location", locationOn)
+            if (blocker != null) Text(blocker, color = MaterialTheme.colorScheme.error)
+            if (missing.isNotEmpty()) {
+                Button(enabled = !isVirtualPhone(), onClick = {
+                    val group = when {
+                        Manifest.permission.ACCESS_FINE_LOCATION in missing -> arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                        Manifest.permission.ACTIVITY_RECOGNITION in missing -> arrayOf(Manifest.permission.ACTIVITY_RECOGNITION)
+                        else -> missing.toTypedArray()
+                    }
+                    launcher.launch(group)
+                }) { Text("Request next permission") }
+            }
+            if (!isVirtualPhone() && blocker != null) {
+                TextButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")))
+                }) { Text("Open app settings") }
+                if (!locationOn) TextButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                }) { Text("Open location settings") }
+            }
+            if (permissionMessage.isNotBlank()) Text(permissionMessage)
+            Text("2. Confirm this session", style = MaterialTheme.typography.titleLarge)
+            Row(Modifier.fillMaxWidth().toggleable(value = consent, role = Role.Checkbox,
+                enabled = blocker == null, onValueChange = { consent = it }),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Checkbox(checked = consent, onCheckedChange = null, enabled = blocker == null)
                 Text("I agree to local location and physical activity collection during this session.", modifier = Modifier.weight(1f))
             }
-            Text("Tracking preferences (seconds)", style = MaterialTheme.typography.titleMedium)
+            Text("3. Review sampling intervals (seconds)", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { preset(TrackingOptions.saver()) }) { Text("Saver") }
                 TextButton(onClick = { preset(TrackingOptions()) }) { Text("Balanced") }
@@ -98,28 +158,25 @@ internal fun NativeTrackingScreen() {
                 else { TrackingPreferences.save(context, v); settingsMessage = "Preferences saved. No tracking started." }
             }) { Text("Save preferences") }
             if (settingsMessage.isNotBlank()) Text(settingsMessage)
-            Button(enabled = consent, modifier = Modifier.fillMaxWidth(), onClick = {
+            Button(enabled = consent && blocker == null, modifier = Modifier.fillMaxWidth(), onClick = {
                 val selected = validated()
-                if (selected == null) { settingsMessage = "Invalid settings; correct before starting."; return@Button }
-                val missing = context.missingTrackingPermissions()
-                if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
-                else {
-                    val blocker = context.trackingBlocker()
-                    if (blocker != null) permissionMessage = blocker
-                    else {
-                        permissionMessage = ""
-                        TrackingPreferences.save(context, selected)
-                        TrackingUi.status = TrackingStatus(starting = true, message = "Starting local tracking…")
-                        try {
-                            context.startForegroundService(Intent(context, LocalTrackingService::class.java)
-                                .setAction(LocalTrackingService.START))
-                        } catch (_: Exception) {
-                            TrackingUi.status = TrackingStatus(message = "Start failed. Keep the app visible and check permissions.")
-                        }
-                    }
+                if (selected == null) { settingsMessage = "Correct the intervals before starting."; return@Button }
+                if (context.trackingBlocker() != null) {
+                    consent = false
+                    revision++
+                    return@Button
                 }
-            }) { Text("Start local tracking / grant permissions") }
-            if (permissionMessage.isNotBlank()) Text(permissionMessage)
+                consent = false
+                permissionMessage = ""
+                TrackingPreferences.save(context, selected)
+                TrackingUi.status = TrackingStatus(starting = true, message = "Starting local tracking…")
+                try {
+                    context.startForegroundService(Intent(context, LocalTrackingService::class.java)
+                        .setAction(LocalTrackingService.START))
+                } catch (_: Exception) {
+                    TrackingUi.status = TrackingStatus(message = "Start failed. Keep the app visible and check permissions.")
+                }
+            }) { Text("Start local tracking") }
         } else {
             if (status.running) OutlinedButton(enabled = status.liveAllowed || status.mode == Mode.LIVE,
                 onClick = {
@@ -136,6 +193,20 @@ internal fun NativeTrackingScreen() {
             }) { Text("Pause / stop and clear") }
         }
         HorizontalDivider()
+        status.trial?.let { stats ->
+            Text("Pixel trial · Local only", style = MaterialTheme.typography.titleLarge)
+            val seconds = (now - stats.startedMs).coerceAtLeast(0L) / 1000
+            Text("Elapsed: ${seconds / 60}m ${seconds % 60}s")
+            Text(stats.firstFixMs?.let { "First accepted fused fix after ${it / 1000.0}s" }
+                ?: "Waiting for the first accepted fix")
+            Text("Battery at start: " + (stats.initialPercent?.let { "$it%" } ?: "Unavailable"))
+            Text(when {
+                stats.powerObserved -> "Power connection detected or unknown. Restart unplugged to compare charge."
+                stats.usedMicroAh == null -> "Charge counter unavailable or inconsistent"
+                else -> "Whole-phone charge used: ${stats.usedMicroAh} µAh"
+            })
+            Text("Note the readings before stopping. Stop clears these measurements.", style = MaterialTheme.typography.bodySmall)
+        }
         Text("Tracking diagnostics", style = MaterialTheme.typography.titleLarge)
         Text("Detected activity: ${status.activity}")
         Text("Effective motion: ${status.effectiveActivity}")
@@ -167,4 +238,10 @@ private fun SettingNumber(label: String, value: String, onChange: (String) -> Un
     OutlinedTextField(value = value, onValueChange = { if (it.length <= 5 && it.all { c -> c in '0'..'9' }) onChange(it) },
         label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun CheckLine(label: String, ready: Boolean) {
+    Text(label + if (ready) " · Ready" else " · Needs attention",
+        color = if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
 }

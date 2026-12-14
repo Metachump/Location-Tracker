@@ -20,7 +20,7 @@ jobs:
       - name: Install Android 35 and build app and tests
         run: |
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:assemblePixelTrial
       - name: Exercise the offline preview on a disposable emulator
         run: |
           set -euo pipefail
@@ -55,6 +55,18 @@ jobs:
           test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
           adb shell am instrument -w -r family.tracker.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$RUNNER_TEMP/results.txt"
           test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
-          grep -Fxq 'OK (5 tests)' "$RUNNER_TEMP/results.txt"
+          grep -Fxq 'OK (6 tests)' "$RUNNER_TEMP/results.txt"
           grep -Fxq 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/results.txt"
-          test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' "$RUNNER_TEMP/results.txt")" = 5
+          test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' "$RUNNER_TEMP/results.txt")" = 6
+
+          # Check the separately signed trial's launcher without granting any permissions.
+          trial=family.tracker.app.pixeltrial
+          adb install app/build/outputs/apk/pixelTrial/app-pixelTrial.apk
+          adb shell am start -W -n "$trial/family.tracker.app.MainActivity" | tr -d '\r' | grep -Fx 'Status: ok'
+          sleep 3
+          adb shell dumpsys activity activities | grep -E "(ResumedActivity|topResumedActivity).*family[.]tracker[.]app[.]pixeltrial/"
+          if adb shell dumpsys activity services "$trial" | grep -F 'LocalTrackingService'; then
+            echo 'Unexpected tracking service at launch'
+            exit 1
+          fi
+          test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false

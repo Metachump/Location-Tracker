@@ -131,4 +131,14 @@ class FamilyPreviewTest {
         see("Recent alerts · 1 of 12")
         see("15s · B left Home")
     }
+
+    @Test fun localCheckCannotStartSensorsInEmulator() {
+        tab("Settings")
+        tap("Local tracking & preferences")
+        see("Local sensor check")
+        see("Local sensor testing requires a physical phone.")
+        ui.onNodeWithText("Request next permission").assertIsNotEnabled()
+        ui.onNodeWithText("Start local tracking").assertIsNotEnabled()
+        ui.runOnIdle { check(!TrackingUi.status.running && !TrackingUi.status.starting) }
+    }
 }

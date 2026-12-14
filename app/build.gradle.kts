@@ -11,7 +11,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "family.tracker.app"; minSdk = 29; targetSdk = 35; versionCode = 5; versionName = "0.5.0-alpha.2" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    buildTypes {
+        create("pixelTrial") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".pixeltrial"
+            versionNameSuffix = "-pixel-trial"
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "debug"
+        }
+    }
 }
 kotlin { jvmToolchain(17) }
 dependencies {

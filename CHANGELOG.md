@@ -1,5 +1,8 @@
 # Changelog
 
+## Pixel local trial
+- Added an isolated offline APK, staged permission checks, session-only fused-fix timing and battery diagnostics, checksum verification and physical test steps.
+
 ## Firebase CLI maintenance
 - Updated emulator tooling to 15.39.0, locked its dependencies and added weekly audits and npm update proposals. Both emulator workflows now use the same install. No Android application or Firebase rule changes.
 

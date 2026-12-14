@@ -29,7 +29,7 @@ jobs:
         run: gradle --no-daemon :core:check
 
       - name: Compile Android application
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon :app:assembleDebug :app:assemblePixelTrial
 
       - name: Verify packaged tracker stays offline and foreground-only
         run: |
@@ -42,7 +42,7 @@ jobs:
           fi
 
       - name: Run Android lint
-        run: gradle --no-daemon :app:lintDebug
+        run: gradle --no-daemon :app:lintDebug :app:lintPixelTrial
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v6
@@ -50,4 +50,34 @@ jobs:
           name: family-location-tracker-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
+          if-no-files-found: error
+
+      - name: Verify and package the isolated local trial
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk=app/build/outputs/apk/pixelTrial/app-pixelTrial.apk
+          "$tools/apksigner" verify --verbose "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/trial-badging"
+          grep -Fq "package: name='family.tracker.app.pixeltrial'" "$RUNNER_TEMP/trial-badging"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/trial-badging"; then exit 1; fi
+          permissions=$("$tools/aapt" dump permissions "$apk")
+          for required in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACTIVITY_RECOGNITION POST_NOTIFICATIONS FOREGROUND_SERVICE_LOCATION; do
+            grep -Fq "android.permission.$required'" <<< "$permissions"
+          done
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_BACKGROUND_LOCATION)' <<< "$permissions"; then
+            echo "Unexpected network or background location permission"
+            exit 1
+          fi
+          mkdir -p pixel-trial
+          cp "$apk" pixel-trial/Pixel-Local-Trial.apk
+          cp docs/PIXEL_LOCAL_TRIAL.md pixel-trial/
+          (cd pixel-trial && sha256sum Pixel-Local-Trial.apk | tee SHA256SUMS.txt)
+
+      - name: Upload isolated Pixel trial
+        uses: actions/upload-artifact@v6
+        with:
+          name: pixel-local-trial
+          path: pixel-trial/
+          retention-days: 14
           if-no-files-found: error

@@ -31,6 +31,7 @@ class LocalTrackingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val recognition by lazy { ActivityRecognition.getClient(this) }
+    private var trial: family.tracker.core.LocalTrialStats? = null
     private var session: LocalSession? = null
     private var options = TrackingOptions()
     private var id: String? = null
@@ -66,7 +67,12 @@ class LocalTrackingService : Service() {
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             options = TrackingPreferences.read(this)
-            session = LocalSession(options.config, SystemClock.elapsedRealtime(), enhanced = true)
+            val started = SystemClock.elapsedRealtime()
+            session = LocalSession(options.config, started, enhanced = true)
+            if (BuildConfig.BUILD_TYPE == "pixelTrial") {
+                val initial = battery()
+                trial = family.tracker.core.LocalTrialStats(started, initial.percent, chargeCounter(), initial.plugged)
+            }
             active = true
             id = UUID.randomUUID().toString()
             TrackingUi.status = TrackingStatus(running = true, message = "Starting local sensors — no sharing")
@@ -123,13 +129,21 @@ class LocalTrackingService : Service() {
             }.addOnFailureListener { if (active && periodicIntent == periodic) finish("Activity recognition unavailable; tracking stopped.") }
     }
 
-    private fun battery(): Pair<Int, Boolean> {
+    private data class Power(val percent: Int?, val charging: Boolean, val plugged: Boolean)
+
+    private fun chargeCounter(): Long? = runCatching {
+        getSystemService(BatteryManager::class.java)
+            .getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER).takeIf { it > 0 }
+    }.getOrNull()
+
+    private fun battery(): Power {
         val info = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = info?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = info?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0,100) else 100
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0,100) else null
         val status = info?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        return percent to (status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+        val plugged = info?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) != 0
+        return Power(percent, status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL, plugged)
     }
 
     private fun evaluate(location: Location? = null, requestLive: Boolean = false, cancelLive: Boolean = false) {
@@ -142,13 +156,16 @@ class LocalTrackingService : Service() {
             if (it.hasAccuracy()) it.accuracy.toDouble() else Double.NaN,
             it.elapsedRealtimeNanos / 1_000_000_000, if (it.hasSpeed()) it.speed.toDouble() else null,
             if (it.hasSpeedAccuracy()) it.speedAccuracyMetersPerSecond.toDouble() else null) }
-        val (percent, charging) = battery()
+        val power = battery()
+        val percent = power.percent ?: 100
+        val charging = power.charging
         val quiet = options.inQuietWindow(LocalTime.now().hour)
         val decision = s.step(now, percent, charging, fix, capture, quiet, requestLive, cancelLive) ?: return
+        trial = trial?.observe(now, chargeCounter(), power.plugged, s.acceptedSamples > 0)
         // Publish only non-coordinate diagnostics. Samples and simulated reports are separate counters.
         TrackingUi.status = TrackingStatus(running = true, message = "Local tracking active — no cloud connection",
             activity = s.activity, mode = decision.state.mode, cadence = decision.cadence,
-            battery = percent, charging = charging, fixAccuracy = s.latestFix?.accuracyMeters,
+            trial = trial, battery = power.percent, charging = charging, fixAccuracy = s.latestFix?.accuracyMeters,
             fixElapsedMillis = s.latestFix?.capturedSec?.times(1000), samples = s.acceptedSamples,
             rejected = s.rejectedSamples, reports = s.reports, history = s.historyPoints,
             transitionReady = transitionReady, periodicReady = periodicReady,
@@ -213,6 +230,7 @@ class LocalTrackingService : Service() {
         active = false
         handler.removeCallbacksAndMessages(null)
         session?.stop(); session = null
+        trial = null
         if (MotionEvents.sessionId == id) { MotionEvents.listener = null; MotionEvents.sessionId = null }
         callback?.let { runCatching { fused.removeLocationUpdates(it) } }; callback = null
         freshRequest?.cancel(); freshRequest = null
