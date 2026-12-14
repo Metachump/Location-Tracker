@@ -1,5 +1,8 @@
 # Changelog
 
+## Adaptive family navigation
+- Added labeled vector icons, landscape navigation, destination restoration, contextual Back and offline actions for Places and History. Added six navigation policy checks. No change to the tracking service or permissions.
+
 ## Alexandria unplugged repeat · 2026-12-14
 - Recorded the second user-reported pair of charge and memory readings. Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. Repeat both orders on a second Pixel before selecting an archive.
 
