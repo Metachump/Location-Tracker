@@ -53,14 +53,28 @@ private fun PreviewMotion.label() = when(this) {
 
 @Composable
 internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
-    var scenario by remember { mutableStateOf(PreviewScenario.BOTH_CURRENT) }
+    var playback by remember { mutableStateOf(PreviewPlayback(PreviewScenario.BOTH_CURRENT)) }
     var lowBatteryDemo by remember { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(0L) }
-    var lastRoute by remember { mutableLongStateOf(0L) }
-    var routeStep by remember { mutableIntStateOf(0) }
+    val scenario = playback.scenario
+    val now = playback.seconds
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) playback = playback.pause()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(playback.playing, lifecycle) {
+        while (playback.playing) {
+            kotlinx.coroutines.delay(2000L)
+            playback = if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED)
+                playback.tick() else playback.pause()
+        }
+    }
     var focus by remember { mutableStateOf(PreviewFocus()) }
     var viewport by remember { mutableStateOf(PreviewViewport()) }
-    val members = previewMembers(scenario, lastRoute, routeStep, lowBatteryDemo).map { previewPresentation(it, now) }
+    val members = previewMembers(scenario, playback.lastSample, playback.step, lowBatteryDemo).map { previewPresentation(it, now) }
     var geographic by remember { mutableStateOf(true) }
     val markers = syntheticGeoMarkers(members)
     var geoCamera by remember { mutableStateOf(GeoCamera.fit(markers)) }
@@ -72,9 +86,9 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     fun showMap() { scope.launch { mapScroll.animateScrollTo(0) } }
     fun choose(value: PreviewScenario) {
         lowBatteryDemo = false
-        scenario = value; now = if(value == PreviewScenario.PARTNER_STALE) 60L else 0L
-        lastRoute = 0L; routeStep = 0; focus = PreviewFocus(); viewport = PreviewViewport()
-        geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,now) }))
+        playback = PreviewPlayback(value)
+        focus = PreviewFocus(); viewport = PreviewViewport()
+        geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,playback.seconds) }))
     }
     fun select(member: PreviewMember) {
         val next = resolved.select(member, members)
@@ -102,6 +116,20 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
             Text("OFFLINE PREVIEW · Fictional member locations. No connected account or live GPS.", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { playback = playback.toggle() }, enabled = playback.canMove,
+                modifier = Modifier.weight(1f)) { Text(if (playback.playing) "Pause" else "Play route") }
+            OutlinedButton(onClick = {
+                val battery = lowBatteryDemo
+                choose(scenario)
+                lowBatteryDemo = battery
+            }, modifier = Modifier.weight(1f)) { Text("Reset") }
+        }
+        Text(when {
+            playback.finished -> "Demo complete. Reset to replay."
+            !playback.canMove -> "Choose Both current or Partner walking to play a route."
+            else -> "Person B moves every 2 seconds. Each step advances demo time by 15 seconds."
+        }, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("${members.count { it.sample != null }} of 2 markers available", style = MaterialTheme.typography.bodyMedium)
             Text("Demo time: ${now}s", style = MaterialTheme.typography.bodySmall)
@@ -170,10 +198,10 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             label = { Text("Person B at 12% battery") }
         )
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick={ now=(now+30).coerceAtMost(3600) },enabled=now<3600,modifier=Modifier.weight(1f)) { Text("+30 sec") }
-            OutlinedButton(onClick={ now=(now+15).coerceAtMost(3600); lastRoute=now; routeStep=(routeStep+1)%4 },enabled=now<3600 && scenario in listOf(PreviewScenario.BOTH_CURRENT,PreviewScenario.PARTNER_WALKING),modifier=Modifier.weight(1f)) { Text("Next sample") }
+            OutlinedButton(onClick={  playback = playback.ageOnly() },enabled=!playback.playing && !playback.finished,modifier=Modifier.weight(1f)) { Text("+30 sec") }
+            OutlinedButton(onClick={  playback = playback.nextSample() },enabled=!playback.playing && playback.canMove,modifier=Modifier.weight(1f)) { Text("Next sample") }
         }
-        Text("Advance time to see old markers expire. Next sample moves only Person B along fictional sample points. Select a scenario to reset the clock. Nothing updates in the background.",style=MaterialTheme.typography.bodySmall)
+        Text("Pause playback to step manually. +30 sec ages both samples without moving either person.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick=onOpenTracking,modifier=Modifier.fillMaxWidth()) { Text("Open real local tracking diagnostics") }
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {

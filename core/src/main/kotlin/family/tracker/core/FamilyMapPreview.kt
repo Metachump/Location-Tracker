@@ -130,3 +130,28 @@ fun PreviewPresentation.indicators(marker: GeoMarker?): PreviewIndicators? {
     val radius = marker?.takeIf { it.member == member && it.stale == stale }?.accuracyMeters
     return PreviewIndicators(reading.motion, age, next - age, reading.battery, radius)
 }
+
+/** In-memory demo clock. Only explicit steps can advance it. */
+data class PreviewPlayback(
+    val scenario: PreviewScenario,
+    val seconds: Long = if (scenario == PreviewScenario.PARTNER_STALE) 60L else 0L,
+    val lastSample: Long = 0L,
+    val step: Int = 0,
+    val playing: Boolean = false
+) {
+    val finished get() = seconds >= 3600L
+    val canMove get() = !finished && (scenario == PreviewScenario.BOTH_CURRENT ||
+        scenario == PreviewScenario.PARTNER_WALKING)
+
+    fun toggle() = copy(playing = canMove && !playing)
+    fun pause() = copy(playing = false)
+    fun tick() = if (playing) nextSample() else this
+    fun ageOnly() = if (playing) this else copy(seconds = minOf(3600L, seconds + 30L))
+
+    fun nextSample(): PreviewPlayback {
+        if (!canMove) return pause()
+        val next = minOf(seconds + 15L, 3600L)
+        return copy(seconds = next, lastSample = next, step = (step + 1) % fictionalRoute.size,
+            playing = playing && next < 3600L)
+    }
+}

@@ -92,4 +92,43 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         check(previewPresentation(rows[1], 60).indicators(null)?.ageSec == 60L)
         check(view()[1].sample?.battery == 64)
     }
+    test("playback starts paused and resumes without catching up") {
+        val initial = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        check(initial.tick() == initial)
+        val paused = initial.toggle().tick().pause()
+        check(paused.seconds == 15L && paused.tick() == paused)
+        check(paused.toggle().tick().seconds == 30L)
+    }
+    test("walking loops through all fictional points") {
+        var clock = PreviewPlayback(PreviewScenario.PARTNER_WALKING).toggle()
+        repeat(4) { clock = clock.tick() }
+        check(clock.step == 0 && clock.lastSample == 60L)
+    }
+    test("restricted and stale scenarios cannot generate samples") {
+        for (scenario in listOf(PreviewScenario.PARTNER_STALE, PreviewScenario.PARTNER_OFFLINE,
+            PreviewScenario.PAIRING_REVOKED, PreviewScenario.PARTNER_PAUSED)) {
+            val clock = PreviewPlayback(scenario)
+            check(clock.toggle().tick().nextSample() == clock)
+        }
+    }
+    test("automatic samples keep B fresh while A ages and expires") {
+        var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle()
+        fun states() = previewMembers(clock.scenario, clock.lastSample, clock.step)
+            .map { previewPresentation(it, clock.seconds).freshness }
+        repeat(6) { clock = clock.tick() }
+        check(states() == listOf(PreviewFreshness.STALE, PreviewFreshness.CURRENT))
+        repeat(2) { clock = clock.tick() }
+        check(states() == listOf(PreviewFreshness.EXPIRED, PreviewFreshness.CURRENT))
+    }
+    test("manual aging does not move or refresh B") {
+        val moving = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle().tick()
+        check(moving.ageOnly() == moving)
+        check(moving.pause().ageOnly() == moving.copy(seconds = 45L, playing = false))
+    }
+    test("automatic playback stops at the demo limit") {
+        var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle()
+        repeat(240) { clock = clock.tick() }
+        check(clock.finished && !clock.playing && clock.seconds == 3600L)
+        check(clock.toggle().tick().nextSample().ageOnly() == clock)
+    }
 }
