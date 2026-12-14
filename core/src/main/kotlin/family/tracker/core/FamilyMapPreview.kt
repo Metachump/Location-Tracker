@@ -18,6 +18,9 @@ data class PreviewMemberState(val member: PreviewMember, val access: PreviewAcce
 data class PreviewPresentation(val member: PreviewMember, val freshness: PreviewFreshness,
     val sample: PreviewSample? = null, val ageSec: Long? = null)
 
+private const val PREVIEW_EXPIRY_SEC = 120L
+private fun PreviewMotion.staleAfterSec() = if (this == PreviewMotion.STATIONARY) 90L else 45L
+
 /** Preview follows the lab's 120s display lease; not a production authorization mechanism. */
 fun previewPresentation(state: PreviewMemberState, nowSec: Long): PreviewPresentation {
     val blocked = when(state.access) {
@@ -30,8 +33,8 @@ fun previewPresentation(state: PreviewMemberState, nowSec: Long): PreviewPresent
     val sample = state.sample ?: return PreviewPresentation(state.member, PreviewFreshness.UNAVAILABLE)
     if (nowSec < sample.capturedSec) return PreviewPresentation(state.member, PreviewFreshness.UNAVAILABLE)
     val age = nowSec - sample.capturedSec
-    if (age >= 120) return PreviewPresentation(state.member, PreviewFreshness.EXPIRED)
-    val staleAt = if (sample.motion == PreviewMotion.STATIONARY) 90 else 45
+    if (age >= PREVIEW_EXPIRY_SEC) return PreviewPresentation(state.member, PreviewFreshness.EXPIRED)
+    val staleAt = sample.motion.staleAfterSec()
     return PreviewPresentation(state.member, if(age >= staleAt) PreviewFreshness.STALE else PreviewFreshness.CURRENT, sample, age)
 }
 
@@ -39,7 +42,7 @@ enum class PreviewScenario { BOTH_CURRENT, PARTNER_STALE, PARTNER_PAUSED, PARTNE
 /** All values are fictional and deterministically generated in memory. */
 internal val fictionalRoute = listOf(PreviewPoint(.73,.48), PreviewPoint(.73,.76), PreviewPoint(.48,.76), PreviewPoint(.48,.48))
 
-fun previewMembers(scenario: PreviewScenario, lastRouteSec: Long, routeStep: Int): List<PreviewMemberState> {
+fun previewMembers(scenario: PreviewScenario, lastRouteSec: Long, routeStep: Int, lowBatteryDemo: Boolean = false): List<PreviewMemberState> {
     require(lastRouteSec >= 0 && routeStep >= 0)
     val points = fictionalRoute
     val a = PreviewMemberState(PreviewMember.A, PreviewAccess.SHARING,
@@ -52,7 +55,7 @@ fun previewMembers(scenario: PreviewScenario, lastRouteSec: Long, routeStep: Int
     }
     val b = PreviewMemberState(PreviewMember.B, access,
         PreviewSample(points[routeStep % points.size], if(scenario == PreviewScenario.PARTNER_STALE) 0 else lastRouteSec,
-            64, if(scenario == PreviewScenario.PARTNER_WALKING) PreviewMotion.WALKING else PreviewMotion.DRIVING, .035))
+            if (lowBatteryDemo) 12 else 64, if(scenario == PreviewScenario.PARTNER_WALKING) PreviewMotion.WALKING else PreviewMotion.DRIVING, .035))
     // Revocation hides both members in this fictional group. No hidden sample is kept by the presentation layer.
     return listOf(if(scenario == PreviewScenario.PAIRING_REVOKED) a.copy(access=PreviewAccess.REVOKED, sample=null) else a,
         if(access == PreviewAccess.SHARING) b else b.copy(sample=null))
@@ -102,4 +105,28 @@ data class PreviewFocus(val member: PreviewMember? = null, val following: Boolea
 
     fun select(target: PreviewMember, rows: List<PreviewPresentation>) =
         PreviewFocus(target, following && target == member).resolve(rows)
+}
+
+/** Offline card values. The warning threshold affects presentation only. */
+data class PreviewIndicators(
+    val motion: PreviewMotion,
+    val ageSec: Long,
+    val untilChangeSec: Long,
+    val batteryPercent: Int,
+    val radiusMeters: Double?
+) {
+    val lowBattery get() = batteryPercent <= 15
+}
+
+fun PreviewPresentation.indicators(marker: GeoMarker?): PreviewIndicators? {
+    val reading = sample ?: return null
+    val age = ageSec ?: return null
+    if (age !in 0L until PREVIEW_EXPIRY_SEC) return null
+    val threshold = reading.motion.staleAfterSec()
+    val stale = age >= threshold
+    val expected = if (stale) PreviewFreshness.STALE else PreviewFreshness.CURRENT
+    if (freshness != expected) return null
+    val next = if (stale) PREVIEW_EXPIRY_SEC else threshold
+    val radius = marker?.takeIf { it.member == member && it.stale == stale }?.accuracyMeters
+    return PreviewIndicators(reading.motion, age, next - age, reading.battery, radius)
 }

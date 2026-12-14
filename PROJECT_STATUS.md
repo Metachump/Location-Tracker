@@ -1,9 +1,14 @@
 # Project status — 2026-12-14
 
+## Offline member indicators
+Each fictional card shows its freshness, age and next transition in manual demo time. Geographic accuracy uses the same simulated radius as the marker. The grid has no meter scale. Battery and motion refer to sample capture. The 15% low-battery label is visual only and does not change tracking policy.
+
+Acceptance: choose Person B at 12% battery and advance twice by 30 seconds. B should show stale and A current. Advance twice more to hide both. Try paused, offline and revoked scenarios and verify no member telemetry for hidden positions. Check both map modes, dark theme, TalkBack and large text. Leave simulator Location off. Eight policy checks added. CI pending at submission. Device walkthrough and second Pixel comparison remain open. Next: automated fictional movement.
+
 ## Interactive map and member cards
 The offline preview uses separate scroll panes at 600 dp of available width. Select a visible fictional member from the card or marker. Follow is geographic and current-only. Switching members or dragging stops follow. Stale positions remain inspectable until expiry. Hidden members have no telemetry or center action.
 
-Acceptance: try both maps and both cards, follow B while advancing fictional samples, switch to A, check World and Fit visible, and advance to expiry. Verify paused, offline and revoked scenarios, large text and TalkBack on narrow and wide displays. Keep simulator Location off. Seven core checks added. CI pending at submission. Interactive validation and second Pixel benchmarks remain open. Next: freshness, accuracy and battery presentation.
+Acceptance: try both maps and both cards, follow B while advancing fictional samples, switch to A, check World and Fit visible, and advance to expiry. Verify paused, offline and revoked scenarios, large text and TalkBack on narrow and wide displays. Keep simulator Location off. PR #31 merged after 187 core checks and all six CI runs passed. Interactive validation and second Pixel benchmarks remain open. Next: freshness, accuracy and battery presentation.
 
 ## Adaptive family navigation
 The offline preview now uses Map, Places, History and Settings in that order. Narrow portrait layouts use a bottom bar and wide or landscape layouts use a scrollable rail. Only the destination is restored across recreation. The fictional scenario and camera may reset. Places links to the policy simulator and History links to Map. Neither stores personal data. Starting or running local tracking takes precedence over tab navigation.
