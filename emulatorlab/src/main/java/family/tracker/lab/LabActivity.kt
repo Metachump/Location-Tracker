@@ -502,7 +502,7 @@ class LabActivity : ComponentActivity() {
                                 val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
                                 if (current() && share?.enabled == true && share.slot.toLong() == slot &&
                                     runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
-                                    displayPeer(slot, stamp, false, false, seen, share.seq)
+                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong())
                                 }
                             }
                         }, delay)
