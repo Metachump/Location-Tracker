@@ -3,6 +3,11 @@ package family.tracker.app
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,40 +57,46 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     var now by remember { mutableLongStateOf(0L) }
     var lastRoute by remember { mutableLongStateOf(0L) }
     var routeStep by remember { mutableIntStateOf(0) }
-    var selected by remember { mutableStateOf<PreviewMember?>(null) }
+    var focus by remember { mutableStateOf(PreviewFocus()) }
     var viewport by remember { mutableStateOf(PreviewViewport()) }
     val members = previewMembers(scenario, lastRoute, routeStep).map { previewPresentation(it, now) }
     var geographic by remember { mutableStateOf(true) }
     val markers = syntheticGeoMarkers(members)
     var geoCamera by remember { mutableStateOf(GeoCamera.fit(markers)) }
-    var follow by remember { mutableStateOf(false) }
+    val resolved = focus.resolve(members)
+    val selected = resolved.member
+    val follow = resolved.following
+    val mapScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    fun showMap() { scope.launch { mapScroll.animateScrollTo(0) } }
     fun choose(value: PreviewScenario) {
         scenario = value; now = if(value == PreviewScenario.PARTNER_STALE) 60L else 0L
-        lastRoute = 0L; routeStep = 0; selected = null; viewport = PreviewViewport(); follow = false
+        lastRoute = 0L; routeStep = 0; focus = PreviewFocus(); viewport = PreviewViewport()
         geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,now) }))
     }
     fun select(member: PreviewMember) {
-        selected = member
+        val next = resolved.select(member, members)
+        if (next.member == null) return
+        focus = next
         markers.firstOrNull { it.member==member }?.let { geoCamera=GeoCamera.center(it.point,.00012) }
         members.first { it.member == member }.sample?.point?.let {
             viewport = PreviewViewport.centered(it.x, it.y, .55)
         }
     }
-    LaunchedEffect(members, selected) {
-        if (selected != null && members.none { it.member == selected && it.sample != null }) {
-            selected = null; follow=false; viewport = PreviewViewport.fit(members); geoCamera=GeoCamera.fit(markers)
-        }
+    LaunchedEffect(focus, resolved) {
+        if (focus != resolved) focus = resolved
     }
     LaunchedEffect(markers.map { it.member }) {
-        // Reset the overview when visibility changes; do not keep a hidden person's centered position.
-        if(selected!=null && markers.none { it.member==selected }) { selected=null; follow=false }
-        if(selected==null) geoCamera=GeoCamera.fit(markers)
+        if (selected == null) {
+            geoCamera = GeoCamera.fit(markers)
+            viewport = PreviewViewport.fit(members)
+        }
     }
     LaunchedEffect(markers, selected, follow) {
         if(follow) markers.firstOrNull { it.member==selected }?.let { geoCamera=GeoCamera.center(it.point,geoCamera.span) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Family Map", style = MaterialTheme.typography.headlineMedium)
+    val mapContent: @Composable ColumnScope.() -> Unit = {
+        Text("Family map", style = MaterialTheme.typography.headlineMedium)
         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
             Text("OFFLINE PREVIEW · Fictional member locations. No connected account or live GPS.", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
@@ -95,35 +106,47 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             if(geographic) Button(onClick={ },enabled=false,modifier=Modifier.weight(1f)) { Text("Geographic") }
-            else OutlinedButton(onClick={geographic=true;follow=false;selected=null;geoCamera=GeoCamera.fit(markers)},modifier=Modifier.weight(1f)) { Text("Geographic") }
+            else OutlinedButton(onClick={geographic=true;focus=PreviewFocus();geoCamera=GeoCamera.fit(markers)},modifier=Modifier.weight(1f)) { Text("Geographic") }
             if(!geographic) Button(onClick={ },enabled=false,modifier=Modifier.weight(1f)) { Text("Fictional grid") }
-            else OutlinedButton(onClick={geographic=false;follow=false;selected=null;viewport=PreviewViewport.fit(members)},modifier=Modifier.weight(1f)) { Text("Fictional grid") }
+            else OutlinedButton(onClick={geographic=false;focus=PreviewFocus();viewport=PreviewViewport.fit(members)},modifier=Modifier.weight(1f)) { Text("Fictional grid") }
         }
         if(geographic) {
             GeographicMapCanvas(markers,geoCamera,selected,::select) { x,y,px,py,z ->
-                follow=false; geoCamera=geoCamera.gesture(x,y,px,py,z)
+                focus=PreviewFocus(selected); geoCamera=geoCamera.gesture(x,y,px,py,z)
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick={follow=false;selected=null;geoCamera=GeoCamera.fit(markers)},modifier=Modifier.weight(2f)) { Text("Fit both") }
+                OutlinedButton(onClick={focus=PreviewFocus();geoCamera=GeoCamera.fit(markers)},modifier=Modifier.weight(2f)) { Text("Fit visible") }
                 OutlinedButton(onClick={geoCamera=geoCamera.gesture(.5,.5,0.0,0.0,1.6)},enabled=geoCamera.span>GeoCamera.MIN_SPAN,modifier=Modifier.weight(1f)) { Text("+") }
                 OutlinedButton(onClick={geoCamera=geoCamera.gesture(.5,.5,0.0,0.0,1/1.6)},enabled=geoCamera.span<1.0,modifier=Modifier.weight(1f)) { Text("−") }
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick={follow=false;selected=null;geoCamera=GeoCamera()},modifier=Modifier.weight(1f)) { Text("World") }
-                OutlinedButton(onClick={follow=!follow},enabled=selected!=null && markers.any { it.member==selected },modifier=Modifier.weight(1f)) { Text(if(follow) "Stop follow" else "Follow selected") }
+                OutlinedButton(onClick={focus=PreviewFocus();geoCamera=GeoCamera()},modifier=Modifier.weight(1f)) { Text("World") }
+                OutlinedButton(onClick={focus=resolved.copy(following = !follow)},enabled=selected!=null && markers.any { it.member==selected && !it.stale },modifier=Modifier.weight(1f)) { Text(if(follow) "Stop follow" else "Follow selected") }
             }
             Text("Drag or pinch the map. Select a member to inspect its simulated meter-based accuracy ring; tiny rings may be invisible at overview scale.",style=MaterialTheme.typography.bodySmall)
         } else {
             PreviewMapCanvas(members, viewport, selected, onSelect = ::select)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { selected=null; viewport=PreviewViewport.fit(members) }, modifier=Modifier.weight(2f)) { Text("Fit both") }
+                OutlinedButton(onClick = { focus=PreviewFocus(); viewport=PreviewViewport.fit(members) }, modifier=Modifier.weight(2f)) { Text("Fit visible") }
                 OutlinedButton(onClick = { viewport=viewport.zoom(0.75) }, enabled=viewport.span>.25, modifier=Modifier.weight(1f)) { Text("+") }
                 OutlinedButton(onClick = { viewport=viewport.zoom(1.35) }, enabled=viewport.span<1.0, modifier=Modifier.weight(1f)) { Text("−") }
             }
             Text("Select a member to center the fictional grid. Rings represent fictional accuracy, not meters.", style = MaterialTheme.typography.bodySmall)
         }
+        selected?.let { person ->
+            val row = members.first { it.member == person }
+            Text((if (follow) "Following " else "Selected ") + person.label() + " · " + row.freshness.label(),
+                style = MaterialTheme.typography.titleSmall)
+        }
+    }
+    val panel: @Composable ColumnScope.() -> Unit = {
+        Text("Family members", style = MaterialTheme.typography.titleLarge)
         for (member in members) {
-            MemberPreviewCard(member, selected == member.member, if(geographic) markers.firstOrNull { it.member==member.member } else null) { select(member.member) }
+            MemberPreviewCard(member, selected == member.member, follow && selected == member.member,
+                if (geographic) markers.firstOrNull { it.member == member.member } else null) {
+                select(member.member)
+                showMap()
+            }
         }
         HorizontalDivider()
         Text("Test a scenario", style=MaterialTheme.typography.titleMedium)
@@ -142,24 +165,73 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
         Text("Advance time to see old markers expire. Next sample moves only Person B along fictional sample points. Select a scenario to reset the clock. Nothing updates in the background.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick=onOpenTracking,modifier=Modifier.fillMaxWidth()) { Text("Open real local tracking diagnostics") }
     }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val spacing = Arrangement.spacedBy(10.dp)
+        if (maxWidth >= 600.dp) {
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1.15f).verticalScroll(mapScroll).padding(12.dp),
+                    verticalArrangement = spacing, horizontalAlignment = Alignment.CenterHorizontally,
+                    content = mapContent)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                    verticalArrangement = spacing, content = panel)
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(mapScroll).padding(16.dp),
+                verticalArrangement = spacing) {
+                mapContent()
+                panel()
+            }
+        }
+    }
 }
 
 @Composable
-private fun MemberPreviewCard(member: PreviewPresentation, selected: Boolean, geoMarker: GeoMarker?, onSelect: () -> Unit) {
-    val sample=member.sample
-    val colors = if (selected) CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.secondaryContainer) else CardDefaults.cardColors()
-    Card(modifier=Modifier.fillMaxWidth(),colors=colors) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                Text(member.member.label(),style=MaterialTheme.typography.titleMedium)
-                Text(member.freshness.label(),style=MaterialTheme.typography.labelMedium, color=if(member.freshness==PreviewFreshness.STALE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+private fun MemberPreviewCard(
+    member: PreviewPresentation, active: Boolean, following: Boolean,
+    geoMarker: GeoMarker?, onSelect: () -> Unit
+) {
+    val sample = member.sample
+    val scheme = MaterialTheme.colorScheme
+    val stale = member.freshness == PreviewFreshness.STALE
+    val tint = when {
+        sample == null -> scheme.surfaceVariant
+        stale -> Color(0xFF855E0A)
+        member.member == PreviewMember.A -> Color(0xFF245BC1)
+        else -> Color(0xFF087F78)
+    }
+    val action = if (active) "Recenter" else "Center"
+    val touch = if (sample == null) Modifier else Modifier.clickable(
+        onClickLabel = "$action ${member.member.label()} on map", onClick = onSelect
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { selected = active },
+        colors = CardDefaults.cardColors(containerColor = if (active) scheme.secondaryContainer else scheme.surfaceContainer)
+    ) {
+        Row(Modifier.fillMaxWidth().then(touch).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = tint,
+                contentColor = if (sample == null) scheme.onSurfaceVariant else Color.White) {
+                Box(Modifier.sizeIn(minWidth = 42.dp, minHeight = 42.dp), contentAlignment = Alignment.Center) {
+                    Text(member.member.name, style = MaterialTheme.typography.titleMedium)
+                }
             }
-            if(sample!=null) {
-                Text("${sample.motion.label()} · Battery ${sample.battery}%",style=MaterialTheme.typography.bodyMedium)
-                Text("Sample age: ${member.ageSec} sec · Simulated",style=MaterialTheme.typography.bodySmall)
-                if(geoMarker!=null) Text("Simulated accuracy: ${geoMarker.accuracyMeters.toInt()} m",style=MaterialTheme.typography.bodySmall)
-                TextButton(onClick=onSelect) { Text(if(selected) "Recenter ${member.member.label()}" else "Center ${member.member.label()}") }
-            } else Text("Position and telemetry hidden",style=MaterialTheme.typography.bodySmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(member.member.label(), style = MaterialTheme.typography.titleMedium)
+                Text(member.freshness.label(), style = MaterialTheme.typography.labelLarge,
+                    color = if (stale) scheme.error else LocalContentColor.current)
+                if (sample == null) {
+                    Text("Position and telemetry hidden", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("${sample.motion.label()} · Battery ${sample.battery}%", style = MaterialTheme.typography.bodyMedium)
+                    Text("Simulated · ${member.ageSec} sec ago", style = MaterialTheme.typography.bodySmall)
+                    if (geoMarker != null) Text("Simulated accuracy: ${geoMarker.accuracyMeters.toInt()} m",
+                        style = MaterialTheme.typography.bodySmall)
+                    Text(when {
+                        following -> "Following · Recenter"
+                        active -> "Selected · Recenter"
+                        else -> "Center on map"
+                    }, color = scheme.primary, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }

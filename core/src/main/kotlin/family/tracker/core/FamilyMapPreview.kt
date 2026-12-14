@@ -87,3 +87,19 @@ fun previewHitTest(members: List<PreviewPresentation>, viewport: PreviewViewport
         if(px !in 0.0..1.0 || py !in 0.0..1.0) null else member.member to hypot(px-x,py-y)
     }}.filter { it.second <= radius }.minByOrNull { it.second }?.first
 }
+
+/** A stale sample may be inspected, but only a current sample can be followed. */
+data class PreviewFocus(val member: PreviewMember? = null, val following: Boolean = false) {
+    fun resolve(rows: List<PreviewPresentation>): PreviewFocus {
+        val row = rows.singleOrNull { it.member == member } ?: return PreviewFocus()
+        if (row.sample == null) return PreviewFocus()
+        return when (row.freshness) {
+            PreviewFreshness.CURRENT -> this
+            PreviewFreshness.STALE -> PreviewFocus(member)
+            else -> PreviewFocus()
+        }
+    }
+
+    fun select(target: PreviewMember, rows: List<PreviewPresentation>) =
+        PreviewFocus(target, following && target == member).resolve(rows)
+}
