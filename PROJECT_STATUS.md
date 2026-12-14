@@ -1,4 +1,9 @@
-# Project status — 2026-12-13
+# Project status — 2026-12-14
+
+## Offline Pixel benchmark after PR #27
+Verified merge a4daa1b. Both launch orders passed on Tracker35 with Location and networking off. All six reverse-order Pixel 11 Pro XL launches passed with Location off. Restored and verified the original Location setting. Zoom 14 and 15 median render times in this repeat were 240 and 291 ms respectively. See [benchmark results](docs/ALEXANDRIA_PIXEL_BENCHMARK.md) for the raw timings, process memory and build caveat.
+
+Passed 174 core checks, offline benchmark debug assembly, lint (zero errors, 46 warnings), packaged permission inspection, both archive hashes and rejection of an unsupported starting zoom. No tracker, Firebase, hosted CI or real location tests in this step. Reverse-order unplugged measurements and a second physical Pixel are pending.
 
 ## Combined inbound validation after PR #26
 The uninterrupted 62-minute run on fb9bca7 passed on two Tracker35 clients with Location off. Both remained offline across real token expiry, renewed under the same accounts and stayed paused until explicit restart. Both then showed current peers and signed out. All 20 online boundaries matched stable counters. The [combined measurements](docs/LAB_EGRESS.md#combined-validation-on-2026-12-13) reproduced the 129-byte residual on both clients. The aggregate pattern is confirmed. Packet-level attribution, the cause of the 12-byte renewal shift and exclusive routing remain unverified.
