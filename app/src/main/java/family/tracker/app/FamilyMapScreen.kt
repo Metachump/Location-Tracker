@@ -3,10 +3,7 @@ package family.tracker.app
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.selected
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -254,54 +251,9 @@ private fun MemberPreviewCard(
     geoMarker: GeoMarker?, onSelect: () -> Unit
 ) {
     val reading = member.indicators(geoMarker)
-    val scheme = MaterialTheme.colorScheme
-    val stale = member.freshness == PreviewFreshness.STALE
-    val tint = when {
-        reading == null -> scheme.surfaceVariant
-        stale -> Color(0xFF855E0A)
-        member.member == PreviewMember.A -> Color(0xFF245BC1)
-        else -> Color(0xFF087F78)
-    }
-    val action = if (active) "Recenter" else "Center"
-    val touch = if (reading == null) Modifier else Modifier.clickable(
-        onClickLabel = "$action ${member.member.label()} on map", onClick = onSelect
-    )
-    Card(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { selected = active },
-        colors = CardDefaults.cardColors(containerColor = if (active) scheme.secondaryContainer else scheme.surfaceContainer)
-    ) {
-        Row(Modifier.fillMaxWidth().then(touch).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = CircleShape, color = tint,
-                contentColor = if (reading == null) scheme.onSurfaceVariant else Color.White) {
-                Box(Modifier.sizeIn(minWidth = 42.dp, minHeight = 42.dp), contentAlignment = Alignment.Center) {
-                    Text(member.member.name, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(member.member.label(), style = MaterialTheme.typography.titleMedium)
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = when {
-                        reading == null -> scheme.surfaceVariant
-                        stale -> scheme.errorContainer
-                        else -> scheme.tertiaryContainer
-                    }
-                ) {
-                    Text(member.freshness.label(), Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge)
-                }
-                if (reading == null) {
-                    Text("Position and telemetry hidden", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    SampleIndicators(reading, stale)
-                    Text(when {
-                        following -> "Following · Recenter"
-                        active -> "Selected · Recenter"
-                        else -> "Center on map"
-                    }, color = scheme.primary, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
+    FamilyMemberCard(member.member, member.member.label(), member.freshness.label(), reading != null,
+        member.freshness == PreviewFreshness.STALE, active, following, onSelect) {
+        if (reading != null) SampleIndicators(reading, member.freshness == PreviewFreshness.STALE)
     }
 }
 

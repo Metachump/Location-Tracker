@@ -1,5 +1,8 @@
 # Changelog
 
+## Paired family map
+- Shared family member cards across offline and Firebase demo builds. Added lease ages, current-only follow and a two-emulator exchange test.
+
 ## Integrated preview UI tests
 - Added five Compose instrumentation tests and an Android 35 emulator workflow for the offline family app. No runtime permissions or tracking changes.
 

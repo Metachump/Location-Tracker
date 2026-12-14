@@ -7,6 +7,10 @@ fun labRecheckDelay(wall: Long, stamp: Long?, cached: Boolean, pending: Boolean)
 }
 
 /** One slot per member, held only in the foreground. Deadlines use elapsed time. */
+data class LabReading(val marker: GeoMarker, val leaseAgeSeconds: Long) {
+    val canFollow get() = !marker.stale
+}
+
 class LabMap {
     private data class Sample(val slot: Int, val received: Long, val deadline: Long)
     private val samples = mutableMapOf<PreviewMember, Sample>()
@@ -30,12 +34,14 @@ class LabMap {
         samples[PreviewMember.A] = Sample(slot, sent, sent + LAB_SAMPLE_LEASE_MS)
     }
 
-    fun markers(now: Long): List<GeoMarker> {
+    fun markers(now: Long): List<GeoMarker> = readings(now).map { it.marker }
+
+    fun readings(now: Long): List<LabReading> {
         samples.entries.removeAll { now < it.value.received || now >= it.value.deadline }
         return PreviewMember.values().mapNotNull { member ->
             val sample = samples[member] ?: return@mapNotNull null
             val age = LAB_SAMPLE_LEASE_MS - (sample.deadline - now)
-            GeoMarker(member, fictionalRoute[sample.slot].fictionalGeoPoint(), 0.0, age >= 90_000)
+            LabReading(GeoMarker(member, fictionalRoute[sample.slot].fictionalGeoPoint(), 0.0, age >= 90_000), age / 1000L)
         }
     }
 }

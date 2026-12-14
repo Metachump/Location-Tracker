@@ -72,7 +72,9 @@ class LabActivity : ComponentActivity() {
     private var listenerStarts = 0L
     @Volatile private var nextTickAt = Long.MAX_VALUE
     private val map = LabMap() // main thread only
-    private val markers = mutableStateOf(emptyList<GeoMarker>())
+    private val familyRows = mutableStateOf(emptyList<family.tracker.core.LabReading>())
+    private val localSharing = mutableStateOf(false)
+    private lateinit var familyStatus: TextView
     private lateinit var regionalHost: LinearLayout
     private lateinit var regionalButton: Button
     private var regionalMap: LiveRegionalMap? = null
@@ -150,6 +152,11 @@ class LabActivity : ComponentActivity() {
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
+        familyStatus = label("Waiting for confirmed samples").apply { isSaveEnabled = false }
+        root.addView(ComposeView(this).apply {
+            isSaveEnabled = false
+            setContent { MaterialTheme { PairedFamilyMap(familyRows.value, localSharing.value, ::requestPause) } }
+        })
         action("Sign out") { gate.stop(); invalidateDisplay(); submit {
             detachAll()
             val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
@@ -213,10 +220,6 @@ class LabActivity : ComponentActivity() {
         }
         regionalHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(regionalHost)
-        root.addView(ComposeView(this).apply {
-            isSaveEnabled = false
-            setContent { MaterialTheme { LabMapPanel(markers.value) } }
-        })
         result=label("No network calls until you sign in.")
         // Disable Android view-state persistence for synthetic credentials and account/group text.
         root.isSaveEnabled=false
@@ -342,13 +345,23 @@ class LabActivity : ComponentActivity() {
         return true
     }
     private fun renderMap() {
-        markers.value = map.markers(SystemClock.elapsedRealtime())
+        val sharing = gate.isEnabled()
+        val rows = map.readings(SystemClock.elapsedRealtime()).filter { sharing || it.marker.member != PreviewMember.A }
+        familyRows.value = rows
+        localSharing.value = sharing
+        if (::familyStatus.isInitialized) {
+            val summary = PreviewMember.entries.joinToString(" · ", prefix = "Live demo: ") { person ->
+                val marker = rows.firstOrNull { it.marker.member == person }?.marker
+                if (marker == null) "$person hidden" else "$person point ${family.tracker.core.labPointNumber(marker)}"
+            }
+            if (familyStatus.text != summary) familyStatus.text = summary
+        }
         renderRegional()
     }
     private fun renderRegional() {
         regionalMap?.show(when (regionalSelection.source) {
             RegionalSource.RECEIPTS -> confirmedReceipts()
-            RegionalSource.LIVE -> markers.value
+            RegionalSource.LIVE -> familyRows.value.map { it.marker }
             null -> emptyList()
         })
     }

@@ -1,0 +1,114 @@
+package family.tracker.lab
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import java.io.File
+import java.util.UUID
+
+/** Drive the actual lab controls. Only opaque invitation IDs and readiness flags cross the harness. */
+internal fun Instrumentation.pairedFamilyTrial(role: String) {
+    var stage = "setup"
+    try {
+        require(role == "owner" || role == "guest")
+        check(!targetContext.getSystemService(LocationManager::class.java).isLocationEnabled)
+        val activity = startActivitySync(Intent(targetContext, LabActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as LabActivity
+        val root = activity.findViewById<ViewGroup>(android.R.id.content)
+        fun views(view: View): List<TextView> = when (view) {
+            is TextView -> listOf(view)
+            is ViewGroup -> (0 until view.childCount).flatMap { views(view.getChildAt(it)) }
+            else -> emptyList()
+        }
+        fun await(name: String, probe: (List<TextView>) -> Boolean) {
+            stage = name
+            val until = SystemClock.elapsedRealtime() + 130_000
+            while (SystemClock.elapsedRealtime() < until) {
+                var success = false
+                runOnMainSync { success = probe(views(root)) }
+                if (success) return
+                SystemClock.sleep(400)
+            }
+            error("timeout")
+        }
+        fun click(label: String) {
+            await(label) { all ->
+                val button = all.filterIsInstance<Button>().firstOrNull { it.text.toString() == label }
+                button != null && button.isEnabled && button.performClick()
+            }
+        }
+        fun enter(hint: String, value: String) = runOnMainSync {
+            views(root).filterIsInstance<EditText>().first { it.hint.toString() == hint }.setText(value)
+        }
+        fun summary(all: List<TextView>) = all.firstOrNull { it.text.startsWith("Account: ") }?.text.toString()
+        fun signal(name: String, value: String = "ready") {
+            File(targetContext.cacheDir, name).writeText(value)
+        }
+        fun receive(name: String): String {
+            val file = File(targetContext.cacheDir, name)
+            await(name) { file.length() > 0 }
+            return file.readText().trim().also { require(it.matches(Regex("[A-Za-z0-9_-]{1,128}"))) }
+        }
+        enter("Synthetic email @example.test", "${UUID.randomUUID()}@example.test")
+        enter("Synthetic password, 12+ characters", UUID.randomUUID().toString())
+        click("Create test account")
+        var uid = ""
+        await("account") {
+            uid = summary(it).substringAfter("Account: ", "").substringBefore('\n')
+            uid.matches(Regex("[A-Za-z0-9_-]{1,128}"))
+        }
+        if (role == "guest") {
+            signal("guest-id", uid)
+            enter("Invitation / group ID", receive("invite"))
+            click("Open group")
+            await("pending") { summary(it).contains("Pairing: pending") }
+            click("Accept invitation")
+        } else {
+            enter("Peer account UID", receive("peer-id"))
+            click("Create pairing invitation")
+            var id = ""
+            await("invite") {
+                id = summary(it).substringAfter("Group: ", "").substringBefore('\n')
+                id.matches(Regex("[a-f0-9-]{36}"))
+            }
+            signal("group-id", id)
+        }
+        await("active") { summary(it).contains("Pairing: active") }
+        click("Driving · 15 sec")
+        await("cadence") { all -> all.any { it.text.toString() == "Driving cadence" } }
+        click("Enable synthetic sharing")
+        val points = mutableSetOf<String>()
+        await("two distinct confirmed peer points") { all ->
+            val label = all.firstOrNull { it.text.startsWith("Live demo: ") }?.text.toString()
+            if (label.contains("A point ")) Regex("B point ([1-4])").find(label)?.let { points += it.groupValues[1] }
+            points.size >= 2
+        }
+        if (role == "guest") {
+            signal("moved")
+            await("remote pause") { all ->
+                all.any { it.text.startsWith("Live demo: A point ") && it.text.endsWith("B hidden") }
+            }
+            signal("hidden")
+        } else {
+            receive("peer-moved")
+            click("Pause synthetic sharing")
+            await("local pause") { all -> all.any { it.text.startsWith("Live demo: A hidden") } }
+            receive("peer-hidden")
+        }
+        check(!targetContext.getSystemService(LocationManager::class.java).isLocationEnabled)
+        runOnMainSync { activity.finish() }
+        finish(Activity.RESULT_OK, Bundle().apply { putString("paired_map", "PASS $role") })
+    } catch (failure: Throwable) {
+        finish(Activity.RESULT_CANCELED, Bundle().apply {
+            putString("paired_map", "FAIL $role at $stage (${failure.javaClass.simpleName})")
+        })
+    }
+}
