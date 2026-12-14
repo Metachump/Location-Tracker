@@ -1,5 +1,10 @@
 # Project status — 2026-12-13
 
+## Combined inbound validation · PR #26
+The uninterrupted 62-minute run on fb9bca7 passed on two Tracker35 clients with Location off. Both remained offline across real token expiry, renewed under the same accounts and stayed paused until explicit restart. Both then showed current peers and signed out. All 20 online boundaries matched stable counters. The [combined measurements](docs/LAB_EGRESS.md#combined-validation-on-2026-12-13) reproduced the 129-byte residual on both clients. The aggregate pattern is confirmed. Packet-level attribution, the cause of the 12-byte renewal shift and exclusive routing remain unverified.
+
+Passed 174 core checks, 18 lab tests, both lab APK builds, lint (zero errors, nine warnings), 27 offline Node tests and six hosted runs on fb9bca7. Check PR #26 for the documentation head. All disposable services stopped and the AC-only wake request was released. No physical device or production testing. Next review the evidence before merging and keep any physical benchmark separate from real tracking.
+
 ## Inbound accounting after PR #25
 Verified merge 6166725. A 62-minute connected two-client control and two short paired outages passed with Location off. The connected inbound difference fell from 40 to 28 bytes across renewal. Restarting sharing after an outage added 181 bytes on each device. A matching idle Firestore packet immediately preceded a client reset. Together these separate observations account for the earlier 209-byte difference, including the 129 bytes beyond the teardown estimate. See [measurements](docs/LAB_EGRESS.md#inbound-accounting-comparison).
 
