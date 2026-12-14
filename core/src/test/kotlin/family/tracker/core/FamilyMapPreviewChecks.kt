@@ -273,4 +273,64 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         check(history.trip(59).last().seconds == 3600L)
         check(runCatching { history.trip(60) }.isFailure)
     }
+    fun notices(prefs: DemoPreferences, steps: Int): DemoInbox {
+        var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        var inbox = DemoInbox()
+        repeat(steps) {
+            val next = clock.nextSample()
+            inbox = inbox.update(prefs, defaultDemoPlaces(), clock, next, false)
+            clock = next
+        }
+        return inbox
+    }
+    test("arrival and departure choices are independent") {
+        val arrivals = notices(DemoPreferences(departures = false), 4)
+        check(arrivals.items.map { it.detail } == listOf("Home", "Work"))
+        check(arrivals.items.all { it.type == DemoNoticeType.ARRIVAL })
+        val departures = notices(DemoPreferences(arrivals = false), 4)
+        check(departures.items.map { it.seconds } == listOf(45L, 15L))
+        check(departures.items.all { it.type == DemoNoticeType.DEPARTURE })
+    }
+    test("alert feed is newest first and bounded independently of trip history") {
+        val items = notices(DemoPreferences(history = false), 16).items
+        check(items.size == 12 && items.first().seconds == 240L && items.last().seconds == 75L)
+    }
+    test("battery warning is once per episode and survives dismissal without repeats") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        fun change(inbox: DemoInbox, low: Boolean) =
+            inbox.update(DemoPreferences(), defaultDemoPlaces(), clock, clock, low)
+        val first = change(DemoInbox(), true)
+        check(first.items.single() == DemoNotice(DemoNoticeType.BATTERY, 0, "12%"))
+        check(change(first, true) == first)
+        check(change(first.clear(), true).items.isEmpty())
+        check(change(change(first.clear(), false), true).items.size == 1)
+    }
+    test("muted battery episodes cannot backfill on enable") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        val muted = DemoInbox().update(DemoPreferences(battery = false), emptyList(), clock, clock, true)
+        check(muted.items.isEmpty())
+        check(muted.update(DemoPreferences(), emptyList(), clock, clock, true).items.isEmpty())
+    }
+    test("disabling a category removes old alerts without replay on enable") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).nextSample().nextSample()
+        val filtered = notices(DemoPreferences(), 2).update(DemoPreferences(arrivals = false),
+            defaultDemoPlaces(), clock, clock, false)
+        check(filtered.items.single().type == DemoNoticeType.DEPARTURE)
+        check(filtered.update(DemoPreferences(), defaultDemoPlaces(), clock, clock, false) == filtered)
+    }
+    test("sharing off and unavailable samples discard all alerts") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).nextSample()
+        val inbox = notices(DemoPreferences(), 1)
+        check(inbox.update(DemoPreferences(sharing = false), defaultDemoPlaces(), clock, clock, true) == DemoInbox())
+        for (scenario in listOf(PreviewScenario.PARTNER_PAUSED, PreviewScenario.PARTNER_OFFLINE,
+            PreviewScenario.PARTNER_STALE, PreviewScenario.PAIRING_REVOKED)) {
+            check(inbox.update(DemoPreferences(), defaultDemoPlaces(), clock, PreviewPlayback(scenario), true) == DemoInbox())
+        }
+        check(inbox.update(DemoPreferences(), emptyList(), clock, clock.ageOnly().ageOnly(), true) == DemoInbox())
+    }
+    test("route reset clears previous notifications") {
+        val start = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        check(notices(DemoPreferences(), 1).update(DemoPreferences(), defaultDemoPlaces(),
+            start.nextSample(), start, false).items.isEmpty())
+    }
 }

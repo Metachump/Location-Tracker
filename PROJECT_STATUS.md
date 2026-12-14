@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Preview settings and alerts
+Settings switches apply to the fictional family demo only. Sharing and history initially match the existing enabled demo. Arrival, departure and low-battery alerts default on for demonstration. Switches survive rotation. Messages are in memory only, capped at 12 and reset with the route, loss of freshness or place changes. Turning off trip history clears trips and crossings independently of alerts. Pausing sharing clears all activity and hides the family tabs' content until explicit resume. Local tracking and the simulator remain separate.
+
+Acceptance with simulator Location off: disable departures, step twice in Places and check only the Work arrival appears. Disable arrivals and verify it disappears. Select B at 12% on Map, clear the warning, advance and verify no repeat. Pause sharing and rotate. Check all three family tabs stay hidden. Resume and verify empty activity. Test history off independently and check access to device controls. Seven core checks added. CI pending at submission. Interactive Android checks remain open.
+
 ## Fictional trip history
 History groups B's current samples into four-leg loops with a shared endpoint. Select a timeline row to replay from there. Visit durations use sample timestamps and can span loops. Replay has its own cursor. No device fixes, disk storage or network access. Place edits, route resets, stale or hidden data and explicit clearing discard session history.
 
