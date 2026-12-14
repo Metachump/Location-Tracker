@@ -1,5 +1,8 @@
 # Changelog
 
+## Firebase CLI maintenance
+- Updated emulator tooling to 15.39.0, locked its dependencies and added weekly audits and npm update proposals. Both emulator workflows now use the same install. No Android application or Firebase rule changes.
+
 ## Connected fictional activity
 - Connected peer reports to editable places, observed visits, replay and in-app alerts. Added seven core checks and extended the two-emulator trial to verify activity and clearing on both phones.
 

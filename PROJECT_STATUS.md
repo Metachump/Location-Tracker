@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Firebase emulator dependency maintenance
+Both emulator workflows now install the same locked development tools and disable dependency installation scripts. Node 24 and Java 25 run Firebase CI. Android compilation stays on Java 17. The full npm audit runs on pushes, pull requests and a weekly schedule. Dependabot is configured for weekly npm proposals.
+
+Local comparison on 14 December 2026: fresh CLI 15.4.0 resolution had 21 flagged packages, 15.39.0 had 15, and the patched lockfile had zero. All 27 offline checks passed. Two upstream deprecations remain. See docs/PHASE_4_1_2_EMULATOR_BACKEND.md for overrides and validation steps. CI pending at submission. Review the overrides on each CLI upgrade.
+
 ## Connected fictional activity
 The paired emulator lab derives Places, History and Alerts from the existing confirmed peer stream while local sharing is enabled. Only consecutive report sequences can cross boundaries. Gaps restart observation. A clock-skew recheck hides the panel and permits resuming the prior observations only on matching confirmation within four seconds. Stale or unavailable data, pause, invalidation and backgrounding clear activity. The local memory limits are 24 samples and 12 notices. The offline app shares its route diagram with this panel. No additional Firebase reads, uploads, permissions or system notifications.
 

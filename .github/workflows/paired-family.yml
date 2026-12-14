@@ -23,12 +23,12 @@ jobs:
           gradle --no-daemon :emulatorlab:assembleDebug :emulatorlab:assembleDebugAndroidTest
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
       - name: Exchange fictional reports on two disposable phones
         run: |
           set -euo pipefail
@@ -38,20 +38,30 @@ jobs:
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           adb start-server
-          pids=()
+          declare -A pids=()
           trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
+          df -h "$RUNNER_TEMP"
           for port in 5554 5556; do
             echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name "Pair$port" --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
             sed -i -E 's/^hw.lcd.width *=.*/hw.lcd.width=540/; s/^hw.lcd.height *=.*/hw.lcd.height=960/; s/^hw.lcd.density *=.*/hw.lcd.density=240/' "$ANDROID_AVD_HOME/Pair$port.avd/config.ini"
+            sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/Pair$port.avd/config.ini"
+            echo 'disk.dataPartition.size=2048M' >> "$ANDROID_AVD_HOME/Pair$port.avd/config.ini"
             "$ANDROID_HOME/emulator/emulator" -avd "Pair$port" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -cores 2 -memory 1800 > "$RUNNER_TEMP/$port.log" 2>&1 &
-            pids+=($!)
+            pids[$port]=$!
           done
           for port in 5554 5556; do
             serial="emulator-$port"
+            booted=false
             for attempt in {1..210}; do
-              if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
+              if ! kill -0 "${pids[$port]}" 2>/dev/null; then break; fi
+              if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then booted=true; break; fi
               sleep 2
             done
+            if [[ "$booted" != true ]]; then
+              echo "::error::Pair$port did not finish booting"
+              tail -50 "$RUNNER_TEMP/$port.log"
+              exit 1
+            fi
             test "$(adb -s "$serial" emu avd name | head -1 | tr -d '\r')" = "Pair$port"
             adb -s "$serial" shell cmd location set-location-enabled false
             adb -s "$serial" shell input keyevent 82
@@ -60,4 +70,5 @@ jobs:
             adb -s "$serial" install -t emulatorlab/build/outputs/apk/androidTest/debug/emulatorlab-debug-androidTest.apk
           done
           cd firebase
-          npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json "bash ../scripts/paired-family.sh"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run paired

@@ -12,16 +12,18 @@ This package adds a Node 22 REST client, demo Firebase configuration, Firestore 
 
 ## Run in Codespaces or CI
 
-Node 22+ and Java 21 required for the pinned Firebase CLI 15.4.0. From repository root:
+Use Node 24 and Java 25 to match CI. From the repository root run
 
 ```bash
 cd firebase
+npm ci --ignore-scripts --no-audit --no-fund
+npm audit --include=dev --audit-level=moderate
 npm test
 npm run test:emulator
 npm run demo
 ```
 
-The latter two commands download CLI/emulator dependencies on first use, start local Auth + Firestore, run and shut down. They use demo project only. The integration suite uses actual emulator Auth ID tokens (no production credentials). Only the expired-invitation fixture uses the local emulator's privileged `owner` token to seed synthetic data; all authorization checks use normal Auth identities or no token. Never use a privileged token in the app. The tests check actual rule denial codes, not just client rejection. The demo creates fresh synthetic accounts and prints statuses only. The separate GitHub Actions workflow `Firebase emulator security` runs all three scripts. Existing Android `Build and test` remains unchanged. No lockfile needed for the dependency-free Node client; the CLI version is pinned but its transitive dependencies are resolved by npm, so lock/pin the toolchain before production hardening.
+The latter two commands use the locked CLI, download emulator binaries on first use, start local Auth + Firestore, run and shut down. They use demo project only. The integration suite uses actual emulator Auth ID tokens (no production credentials). Only the expired-invitation fixture uses the local emulator's privileged `owner` token to seed synthetic data; all authorization checks use normal Auth identities or no token. Never use a privileged token in the app. The tests check actual rule denial codes, not just client rejection. The demo creates fresh synthetic accounts and prints statuses only. The separate GitHub Actions workflow `Firebase emulator security` runs all three scripts. Existing Android `Build and test` remains unchanged. Both emulator workflows use the same firebase/package-lock.json. The CLI is a development dependency only. The offline Node checks still run without installing the CLI.
 
 ## Acceptance gates
 
@@ -40,3 +42,11 @@ Implement a debug-only Android emulator adapter and explicit account/pairing UI,
 - https://firebase.google.com/docs/firestore/security/test-rules-emulator
 - https://firebase.google.com/docs/reference/rest/auth
 - https://firebase.google.com/docs/firestore/reference/rest/v1/Write
+
+## Toolchain maintenance
+
+The December 2026 update pins firebase-tools 15.39.0. Four major-version overrides cover vulnerable dependency ranges. They select tar 8.1.8, glob 14.0.9, uuid 11.1.1 and @opentelemetry/core 2.8.0. They apply only to the older ranges listed in package.json. These choices are tested for the demo emulator commands used here. Do not assume compatibility with other CLI commands. Review each override during CLI upgrades and remove it when the upstream tree is patched. Regenerate the lockfile with npm install --package-lock-only --ignore-scripts, then run the clean install, audit and tests above and the paired Android workflow.
+
+The audit includes development packages and fails at moderate severity or higher. It runs on pushes, pull requests and Mondays at 11:17 UTC. Dependabot is configured to propose weekly npm updates after merge. Review the lockfile, advisories and CI results before merging. No automatic merges are configured.
+
+Two upstream deprecations remain. exegesis requires json-ptr and fetch-blob requires node-domexception. Use npm explain for each package to check current dependency paths. Do not suppress install warnings. The audit covers known npm advisories and does not assess Android dependencies or downloaded emulator binaries.
