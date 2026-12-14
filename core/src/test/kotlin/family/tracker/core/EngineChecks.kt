@@ -77,5 +77,6 @@ fun main() {
     labMapChecks(::test)
     syntheticOutboxChecks(::test)
     peerReceiptChecks(::test)
+    geofenceChecks(::test)
     println("$count checks passed")
 }
