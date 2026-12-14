@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Fictional trip history
+History groups B's current samples into four-leg loops with a shared endpoint. Select a timeline row to replay from there. Visit durations use sample timestamps and can span loops. Replay has its own cursor. No device fixes, disk storage or network access. Place edits, route resets, stale or hidden data and explicit clearing discard session history.
+
+Acceptance with Location off: step six times in Places. History should open on partial trip 2. Check trip 1 for Work arrival at 0:30 and departure at 0:45. Replay, pause, jump to a sample and background the app. Verify Places still shows 90 seconds and unchanged crossings. Verify clearing, stale expiry, revocation and large text. Seven core checks added. CI pending at submission. Interactive device validation remains open.
+
 ## Fictional Places
 The map and Places share a session-only route. Leaving Map pauses playback. Home, Work and one optional custom preset use four fictional centers and radii of 5–35 grid units. Grid outlines show the configured boundaries. The latest eight B crossings use current sample endpoints only. Edits, scenario resets and lost freshness clear events. No OS geofences, notifications or persistence.
 

@@ -216,4 +216,61 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         check(runCatching { DemoPlace("Park", 1, 36) }.isFailure)
         check(runCatching { DemoPlace("Park", 1, 0) }.isFailure)
     }
+    fun historyRun(steps: Int, places: List<DemoPlace> = defaultDemoPlaces()): Pair<DemoHistory, PreviewPlayback> {
+        var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        var history = DemoHistory()
+        repeat(steps) {
+            val next = clock.nextSample()
+            history = history.advance(places, clock, next)
+            clock = next
+        }
+        return history to clock
+    }
+    test("history needs movement and exposes partial loops") {
+        check(DemoHistory().tripCount == 0)
+        val history = historyRun(1).first
+        check(history.tripCount == 1)
+        check(history.trip(0).map { it.seconds } == listOf(0L, 15L))
+        check(history.trip(0).first().visits.isEmpty())
+    }
+    test("trip visits retain observed times without an invented initial arrival") {
+        val trip = historyRun(4).first.trip(0)
+        check(trip.map { it.stop } == listOf(0, 1, 2, 3, 0))
+        check(trip[1].visits.single().observedSeconds == 15L)
+        check(trip[2].insideSince == mapOf("Work" to 30L))
+        check(trip[3].visits.single() == DemoVisit(DemoCrossing("Work", false, 45L), 15L))
+    }
+    test("trip boundary preserves an ongoing visit") {
+        val history = historyRun(6, listOf(DemoPlace("Home", 0, 30))).first
+        check(history.tripCount == 2)
+        check(history.trip(0).last() == history.trip(1).first())
+        check(history.trip(1).last().visits.single().observedSeconds == 45L)
+    }
+    test("history ignores pause and repeated frames") {
+        val (history, clock) = historyRun(2)
+        check(history.advance(defaultDemoPlaces(), clock, clock.toggle()) === history)
+        check(history.advance(defaultDemoPlaces(), clock, clock) === history)
+    }
+    test("reset and unavailable scenarios erase history") {
+        val (history, clock) = historyRun(2)
+        for (scenario in PreviewScenario.entries) {
+            check(history.advance(defaultDemoPlaces(), clock, PreviewPlayback(scenario)).tripCount == 0)
+        }
+    }
+    test("stale recovery cannot join disconnected trips") {
+        val (history, clock) = historyRun(2)
+        val aged = clock.ageOnly()
+        val stale = aged.ageOnly()
+        val cleared = history.advance(defaultDemoPlaces(), aged, stale)
+        check(cleared.tripCount == 0)
+        val fresh = stale.nextSample()
+        check(cleared.advance(defaultDemoPlaces(), stale, fresh).tripCount == 0)
+        check(cleared.advance(defaultDemoPlaces(), fresh, fresh.nextSample()).trip(0).first().seconds == fresh.seconds)
+    }
+    test("one hour holds sixty complete trips") {
+        val history = historyRun(240).first
+        check(history.tripCount == 60)
+        check(history.trip(59).last().seconds == 3600L)
+        check(runCatching { history.trip(60) }.isFailure)
+    }
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## Fictional trip history
+- Added session-only trip selection, route diagrams, observed visit durations and independent replay for B. Added seven core checks.
+
 ## Fictional Places
 - Added editable Home and Work boundaries, one custom preset and simulated arrival and departure events shared with offline map playback. Added seven core checks.
 
