@@ -1,5 +1,8 @@
 # Changelog
 
+## Offline Pixel benchmark repeat
+- Added a first-zoom option, checked Location before each cold start and rejected missing Android launch times. Both emulator orders and six reverse-order Pixel 11 Pro XL launches passed. Recorded timings and process memory. Unplugged repeats and second-device testing remain open.
+
 ## Combined expiry and outage validation
 - Reproduced the 129-byte inbound residual on both clients during a single 62-minute run. Both renewed without replay, resumed after explicit activation and signed out. Recorded the idle Firestore packet and reset sequence alongside all checkpoint differences.
 
