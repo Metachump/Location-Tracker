@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Animated fictional movement
+During playback B travels between preview points over 1.1 seconds. The geographic follow camera and both map hit targets use the displayed position. Sample times stay unchanged. Pause settles on the latest sample. Manual steps and recovery from stale data jump directly to the new point.
+
+Acceptance with Location off: follow B for four legs (south, west, north, east), drag to detach, tap B mid-leg on both maps and reset during motion. Check pause, background, reduced motion, stale recovery and revocation. No previous marker should linger. Four core checks added. CI pending at submission. Device gesture and visual checks remain open.
+
 ## Offline route playback
 Play route steps B every 2 seconds in Both current and Partner walking. Each step adds 15 demo seconds. A stays at its original sample. Pause freezes the clock. Reset restores the chosen scenario and battery example. The preview pauses on app backgrounding and stops at 3600 demo seconds.
 
