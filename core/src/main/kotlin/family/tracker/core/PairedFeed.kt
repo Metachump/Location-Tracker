@@ -58,3 +58,10 @@ data class PairedFeed(
             alerts = (notices + prior.alerts).take(12))
     }
 }
+
+/** Only for the existing bounded clock-skew re-read. Never a source of visible points. */
+class RecheckFeed(private val prior: PairedFeed, private val sequence: Long, private val seen: Long) {
+    fun expired(now: Long) = now < seen || now - seen >= 4000L
+    fun resume(confirmed: Long?, firstSeen: Long, now: Long): PairedFeed? =
+        prior.takeIf { confirmed == sequence && firstSeen == seen && !expired(now) }
+}

@@ -109,6 +109,7 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
         fun cleared(all: List<TextView>) = all.any { it.text.toString() == "Peer activity: 0 samples · 0 alerts" }
         if (role == "guest") {
             signal("moved")
+            receive("owner-paused")
             await("remote pause") { all ->
                 cleared(all) && all.any { it.text.startsWith("Live demo: A point ") && it.text.endsWith("B hidden") }
             }
@@ -117,6 +118,7 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
             receive("peer-moved")
             click("Pause synthetic sharing")
             await("local pause") { all -> cleared(all) && all.any { it.text.startsWith("Live demo: A hidden") } }
+            signal("paused")
             receive("peer-hidden")
         }
         check(!targetContext.getSystemService(LocationManager::class.java).isLocationEnabled)

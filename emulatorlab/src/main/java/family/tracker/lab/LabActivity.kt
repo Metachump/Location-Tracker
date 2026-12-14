@@ -75,6 +75,7 @@ class LabActivity : ComponentActivity() {
     private val map = LabMap() // main thread only
     private val familyRows = mutableStateOf(emptyList<family.tracker.core.LabReading>())
     private val localSharing = mutableStateOf(false)
+    private var recheckFeed: family.tracker.core.RecheckFeed? = null
     private val peerFeed = mutableStateOf(PairedFeed())
     private lateinit var activitySummary: TextView
     private lateinit var familyStatus: TextView
@@ -164,6 +165,7 @@ class LabActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Column {
                         PairedFamilyMap(familyRows.value, localSharing.value, ::requestPause)
                         PeerActivityPanel(peerFeed.value) { change ->
+                            recheckFeed = null
                             peerFeed.value = change(peerFeed.value)
                             activitySummary.text = peerFeed.value.summary
                         }
@@ -350,6 +352,7 @@ class LabActivity : ComponentActivity() {
         closeRegionalMap()
         receiptPeer.clear()
         clearReceiptMap()
+        recheckFeed = null
         map.clear()
         renderMap()
     }
@@ -361,6 +364,7 @@ class LabActivity : ComponentActivity() {
     private fun renderMap() {
         val sharing = gate.isEnabled()
         val tick = SystemClock.elapsedRealtime()
+        if (!sharing || recheckFeed?.expired(tick) == true) recheckFeed = null
         val rows = map.readings(tick).filter { sharing || it.marker.member != PreviewMember.A }
         peerFeed.value = peerFeed.value.observe(rows.firstOrNull { it.marker.member == PreviewMember.B }, sharing, tick)
         if (::activitySummary.isInitialized && activitySummary.text != peerFeed.value.summary)
@@ -434,6 +438,7 @@ class LabActivity : ComponentActivity() {
         val generation=viewGeneration.get()
         main.post {
             if (!destroyed && generation == viewGeneration.get()) {
+                recheckFeed = null
                 if (all) {
                     receiptPeer.clear()
                     clearReceiptMap()
@@ -451,12 +456,17 @@ class LabActivity : ComponentActivity() {
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
     private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
-                            firstSeen: Long, sequence: Long?) {
+                            firstSeen: Long, sequence: Long?, rechecked: Boolean = false) {
         val received = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         val generation = viewGeneration.get()
         main.post {
             if (!destroyed && visible.get() && generation == viewGeneration.get()) {
+                val saved = recheckFeed
+                recheckFeed = null
+                if (rechecked && gate.isEnabled()) {
+                    saved?.resume(sequence, firstSeen, SystemClock.elapsedRealtime())?.let { peerFeed.value = it }
+                }
                 map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence)
                 renderMap()
             }
@@ -490,7 +500,16 @@ class LabActivity : ComponentActivity() {
                     if (delay == null) {
                         displayPeer(slot, stamp, cached, pending, seen, sequence)
                     } else {
-                        clearPeer()
+                        main.post {
+                            if (!destroyed && visible.get() && view == viewGeneration.get()) {
+                                // Hide the panel now. Keep only a short-lived, non-rendered
+                                // reference to the preceding confirmed observations.
+                                recheckFeed = if (sequence != null && gate.isEnabled() && peerFeed.value.available)
+                                    family.tracker.core.RecheckFeed(peerFeed.value, sequence, seen) else null
+                                map.hidePeer()
+                                renderMap()
+                            }
+                        }
                         // AVD clocks can trail the host. Never render a future snapshot or
                         // extend its lease. Re-read once, only while this event is current.
                         main.postDelayed({
@@ -500,10 +519,10 @@ class LabActivity : ComponentActivity() {
                                     groupConfirmed && !labListenerExpired(SystemClock.elapsedRealtime(), a.authenticatedAt)
                                 if (!current()) return@recheck
                                 val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
-                                if (current() && share?.enabled == true && share.slot.toLong() == slot &&
+                                if (current() && share?.enabled == true && share.slot.toLong() == slot && share.seq.toLong() == sequence &&
                                     runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
-                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong())
-                                }
+                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong(), rechecked = true)
+                                } else if (current()) clearPeer()
                             }
                         }, delay)
                     }

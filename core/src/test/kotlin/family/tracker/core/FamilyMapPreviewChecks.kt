@@ -414,4 +414,13 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         val clear = feed.clearActivity().observe(report(3, 37), true, 530000)
         check(clear.history.isEmpty() && clear.alerts.isEmpty())
     }
+    test("clock skew recheck requires the same event and a short monotonic deadline") {
+        val first = PairedFeed().observe(report(0, 2), true, 1000)
+        val pending = RecheckFeed(first, 3, 16000)
+        check(pending.resume(4, 16000, 17000) == null)
+        check(pending.resume(3, 15999, 17000) == null)
+        check(pending.resume(3, 16000, 20000) == null)
+        val confirmed = checkNotNull(pending.resume(3, 16000, 17000))
+        check(confirmed.observe(report(1, 3), true, 17000).alerts.single().detail == "Home")
+    }
 }
