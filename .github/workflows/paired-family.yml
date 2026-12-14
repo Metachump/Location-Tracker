@@ -42,6 +42,7 @@ jobs:
           trap 'for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done' EXIT
           for port in 5554 5556; do
             echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name "Pair$port" --package 'system-images;android-35;google_apis;x86_64' --device pixel_6
+            sed -i -E 's/^hw.lcd.width *=.*/hw.lcd.width=540/; s/^hw.lcd.height *=.*/hw.lcd.height=960/; s/^hw.lcd.density *=.*/hw.lcd.density=240/' "$ANDROID_AVD_HOME/Pair$port.avd/config.ini"
             "$ANDROID_HOME/emulator/emulator" -avd "Pair$port" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -cores 2 -memory 1800 > "$RUNNER_TEMP/$port.log" 2>&1 &
             pids+=($!)
           done

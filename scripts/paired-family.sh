@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Invoked only inside the local demo Auth and Firestore emulator session.
 set -euo pipefail
+# Exercise the same demo rules before the phones start their short HTTP requests.
+node demo.mjs
 owner=emulator-5554
 guest=emulator-5556
 pkg=family.tracker.lab
@@ -21,6 +23,7 @@ relay() {
     if value=$(adb -s "$from" shell run-as "$pkg" cat "cache/$source" 2>/dev/null) &&
         [[ "$value" =~ ^[a-zA-Z0-9_-]{1,128}$ ]]; then
       printf '%s' "$value" | adb -s "$to" shell -T run-as "$pkg" tee "cache/$dest" >/dev/null
+      test "$(adb -s "$to" shell run-as "$pkg" cat "cache/$dest" | tr -d '\r')" = "$value"
       echo "Delivered $dest"
       return 0
     fi

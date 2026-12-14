@@ -30,10 +30,17 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
         }
         fun await(name: String, probe: (List<TextView>) -> Boolean) {
             stage = name
-            val until = SystemClock.elapsedRealtime() + 130_000
+            sendStatus(1, Bundle().apply { putString("stage", "$role: $name") })
+            val until = SystemClock.elapsedRealtime() + if (name == "invite") 170_000L else 130_000L
             while (SystemClock.elapsedRealtime() < until) {
                 var success = false
-                runOnMainSync { success = probe(views(root)) }
+                var rejected = false
+                runOnMainSync {
+                    val nodes = views(root)
+                    rejected = nodes.any { it.text.startsWith("Request rejected or unavailable") }
+                    success = probe(nodes)
+                }
+                if (rejected) error("request rejected")
                 if (success) return
                 SystemClock.sleep(400)
             }
