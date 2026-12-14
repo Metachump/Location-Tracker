@@ -1,5 +1,8 @@
 # Changelog
 
+## Combined expiry and outage validation
+- Reproduced the 129-byte inbound residual on both clients during a single 62-minute run. Both renewed without replay, resumed after explicit activation and signed out. Recorded the idle Firestore packet and reset sequence alongside all checkpoint differences.
+
 ## Inbound accounting
 - Added synchronized UID and Ethernet checkpoints, an uninterrupted control and an outage test before token expiry. Two short runs isolated a 181-byte difference when sharing resumed. The confirmation run observed an immediate reset on the idle Firestore connection. Combined expiry and outage attribution still needs a complete repeat.
 

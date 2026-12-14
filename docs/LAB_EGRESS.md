@@ -2,7 +2,25 @@
 
 ## Inbound accounting comparison
 
-**Finding.** An idle Firestore connection received a 181-byte packet just before a client reset when sharing resumed. That packet matches the entire increase in the inbound gap on each device. Combining it with the separate connected-renewal measurement accounts for the earlier 129-byte residual. The capture and UID counters cannot identify an individual dropped packet with certainty or determine what the packet contained.
+**Finding.** The combined run reproduced the 129-byte residual on both devices. After renewal the inbound gap was 28 bytes. During explicit sharing restart it grew by 181 bytes, the size of a packet on an idle demo Firestore connection immediately followed by a client reset. These aggregate measurements cannot prove which individual packet Android omitted, establish its contents or rule out other destinations.
+
+### Combined validation on 2026-12-13
+
+The 62-minute measured trial on fb9bca7 completed without timing interruptions. Two read-only Tracker35 clients had Location off. The plugged-in Windows host used a temporary system-awake request for the test process, released on exit. Neither power plan nor Android battery settings changed.
+
+Both clients showed live peer markers before the minute 51 outage. The maps cleared when the routes disappeared. UID totals and commit-attempt counts stayed flat through minute 61. After reconnection, the observers confirmed same-account renewal without forcing refresh. Neither map repopulated nor did commit attempts increase until sharing was explicitly enabled on each device. Both clients then showed current peer markers and signed out.
+
+All ten online markers per device matched stable UID readings. The table shows capture minus UID, in packets / bytes.
+
+| Boundary | 5554 inbound | 5556 inbound | Outbound on each |
+|---|---:|---:|---:|
+| 1–6, initial through minute 51 | 1 / 40 | 1 / 40 | 1 / 40 |
+| 7, route restored | 1 / 40 | 1 / 28 | 1 / 40 |
+| 8, renewal confirmed while paused | 1 / 28 | 1 / 28 | 1 / 40 |
+| 9, fresh peer markers | 2 / 209 | 2 / 209 | 2 / 80 |
+| 10, signed out | 2 / 209 | 2 / 209 | 2 / 80 |
+
+Between boundaries 8 and 9, each counter saw one 181-byte idle inbound packet from port 8080 and one immediately following outbound reset on that connection. Neither device had a full-size frame under the diagnostic filter. Final capture and UID received byte totals were 229907 and 229698 on 5554, 229919 and 229710 on 5556. Subtracting the previous two-packet estimate of 80 bytes from 209 leaves 129 on each client. The 12-byte shift during renewal remains an observation without a proven kernel-level cause.
 
 Use the paired setup below with a fresh pair for each trial. Start each Ethernet counter before installing the lab. Run one command for both clients. The longer variants need about 65 uninterrupted minutes and test actual token renewal. The shorter variants use normal Activity launch and do not assert renewal.
 
@@ -47,7 +65,7 @@ With both clients disconnected from minute 2 through minute 5, both inbound gaps
 
 In a second successful short run, the counter for immediate resets showed one idle inbound packet on each client from port 8080. Each was 181 bytes, occurred between the paused recovery checkpoint and the fresh live update, and was followed on that connection by an outbound TCP reset. Both clients passed the no-replay check, explicit restart and sign-out. The capture and UID byte totals at sign-out were 23050 and 22829 on 5554, 23105 and 22884 on 5556. The difference on both was again 221 bytes. The outbound difference was 80 bytes on both. No payload was inspected.
 
-The connected renewal gap (28 bytes) plus the post-outage change (181 bytes) equals the original 209-byte gap. Subtracting the earlier two-packet estimate (80 bytes) leaves 129 bytes. This is a reconstruction across independent controls. The original capture did not retain packet-level attribution. Attempts to repeat the full combined interval were interrupted by failed requests or host sleep. One interrupted short repeat also showed the idle packet and reset but timed out waiting for fresh peer updates. It is excluded from the two successful runs. The next check is a full measured combined run on an uninterrupted host. Do not use this model as evidence of exclusive demo routing.
+The connected renewal gap (28 bytes) plus the post-outage change (181 bytes) equals the original 209-byte gap. Subtracting the earlier two-packet estimate (80 bytes) leaves 129 bytes. This is a reconstruction across independent controls. The original capture did not retain packet-level attribution. Attempts to repeat the full combined interval were interrupted by failed requests or host sleep. One interrupted short repeat also showed the idle packet and reset but timed out waiting for fresh peer updates. It is excluded from the two successful runs. The subsequent successful combined run is documented above. Do not use this model as evidence of exclusive demo routing.
 
 In a separate ten-minute outage before token expiry, the difference on each device stayed at one packet and 40 bytes through the recovery checkpoint. Before disconnection the captured and UID byte totals were 15463 and 15423 on 5554, 15532 and 15492 on 5556. After recovery they were 16862 and 16822, 16860 and 16820 respectively. Both clients cleared and resumed after explicit re-enabling. A timing discontinuity invalidated the subsequent final interval. This is partial evidence only. Earlier attempts with a failed request before the planned outage, interrupted timing or unavailable UI snapshots are excluded from the comparison.
 
@@ -107,7 +125,7 @@ Both outage runs cleared the sender receipt without a route. After virtual Ether
 
 Forced renewal and the hour-long expiry phase both passed. After waiting the original lifetime plus five seconds, the normal SDK request returned a different token with later issuance and expiry. The authenticated invitation read passed. The client rejected a different account and rejected access after sign-out. This verifies token availability on demand, without establishing exactly when the SDK refreshed it. The expiry run used the same test logic before the environment check was shared with the accounting controls. The final test APK passed the forced phase again.
 
-Across the combined forced and expiry run, Ethernet counted 47 sent packets (17,041 bytes) and 41 received (15,886 bytes). Android's cumulative UID map reported 46 sent (17,001 bytes) and 40 received (15,870 bytes). This capture predates the full-frame counter. The 16-byte receive difference remains unresolved. The short lifecycle model should not be applied to this long run. Next test a live peer listener across expiry and reconnect with per-direction segmentation counts and complete accounting buckets.
+Across the combined forced and expiry run, Ethernet counted 47 sent packets (17,041 bytes) and 41 received (15,886 bytes). Android's cumulative UID map reported 46 sent (17,001 bytes) and 40 received (15,870 bytes). This capture predates the full-frame counter. The 16-byte receive difference remains unresolved. The short lifecycle model should not be applied to this long run. The paired foreground test above covers a separate live-listener scenario.
 
 ## Physical readiness
 
