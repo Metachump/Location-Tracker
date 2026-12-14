@@ -23,7 +23,7 @@ jobs:
           gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Exercise the offline preview on a disposable emulator
         run: |
-          set -euxo pipefail
+          set -euo pipefail
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           export ANDROID_USER_HOME="$RUNNER_TEMP/preview-user"
@@ -49,20 +49,12 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global "$scale" 0
           done
-          gradle --no-daemon :app:connectedDebugAndroidTest
+          adb install -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell cmd location set-location-enabled false
           test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
-      - name: Report individual test outcomes
-        if: always()
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          cases = [case for path in Path('app/build/outputs/androidTest-results/connected').rglob('TEST-*.xml')
-                   for case in ET.parse(path).iter('testcase')]
-          for case in cases:
-              print(case.get('name'), flush=True)
-              for failure in case:
-                  print((failure.text or '')[:2000])
-          if len(cases) < 5 or any(c.find('skipped') is not None for c in cases):
-              raise SystemExit('Expected all five preview tests to run')
-          PY
+          adb shell am instrument -w -r family.tracker.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$RUNNER_TEMP/results.txt"
+          test "$(adb shell cmd location is-location-enabled | tr -d '\r')" = false
+          grep -Fxq 'OK (5 tests)' "$RUNNER_TEMP/results.txt"
+          grep -Fxq 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/results.txt"
+          test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: 0$' "$RUNNER_TEMP/results.txt")" = 5
