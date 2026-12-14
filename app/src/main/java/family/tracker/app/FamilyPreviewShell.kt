@@ -7,6 +7,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -27,7 +30,11 @@ private val destinations = mapOf(
 
 @Composable
 internal fun FamilyPreviewShell(trackingScreen: @Composable () -> Unit, simulatorScreen: @Composable () -> Unit) {
-    val demo = remember { PlacesDemo() }
+    // Restore switches after rotation. Never serialize activity, samples or messages.
+    val demo = rememberSaveable(saver = listSaver<PlacesDemo, Boolean>(
+        save = { with(it.prefs) { listOf(sharing, history, arrivals, departures, battery) } },
+        restore = { PlacesDemo(DemoPreferences(it[0], it[1], it[2], it[3], it[4])) }
+    )) { PlacesDemo() }
     var page by rememberSaveable { mutableStateOf(FamilyPage.MAP) }
     val busy = TrackingUi.status.running || TrackingUi.status.starting
     val visible = page.visible(busy)
@@ -69,11 +76,21 @@ internal fun FamilyPreviewShell(trackingScreen: @Composable () -> Unit, simulato
             }
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (visible) {
+                    if (!demo.prefs.sharing && visible != FamilyPage.SETTINGS) {
+                        PreviewInformation("Sharing paused", "Fictional activity is hidden",
+                            "Resume the offline preview in Settings to start a new route.",
+                            "Open Settings") { page = FamilyPage.SETTINGS }
+                    } else when (visible) {
                         FamilyPage.MAP -> FamilyMapScreen(demo) { page = FamilyPage.MAP_TRACKING }
                         FamilyPage.PLACES -> PlacesPage(demo) { page = FamilyPage.PLACES_SIMULATOR }
-                        FamilyPage.HISTORY -> HistoryPage(demo) { page = FamilyPage.PLACES }
-                        FamilyPage.SETTINGS -> SettingsPage(
+                        FamilyPage.HISTORY -> if (demo.prefs.history) {
+                            HistoryPage(demo) { page = FamilyPage.PLACES }
+                        } else {
+                            PreviewInformation("Trip history", "History is off",
+                                "Enable trip history to record future fictional steps.",
+                                "Open Settings") { page = FamilyPage.SETTINGS }
+                        }
+                        FamilyPage.SETTINGS -> SettingsPage(demo,
                             onTracking = { page = FamilyPage.SETTINGS_TRACKING },
                             onSimulator = { page = FamilyPage.SIMULATOR }
                         )
@@ -130,8 +147,43 @@ private fun ActionCard(title: String, detail: String, action: String, onClick: (
 }
 
 @Composable
-private fun SettingsPage(onTracking: () -> Unit, onSimulator: () -> Unit) {
+private fun DemoSwitch(label: String, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = change)
+        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun SettingsPage(demo: PlacesDemo, onTracking: () -> Unit, onSimulator: () -> Unit) {
     Page("Settings") {
+        val prefs = demo.prefs
+        Text("Preview privacy", style = MaterialTheme.typography.titleLarge)
+        Text("These switches affect only fictional data. Pausing clears trips, crossings and alerts. Resume starts a new route.")
+        DemoSwitch("Fictional sharing", prefs.sharing) { demo.configure(prefs.copy(sharing = it)) }
+        DemoSwitch("Keep trip history and crossings", prefs.history) { demo.configure(prefs.copy(history = it)) }
+        Text("Turning off history clears trips and crossings. Alerts have separate controls.")
+        HorizontalDivider()
+        Text("Simulated alerts", style = MaterialTheme.typography.titleLarge)
+        Text("Alerts appear here only. Turning off a category removes its messages.")
+        DemoSwitch("Arrivals", prefs.arrivals) { demo.configure(prefs.copy(arrivals = it)) }
+        DemoSwitch("Departures", prefs.departures) { demo.configure(prefs.copy(departures = it)) }
+        DemoSwitch("Low battery at 15% or less", prefs.battery) { demo.configure(prefs.copy(battery = it)) }
+        val messages = demo.inbox.items
+        Text("Recent alerts · ${messages.size} of 12", style = MaterialTheme.typography.titleMedium)
+        if (messages.isEmpty()) Text("No alerts. Step through Places or select Person B at 12% battery on Map.")
+        for (notice in messages) {
+            val message = when (notice.type) {
+                DemoNoticeType.ARRIVAL -> "B arrived at ${notice.detail}"
+                DemoNoticeType.DEPARTURE -> "B left ${notice.detail}"
+                DemoNoticeType.BATTERY -> "B has ${notice.detail} battery left"
+            }
+            Text("${notice.seconds}s · $message")
+        }
+        TextButton(onClick = { demo.clearAlerts() }, enabled = messages.isNotEmpty()) { Text("Clear alerts") }
+        HorizontalDivider()
+        Text("Device and tools", style = MaterialTheme.typography.titleLarge)
         ActionCard(
             "Local tracking", "Review permissions and preferences for this phone. Collection starts only when you turn it on. Nothing is shared with another phone.",
             "Local tracking & preferences", onTracking
@@ -145,7 +197,27 @@ private fun SettingsPage(onTracking: () -> Unit, onSimulator: () -> Unit) {
     }
 }
 
-internal class PlacesDemo {
+internal class PlacesDemo(initial: DemoPreferences = DemoPreferences()) {
+    var prefs by mutableStateOf(initial)
+        private set
+    var inbox by mutableStateOf(DemoInbox())
+        private set
+
+    fun clearAlerts() { inbox = inbox.clear() }
+
+    fun configure(next: DemoPreferences) {
+        prefs = next
+        if (!next.sharing) {
+            clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+            lowBattery = false
+            clearHistory()
+            inbox = DemoInbox()
+        } else {
+            if (!next.history) clearHistory()
+            inbox = inbox.update(next, places, clock, clock, lowBattery)
+        }
+    }
+
     var places by mutableStateOf(defaultDemoPlaces())
         private set
     var events by mutableStateOf(emptyList<DemoCrossing>())
@@ -158,13 +230,22 @@ internal class PlacesDemo {
         events = emptyList()
     }
 
-    var lowBattery by mutableStateOf(false)
+    private var batteryExample by mutableStateOf(false)
+    var lowBattery: Boolean
+        get() = batteryExample
+        set(value) {
+            batteryExample = value
+            inbox = inbox.update(prefs, places, clock, clock, value)
+        }
     private var clock by mutableStateOf(PreviewPlayback(PreviewScenario.BOTH_CURRENT))
     var playback: PreviewPlayback
         get() = clock
         set(value) {
-            history = history.advance(places, clock, value)
+            if (!prefs.sharing) return
+            inbox = inbox.update(prefs, places, clock, value, lowBattery)
+            if (prefs.history) history = history.advance(places, clock, value)
             events = when {
+                !prefs.history -> emptyList()
                 value.scenario != clock.scenario || value.seconds < clock.seconds ||
                     value.currentPartnerPoint() == null -> emptyList()
                 value.lastSample != clock.lastSample -> (demoCrossings(places, clock, value) + events).take(8)
@@ -176,6 +257,7 @@ internal class PlacesDemo {
     fun edit(updated: List<DemoPlace>) {
         if (places == updated) return
         places = updated
+        clearAlerts()
         clearHistory()
     }
 }
@@ -202,12 +284,13 @@ private fun PlacesPage(demo: PlacesDemo, simulator: () -> Unit) {
             }, modifier = Modifier.weight(1f)) { Text("Restart route") }
         }
         Text("Simulated crossings", style = MaterialTheme.typography.titleMedium)
-        if (point == null) Text("No current sample for B. Restart the route to try crossings.")
+        if (!demo.prefs.history) Text("Crossing history is off in Settings.")
+        else if (point == null) Text("No current sample for B. Restart the route to try crossings.")
         else if (demo.events.isEmpty()) Text("Step through the route to see B enter or leave a place.")
         else demo.events.forEach { Text(it.description()) }
         HorizontalDivider()
         Text("Boundaries", style = MaterialTheme.typography.titleLarge)
-        Text("Stops run clockwise from the upper right. Editing a place clears crossings and trip history.")
+        Text("Stops run clockwise from the upper right. Editing a place clears crossings, trip history and alerts.")
         demo.places.forEachIndexed { index, place ->
             fun update(value: DemoPlace) {
                 demo.edit(demo.places.mapIndexed { i, old -> if (i == index) value else old })

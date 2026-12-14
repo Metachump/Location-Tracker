@@ -1,5 +1,8 @@
 # Changelog
 
+## Offline notification preferences
+- Added preview sharing and history switches, category filters, a 12-message simulated inbox and seven core checks. No Android notification, permission or service changes.
+
 ## Fictional trip history
 - Added session-only trip selection, route diagrams, observed visit durations and independent replay for B. Added seven core checks.
 
