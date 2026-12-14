@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Pixel local trial
+Build and test produces a separate non-debuggable pixel-local-trial artifact signed with the runner debug key. It opens consent and readiness checks directly. No Internet or background-location permission. The trial reports time to first accepted fused fix and whole-device charge changes in memory. Stop clears measurements. The family app keeps the normal preview entry point.
+
+See docs/PIXEL_LOCAL_TRIAL.md for installation, consent, stop tests and comparison on two physical Pixels. Five core tests, one additional Compose test and a trial launch check added. CI pending at submission. Physical permission, screen-off motion, notification stop, location accuracy and battery acceptance are outstanding. No real sharing is enabled.
+
 ## Firebase emulator dependency maintenance
 Both emulator workflows now install the same locked development tools and disable dependency installation scripts. Node 24 and Java 25 run Firebase CI. Android compilation stays on Java 17. The full npm audit runs on pushes, pull requests and a weekly schedule. Dependabot is configured for weekly npm proposals.
 

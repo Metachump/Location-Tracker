@@ -15,6 +15,7 @@ internal data class TrackingStatus(
     val activity: Activity = Activity.UNKNOWN,
     val mode: Mode = Mode.PAUSED,
     val cadence: Cadence? = null,
+    val trial: family.tracker.core.LocalTrialStats? = null,
     val battery: Int? = null,
     val charging: Boolean = false,
     val fixAccuracy: Double? = null,

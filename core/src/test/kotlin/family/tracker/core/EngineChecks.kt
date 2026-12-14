@@ -66,6 +66,7 @@ fun main() {
             tabs.drop(1).forEach { check(it.back(false) == FamilyPage.MAP) }
         }
     }
+    localTrialChecks(::test)
     localSessionChecks(::test)
     phase3Checks(::test)
     syntheticSyncChecks(::test)

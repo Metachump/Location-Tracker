@@ -17,12 +17,14 @@ import family.tracker.core.State
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val trial = BuildConfig.BUILD_TYPE == "pixelTrial"
+        if (trial) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         prepareTrackingChannel()
         setContent {
             val dark = androidx.compose.foundation.isSystemInDarkTheme()
             MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    FamilyPreviewShell(trackingScreen = { NativeTrackingScreen() }, simulatorScreen = { TrackingDemo() })
+                    if (trial) NativeTrackingScreen() else FamilyPreviewShell(trackingScreen = { NativeTrackingScreen() }, simulatorScreen = { TrackingDemo() })
                 }
             }
         }
