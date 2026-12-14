@@ -1,5 +1,8 @@
 # Changelog
 
+## Alexandria unplugged repeat · 2026-12-14
+- Recorded the second user-reported pair of charge and memory readings. Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. Repeat both orders on a second Pixel before selecting an archive.
+
 ## Offline Pixel benchmark repeat
 - Added a first-zoom option, checked Location before each cold start and rejected missing Android launch times. Both emulator orders and six reverse-order Pixel 11 Pro XL launches passed. Recorded timings and process memory. Unplugged repeats and second-device testing remain open.
 

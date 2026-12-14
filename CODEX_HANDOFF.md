@@ -8,16 +8,16 @@ Build a private, native Android alternative to the two-person location-sharing f
 
 ## Continue on another computer
 
-1. In VS Code, clone the private repository `https://github.com/Metachump/Location-Tracker.git` and open its root. PR #27 merged at `a4daa1b`. Until the benchmark review merges, run `git fetch origin` and `git switch codex/pixel-benchmark-repeat` to get the repeat measurements in `67d33e4` and this handoff. After merge, use an updated main.
+1. In VS Code, clone the private repository `https://github.com/Metachump/Location-Tracker.git` and open its root. PRs #27 and #28 have merged. Start from an updated main.
 2. Check `git status -sb` and `git log -5 --oneline`. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [CHANGELOG.md](CHANGELOG.md) and the relevant docs. Keep the original untracked `phase52.bundle` private and untouched.
 3. Use GitHub Actions for builds on a machine with only VS Code and Git. The Windows setup below is specific to the original computer. SDKs, emulator images, offline archives and local helpers do not transfer with Git.
 4. Check Build and test, Android synthetic emulator lab and Firebase emulator security for the current review commit. The user merges personally. After merge, update main with a fast-forward and start a new feature branch for the next phase.
 
 ## Next measurements
 
-With Location off, unplug the Pixel 11 Pro XL. Tap **Run 5-minute unplugged workload** with Alexandria 14 first, let the phone cool, then repeat with Alexandria 15. Keep brightness fixed and the app visible. Record charge delta in µAh and process memory (PSS) for each run, then restore the original Location setting. The earlier 15-first comparison reported 20,000 µAh for each archive.
+The user confirmed the Pixel 11 Pro XL repeat ran zoom 14 first, then zoom 15. Repeat both orders on a second Pixel before selecting an archive.
 
-Add the readings to the [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md) and update status and changelog. Repeat on a second Pixel before choosing a map. These workloads measure offline rendering only.
+Use the same benchmark APK and archives. With Location off and the phone unplugged, run the five-minute workload in both orders (14 then 15, and 15 then 14). Keep brightness fixed and the app visible, allow cooling between runs, and record order, charge delta and end-of-run PSS in the [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). Restore the original Location setting afterward.
 
 ## What works
 
@@ -27,7 +27,7 @@ Add the readings to the [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md) an
 | Synthetic backend | Local Firebase Auth and Firestore only. Pairing, one current receipt per publisher, idempotent retries, terminal revocation and atomic viewer challenges. See [receipt protocol](docs/SYNTHETIC_RECEIPT_EMULATOR.md). |
 | Android integration | PRs #18–22 added durable delivery, elapsed-time expiry, peer challenges, recovery messaging and network tests. The v3 journal saves challenge identity and version alongside capture timing, and reads v1/v2. See [Android test steps](docs/ANDROID_SYNTHETIC_RECEIPTS.md). |
 | Street maps | Offline MapLibre and reviewed public Alexandria zoom 14/15 extracts. PRs #23–24 added **Show Alexandria receipt map** for verified receipts on zoom 15. **Show live synthetic street map** still uses the earlier sharing stream. See [overlay procedure](docs/LIVE_SYNTHETIC_STREET_MAP.md). |
-| Physical tests | Both cold-start orders completed on a Pixel 11 Pro XL. The 14-first battery run and second phone remain pending. Do not infer tracking battery life from those runs. See [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
+| Physical tests | Both cold-start orders completed on a Pixel 11 Pro XL. Two unplugged pairs are recorded. Repeat both orders on a second Pixel before selecting an archive. Do not infer tracking battery life from those runs. See [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
 
 ## Verification by phase
 
