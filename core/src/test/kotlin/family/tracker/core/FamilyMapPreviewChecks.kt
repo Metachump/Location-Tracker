@@ -24,4 +24,31 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
     test("map preview hit test selects nearest member") { val m=view(); val v=PreviewViewport(); check(previewHitTest(m,v,.73,.48,.05)==PreviewMember.B && previewHitTest(m,v,.22,.22,.05)==PreviewMember.A) }
     test("map preview hit test never selects revoked marker") { check(previewHitTest(view(PreviewScenario.PAIRING_REVOKED),PreviewViewport(),.73,.48,.1)==null) }
     test("map preview hit test rejects offscreen markers") { val v=PreviewViewport.centered(.22,.22,.25); check(previewHitTest(listOf(view()[1]),v,1.0,1.0,10.0)==null) }
+    val locked = PreviewFocus(PreviewMember.B, true)
+    test("card selects current member without following") {
+        check(PreviewFocus().select(PreviewMember.B, view()) == PreviewFocus(PreviewMember.B))
+    }
+    test("switching member never transfers follow") {
+        check(locked.select(PreviewMember.A, view()) == PreviewFocus(PreviewMember.A))
+    }
+    test("recenter retains follow on current route") {
+        check(locked.select(PreviewMember.B, view(step = 1)) == locked)
+    }
+    test("stale sample stays inspectable and stops following") {
+        val stale = locked.resolve(view(now = 45))
+        check(stale == PreviewFocus(PreviewMember.B) && stale.resolve(view()) == stale)
+    }
+    test("expiration clears focus at the boundary") {
+        check(locked.resolve(view(now = 119)).member == PreviewMember.B)
+        check(locked.resolve(view(now = 120)) == PreviewFocus())
+    }
+    test("paused offline and revoked cards cannot be selected") {
+        for (scenario in listOf(PreviewScenario.PARTNER_PAUSED, PreviewScenario.PARTNER_OFFLINE, PreviewScenario.PAIRING_REVOKED)) {
+            check(locked.select(PreviewMember.B, view(scenario)) == PreviewFocus())
+        }
+    }
+    test("missing or ambiguous member clears focus") {
+        check(locked.resolve(emptyList()) == PreviewFocus())
+        check(locked.resolve(view() + view()) == PreviewFocus())
+    }
 }

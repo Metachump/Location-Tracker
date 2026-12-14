@@ -1,5 +1,8 @@
 # Changelog
 
+## Interactive family map
+- Added full-card recentering, matching marker initials, wide-screen member panel and current-only follow behavior. Added seven focus checks. All map data remains fictional.
+
 ## Adaptive family navigation
 - Added labeled vector icons, landscape navigation, destination restoration, contextual Back and offline actions for Places and History. Added six navigation policy checks. No change to the tracking service or permissions.
 

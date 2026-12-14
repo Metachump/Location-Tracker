@@ -1,11 +1,16 @@
 # Project status — 2026-12-14
 
+## Interactive map and member cards
+The offline preview uses separate scroll panes at 600 dp of available width. Select a visible fictional member from the card or marker. Follow is geographic and current-only. Switching members or dragging stops follow. Stale positions remain inspectable until expiry. Hidden members have no telemetry or center action.
+
+Acceptance: try both maps and both cards, follow B while advancing fictional samples, switch to A, check World and Fit visible, and advance to expiry. Verify paused, offline and revoked scenarios, large text and TalkBack on narrow and wide displays. Keep simulator Location off. Seven core checks added. CI pending at submission. Interactive validation and second Pixel benchmarks remain open. Next: freshness, accuracy and battery presentation.
+
 ## Adaptive family navigation
 The offline preview now uses Map, Places, History and Settings in that order. Narrow portrait layouts use a bottom bar and wide or landscape layouts use a scrollable rail. Only the destination is restored across recreation. The fictional scenario and camera may reset. Places links to the policy simulator and History links to Map. Neither stores personal data. Starting or running local tracking takes precedence over tab navigation.
 
 Acceptance check: rotate on each tab, verify the selected label and system theme, open the simulator from Places and Settings and use Back to return to each origin. Open local tracking from Map and Settings without starting collection and verify Back returns to the origin. Check large text and TalkBack labels. Do not enable Location on a simulator.
 
-Six navigation policy checks added. GitHub Actions build, core checks and lint pending at submission. Interactive Android checks and second Pixel benchmarking remain open. Next: map interaction and member cards.
+PR #30 merged after 180 core checks, Android build, lint and emulator workflows passed. Interactive checks remain open.
 
 ## Unplugged map comparison after PR #28
 Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. The user confirmed the Pixel 11 Pro XL repeat ran zoom 14 first, then zoom 15. Repeat both orders on a second Pixel before selecting an archive. See the [workload readings](docs/ALEXANDRIA_PIXEL_BENCHMARK.md#unplugged-workload).
