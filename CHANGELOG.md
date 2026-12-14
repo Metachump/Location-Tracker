@@ -1,5 +1,8 @@
 # Changelog
 
+## Fictional Places
+- Added editable Home and Work boundaries, one custom preset and simulated arrival and departure events shared with offline map playback. Added seven core checks.
+
 ## Animated offline movement
 - Interpolated fictional playback on both maps with synchronized geographic follow and simulated direction labels. Added four route checks.
 

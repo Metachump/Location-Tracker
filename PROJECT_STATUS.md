@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Fictional Places
+The map and Places share a session-only route. Leaving Map pauses playback. Home, Work and one optional custom preset use four fictional centers and radii of 5–35 grid units. Grid outlines show the configured boundaries. The latest eight B crossings use current sample endpoints only. Edits, scenario resets and lost freshness clear events. No OS geofences, notifications or persistence.
+
+Acceptance with Location off: restart and step four times. Expect Home departure, Work arrival, Work departure and Home arrival at 15, 30, 45 and 60 demo seconds. Add Park at stop 2 and widen Home to 30 to suppress its first departure. Check Map playback, grid rings, tab pause, stale recovery, revoked access, large text and TalkBack. Seven core checks added. CI pending at submission. Device validation remains open. Next: review the simulated event list on a phone.
+
 ## Animated fictional movement
 During playback B travels between preview points over 1.1 seconds. The geographic follow camera and both map hit targets use the displayed position. Sample times stay unchanged. Pause settles on the latest sample. Manual steps and recovery from stale data jump directly to the new point.
 
