@@ -1,5 +1,56 @@
 # Synthetic Android network audit
 
+## Inbound accounting comparison
+
+**Finding.** An idle Firestore connection received a 181-byte packet just before a client reset when sharing resumed. That packet matches the entire increase in the inbound gap on each device. Combining it with the separate connected-renewal measurement accounts for the earlier 129-byte residual. The capture and UID counters cannot identify an individual dropped packet with certainty or determine what the packet contained.
+
+Use the paired setup below with a fresh pair for each trial. Start each Ethernet counter before installing the lab. Run one command for both clients. The longer variants need about 65 uninterrupted minutes and test actual token renewal. The shorter variants use normal Activity launch and do not assert renewal.
+
+| Command | Treatment |
+|---|---|
+| `node scripts/test-paired-expiry.mjs --measure --connected` | Continuously connected through minute 62 |
+| `node scripts/test-paired-expiry.mjs --measure` | Offline from minute 51 to 61 |
+| `node scripts/test-paired-expiry.mjs --measure --before-expiry` | Offline from minute 2 to 5, final live check at minute 6 |
+| `node scripts/test-paired-expiry.mjs --measure --before-expiry --connected` | Short connected control |
+
+The test opens a temporary marker server on host loopback port 49321. Each online sample brackets one shell connection with two reads of the exact lab UID's cumulative counters. The measurement script prints the corresponding boundary on the outgoing SYN in capture order. The shell connection is outside the lab UID and both demo ports. Match stable online readings in order, separately on each AVD. Discard ambiguous intervals if the number of boundaries differs from the number of online samples or the UID totals changed across the marker. Offline readings have no Ethernet marker. The script uses monotonic elapsed time and checks guest uptime for interruptions. Discard runs affected by sleep or delayed checkpoints for timing comparisons.
+
+The flow table reports the last inbound and outbound phase and any trailing inbound data. Phase 0 precedes the first boundary. The idle table counts inbound packets at least 90 seconds after the last outbound packet on the same connection. The threshold is a diagnostic filter only. The reset counter requires an outbound reset as the very next packet on that connection. No contents, peer IDs or ephemeral ports are saved.
+
+The comparison measures the difference between received demo TCP traffic at the emulator interface and received traffic attributed to the lab UID by Android. The two counters have different scopes. Subtract the UID totals from the capture, then subtract 40 bytes per extra packet to compare with the earlier teardown control. This is a diagnostic estimate, not a packet-by-packet match.
+
+| Connected control | Capture packets / bytes | UID packets / bytes | Difference | Bytes beyond estimate |
+|---|---:|---:|---:|---:|
+| 5554 minute 51 | 978 / 219800 | 977 / 219760 | 1 / 40 | 0 |
+| 5556 minute 51 | 989 / 220250 | 988 / 220210 | 1 / 40 | 0 |
+| 5554 after renewal | 1181 / 265367 | 1180 / 265339 | 1 / 28 | −12 |
+| 5556 after renewal | 1190 / 265717 | 1189 / 265689 | 1 / 28 | −12 |
+| 5554 signed out | 1209 / 270864 | 1208 / 270836 | 1 / 28 | −12 |
+| 5556 signed out | 1218 / 271334 | 1217 / 271306 | 1 / 28 | −12 |
+
+Both uninterrupted clients retained a 40-byte difference from the first active readings through minutes 10, 20, 30, 40 and 51. Both renewed and displayed live peer updates through minute 62. Neither showed the earlier positive 129-byte excess. No inbound full-size frames were counted, so this experiment cannot attribute the 12-byte shift to a particular segmentation mechanism.
+
+### Three-minute outage before token expiry
+
+With both clients disconnected from minute 2 through minute 5, both inbound gaps stayed at one packet and 40 bytes through reconnect and the subsequent no-replay check. The Android UID counters stayed flat while offline. After explicitly resuming sharing, both gaps increased by one packet and 181 bytes. The difference persisted through sign-out. Each device had exactly one inbound packet after at least 90 seconds without an outbound packet on that connection. Both such packets were 181 bytes from the demo Firestore port.
+
+| Checkpoint | Capture packets / bytes | UID packets / bytes | Capture minus UID |
+|---|---:|---:|---:|
+| 5554 before outage | 79 / 15529 | 78 / 15489 | 1 / 40 |
+| 5556 before outage | 79 / 15532 | 78 / 15492 | 1 / 40 |
+| 5554 reconnected, paused | 91 / 16777 | 90 / 16737 | 1 / 40 |
+| 5556 reconnected, paused | 94 / 16891 | 93 / 16851 | 1 / 40 |
+| 5554 sharing again | 114 / 21680 | 112 / 21459 | 2 / 221 |
+| 5556 sharing again | 117 / 21792 | 115 / 21571 | 2 / 221 |
+| 5554 signed out | 123 / 22953 | 121 / 22732 | 2 / 221 |
+| 5556 signed out | 126 / 23185 | 124 / 22964 | 2 / 221 |
+
+In a second successful short run, the counter for immediate resets showed one idle inbound packet on each client from port 8080. Each was 181 bytes, occurred between the paused recovery checkpoint and the fresh live update, and was followed on that connection by an outbound TCP reset. Both clients passed the no-replay check, explicit restart and sign-out. The capture and UID byte totals at sign-out were 23050 and 22829 on 5554, 23105 and 22884 on 5556. The difference on both was again 221 bytes. The outbound difference was 80 bytes on both. No payload was inspected.
+
+The connected renewal gap (28 bytes) plus the post-outage change (181 bytes) equals the original 209-byte gap. Subtracting the earlier two-packet estimate (80 bytes) leaves 129 bytes. This is a reconstruction across independent controls. The original capture did not retain packet-level attribution. Attempts to repeat the full combined interval were interrupted by failed requests or host sleep. One interrupted short repeat also showed the idle packet and reset but timed out waiting for fresh peer updates. It is excluded from the two successful runs. The next check is a full measured combined run on an uninterrupted host. Do not use this model as evidence of exclusive demo routing.
+
+In a separate ten-minute outage before token expiry, the difference on each device stayed at one packet and 40 bytes through the recovery checkpoint. Before disconnection the captured and UID byte totals were 15463 and 15423 on 5554, 15532 and 15492 on 5556. After recovery they were 16862 and 16822, 16860 and 16820 respectively. Both clients cleared and resumed after explicit re-enabling. A timing discontinuity invalidated the subsequent final interval. This is partial evidence only. Earlier attempts with a failed request before the planned outage, interrupted timing or unavailable UI snapshots are excluded from the comparison.
+
 ## Paired foreground expiry
 
 On 2026-12-13 two fresh Tracker35 devices passed a 61-minute foreground test against local demo Auth and Firestore. The observer ran in each test APK and checked one-hour token lifetimes, unchanged account identity, different tokens, later issuance and expiry, and eventual sign-out. It did not force a refresh. The foreground lab used its existing controls and listeners. No real locations were available.
@@ -11,7 +62,7 @@ Both devices displayed current peer markers at startup and again before the minu
 | 5554 | 1020, 398325 / 1020, 227595 | 1022, 398405 / 1022, 227804 | 0 / 0 | 253 |
 | 5556 | 1030, 398674 / 1031, 228145 | 1032, 398742 / 1033, 228354 | 1 / 0 | 222 |
 
-Compared with the cumulative Android UID map, each capture had two extra packets in each direction. The 80 and 68 extra outbound bytes matched the earlier model. Both inbound differences were 209 bytes with no observed full inbound frame, leaving 129 bytes above the two-packet estimate. Other device frames were not attributed to the lab. Next take separate pre-outage, offline and recovery measurements and compare a time-matched connected control. These results do not establish exclusive demo routing.
+Compared with the cumulative Android UID map, each capture had two extra packets in each direction. The 80 and 68 extra outbound bytes matched the earlier model. Both inbound differences were 209 bytes with no observed full inbound frame, leaving 129 bytes above the two-packet estimate. See the inbound comparison above for follow-up measurements. Other device frames were not attributed to the lab.
 
 ### Reproduce the paired test
 

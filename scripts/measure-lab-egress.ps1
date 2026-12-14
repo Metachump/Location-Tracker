@@ -10,6 +10,7 @@ $pipe = [IO.Pipes.NamedPipeServerStream]::new($name, [IO.Pipes.PipeDirection]::I
     [IO.Pipes.PipeTransmissionMode]::Byte, $options)
 $counts = @{ txPackets=0; txBytes=0; rxPackets=0; rxBytes=0; auth=0; firestore=0; otherFrames=0 }
 $flows = @{}
+$checkpoints = 0
 try {
     $ready = $pipe.WaitForConnectionAsync()
     $arguments = "-avd Tracker35 -no-window -no-audio -no-snapshot -read-only -port $EmulatorPort -gpu swiftshader_indirect -tcpdump \\.\pipe\$name"
@@ -38,6 +39,13 @@ try {
             $dest = $frame[30..33] -join '.'
             if ($source -eq '10.0.2.15' -and $dest -eq '10.0.2.2') {
                 $port = 256 * [int]$frame[$tcp+2] + $frame[$tcp+3]
+                # A separate shell UID sends a loopback marker. Use packet order, since
+                # pipe buffering can delay delivery and the two clocks are independent.
+                if ($port -eq 49321 -and ($frame[$tcp+13] -band 18) -eq 2) {
+                    $checkpoints++
+                    "Boundary $checkpoints rx $($counts.rxPackets) $($counts.rxBytes) tx $($counts.txPackets) $($counts.txBytes)"
+                    continue
+                }
                 if ($port -eq 9099) { $counts.auth++ }
                 elseif ($port -eq 8080) { $counts.firestore++ }
                 else { continue }
@@ -56,12 +64,39 @@ try {
             # Correlate packets in memory only. Never print ephemeral ports or payloads.
             $key = "$port/$local"
             if (!$flows.ContainsKey($key)) {
-                $flows[$key] = @{ service=$port; tx=0; rx=0; txBytes=0; rxBytes=0; close=''; syn=0; txFull=0; rxFull=0 }
+                $flows[$key] = @{ service=$port; tx=0; rx=0; txBytes=0; rxBytes=0; close=''; syn=0;
+                    txFull=0; rxFull=0; lastTx=0; lastRx=0; tailPackets=0; tailBytes=0;
+                    idlePackets=0; idleBytes=0; sentAt=$null; pendingIdle=$false;
+                    resetAfterIdle=0; idlePhase=$null }
             }
             $flow = $flows[$key]
             $flow[$direction]++
             $flow[$direction + 'Bytes'] += $bytes
+            # Count inbound bytes after the last outbound packet on each connection.
+            # A trailing packet alone does not imply loss or a missing acknowledgement.
+            $seconds = [BitConverter]::ToUInt32($record,0)
             $flags = $frame[$tcp+13]
+            # Require adjacency on the same connection, not merely a later reset.
+            if ($flow.pendingIdle -and $direction -eq 'tx' -and ($flags -band 4)) {
+                $flow.resetAfterIdle++
+            }
+            $flow.pendingIdle = $false
+            if ($direction -eq 'tx') {
+                $flow.sentAt = $seconds
+                $flow.lastTx = $checkpoints
+                $flow.tailPackets = 0
+                $flow.tailBytes = 0
+            } else {
+                if ($null -ne $flow.sentAt -and $seconds -ge $flow.sentAt + 90) {
+                    $flow.idlePackets++
+                    $flow.idleBytes += $bytes
+                    $flow.pendingIdle = $true
+                    $flow.idlePhase = $checkpoints
+                }
+                $flow.lastRx = $checkpoints
+                $flow.tailPackets++
+                $flow.tailBytes += $bytes
+            }
             # Test the Android segmentation estimate against observed full frames.
             if ($bytes -eq 1500 -and $tcp -eq 34 -and ($frame[$tcp+12] -shr 4) -eq 5) {
                 $flow[$direction + 'Full']++
@@ -77,6 +112,12 @@ try {
         } finally { $frame.Clear() }
     }
     [pscustomobject]$counts
+    if ($checkpoints) {
+        $flows.Values | ForEach-Object { [pscustomobject]$_ } |
+            Format-Table service,rx,lastTx,lastRx,tailPackets,tailBytes
+        $flows.Values | Where-Object idlePackets | ForEach-Object { [pscustomobject]$_ } |
+            Format-Table service,rx,idlePhase,idlePackets,idleBytes,resetAfterIdle
+    }
     $flows.Values | ForEach-Object { [pscustomobject]$_ } |
         Format-Table service,syn,tx,txBytes,rx,rxBytes,txFull,rxFull,close -Wrap
     if (!$counts.auth -or !$counts.firestore -or !$counts.rxPackets) { throw 'Demo traffic coverage incomplete' }

@@ -1,5 +1,10 @@
 # Project status — 2026-12-13
 
+## Inbound accounting after PR #25
+Verified merge 6166725. A 62-minute connected two-client control and two short paired outages passed with Location off. The connected inbound difference fell from 40 to 28 bytes across renewal. Restarting sharing after an outage added 181 bytes on each device. A matching idle Firestore packet immediately preceded a client reset. Together these separate observations account for the earlier 209-byte difference, including the 129 bytes beyond the teardown estimate. See [measurements](docs/LAB_EGRESS.md#inbound-accounting-comparison).
+
+Node syntax, 27 offline Node tests and Git whitespace checks passed. No Android code changed. Used the existing debug APKs. Gradle, full Firebase regression, hosted CI and physical tests were not rerun. Failed requests and host sleep prevented a complete new combined run. One interrupted short run timed out on peer updates. Repeat the measured combined trial on an uninterrupted host before treating the reconstruction as confirmed. No claim of exclusive routing. All disposable services stopped.
+
 ## Paired foreground expiry and recovery
 Both read-only Tracker35 clients showed live peer markers before losing virtual Ethernet at minute 51. Both stayed clear past minute 61 and renewed the same accounts after reconnect without a forced refresh. No automatic replay was observed. Explicit re-enabling restored current markers on both devices and both signed out. Location stayed off. The first attempt stopped after a missing UI snapshot. Bounded snapshot retries passed on a fresh pair. Both AVDs and the demo services were stopped.
 
