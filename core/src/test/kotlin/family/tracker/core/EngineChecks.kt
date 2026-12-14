@@ -45,6 +45,27 @@ fun main() {
     test("responsive preset") { check(TrackingEngine(Config.responsive()).step(State(),input(0,Activity.DRIVING)).cadence.uploadSec==5L) }
     test("invalid settings rejected") { check(runCatching{Config(drivingSec=0)}.isFailure) }
     test("distance sanity") { check(distanceMeters(fix(0),fix(0,0.001)) in 110.0..112.0) }
+    with(FamilyPage) {
+        test("family tab order") {
+            check(tabs == listOf(FamilyPage.MAP, FamilyPage.PLACES, FamilyPage.HISTORY, FamilyPage.SETTINGS))
+        }
+        test("busy tracking always takes precedence") {
+            FamilyPage.entries.forEach { check(it.visible(true).isTracking && it.back(true) == null) }
+        }
+        test("idle pages restore without redirect") {
+            FamilyPage.entries.forEach { check(FamilyPage.valueOf(it.name).visible(false) == it) }
+        }
+        test("places simulator returns to places") { check(FamilyPage.PLACES_SIMULATOR.back(false) == FamilyPage.PLACES) }
+        test("settings tools return to settings") {
+            check(FamilyPage.SIMULATOR.back(false) == FamilyPage.SETTINGS)
+            check(FamilyPage.SETTINGS_TRACKING.back(false) == FamilyPage.SETTINGS)
+        }
+        test("map tracking returns to map and root delegates Back") {
+            check(FamilyPage.MAP_TRACKING.back(false) == FamilyPage.MAP)
+            check(FamilyPage.MAP.back(false) == null)
+            tabs.drop(1).forEach { check(it.back(false) == FamilyPage.MAP) }
+        }
+    }
     localSessionChecks(::test)
     phase3Checks(::test)
     syntheticSyncChecks(::test)
