@@ -1,5 +1,8 @@
 # Changelog
 
+## Animated offline movement
+- Interpolated fictional playback on both maps with synchronized geographic follow and simulated direction labels. Added four route checks.
+
 ## Fictional route playback
 - Added foreground Play, Pause and Reset controls for B, automatic demo aging and six clock checks. No tracking or network changes.
 

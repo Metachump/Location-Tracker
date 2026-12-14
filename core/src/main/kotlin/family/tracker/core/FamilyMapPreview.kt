@@ -137,7 +137,8 @@ data class PreviewPlayback(
     val seconds: Long = if (scenario == PreviewScenario.PARTNER_STALE) 60L else 0L,
     val lastSample: Long = 0L,
     val step: Int = 0,
-    val playing: Boolean = false
+    val playing: Boolean = false,
+    val transitionFrom: Int? = null
 ) {
     val finished get() = seconds >= 3600L
     val canMove get() = !finished && (scenario == PreviewScenario.BOTH_CURRENT ||
@@ -146,12 +147,41 @@ data class PreviewPlayback(
     fun toggle() = copy(playing = canMove && !playing)
     fun pause() = copy(playing = false)
     fun tick() = if (playing) nextSample() else this
-    fun ageOnly() = if (playing) this else copy(seconds = minOf(3600L, seconds + 30L))
+    fun ageOnly() = if (playing || finished) this else copy(transitionFrom = null, seconds = minOf(3600L, seconds + 30L))
 
     fun nextSample(): PreviewPlayback {
         if (!canMove) return pause()
         val next = minOf(seconds + 15L, 3600L)
         return copy(seconds = next, lastSample = next, step = (step + 1) % fictionalRoute.size,
-            playing = playing && next < 3600L)
+            playing = playing && next < 3600L,
+            transitionFrom = step.takeIf { seconds - lastSample < PreviewMotion.WALKING.staleAfterSec() })
     }
+}
+
+/** Display only. Never extrapolate or reconstruct a missing sample. */
+data class RouteFrame(val point: PreviewPoint, val direction: String)
+
+fun PreviewPlayback.routeFrame(row: PreviewPresentation, progress: Float): RouteFrame? {
+    val from = transitionFrom ?: return null
+    if (row.member != PreviewMember.B || row.freshness != PreviewFreshness.CURRENT ||
+        scenario !in listOf(PreviewScenario.BOTH_CURRENT, PreviewScenario.PARTNER_WALKING) ||
+        !progress.isFinite() || seconds != lastSample) return null
+    val sample = row.sample ?: return null
+    val start = fictionalRoute.getOrNull(from) ?: return null
+    val end = sample.point
+    if (sample.capturedSec != lastSample || end != fictionalRoute.getOrNull(step) ||
+        step != (from + 1) % fictionalRoute.size) return null
+    val t = progress.coerceIn(0f, 1f).toDouble()
+    val point = when (t) {
+        0.0 -> start
+        1.0 -> end
+        else -> PreviewPoint(start.x + (end.x - start.x) * t, start.y + (end.y - start.y) * t)
+    }
+    val direction = when {
+        end.y > start.y -> "south"
+        end.y < start.y -> "north"
+        end.x > start.x -> "east"
+        else -> "west"
+    }
+    return RouteFrame(point, direction)
 }

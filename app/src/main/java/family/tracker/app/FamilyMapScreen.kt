@@ -74,7 +74,22 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     }
     var focus by remember { mutableStateOf(PreviewFocus()) }
     var viewport by remember { mutableStateOf(PreviewViewport()) }
-    val members = previewMembers(scenario, playback.lastSample, playback.step, lowBatteryDemo).map { previewPresentation(it, now) }
+    val samples = previewMembers(scenario, playback.lastSample, playback.step, lowBatteryDemo).map { previewPresentation(it, now) }
+    val partner = samples.first { it.member == PreviewMember.B }
+    val progress = remember(playback.lastSample, scenario, playback.transitionFrom) {
+        androidx.compose.animation.core.Animatable(if (playback.transitionFrom == null) 1f else 0f)
+    }
+    LaunchedEffect(progress, playback.playing) {
+        if (progress.value < 1f) {
+            if (playback.playing) progress.animateTo(1f, androidx.compose.animation.core.tween(1100))
+            else progress.snapTo(1f)
+        }
+    }
+    val frame = playback.routeFrame(partner, if (playback.playing) progress.value else 1f)
+    val members = samples.map { row ->
+        if (row.member == PreviewMember.B && frame != null)
+            row.copy(sample = row.sample?.copy(point = frame.point)) else row
+    }
     var geographic by remember { mutableStateOf(true) }
     val markers = syntheticGeoMarkers(members)
     var geoCamera by remember { mutableStateOf(GeoCamera.fit(markers)) }
@@ -108,9 +123,10 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             viewport = PreviewViewport.fit(members)
         }
     }
-    LaunchedEffect(markers, selected, follow) {
-        if(follow) markers.firstOrNull { it.member==selected }?.let { geoCamera=GeoCamera.center(it.point,geoCamera.span) }
-    }
+    val camera = markers.firstOrNull { follow && it.member == selected }?.let {
+        GeoCamera.center(it.point, geoCamera.span)
+    } ?: geoCamera
+    SideEffect { if (follow && geoCamera != camera) geoCamera = camera }
     val mapContent: @Composable ColumnScope.() -> Unit = {
         Text("Family map", style = MaterialTheme.typography.headlineMedium)
         Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -141,13 +157,13 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             else OutlinedButton(onClick={geographic=false;focus=PreviewFocus();viewport=PreviewViewport.fit(members)},modifier=Modifier.weight(1f)) { Text("Fictional grid") }
         }
         if(geographic) {
-            GeographicMapCanvas(markers,geoCamera,selected,::select) { x,y,px,py,z ->
-                focus=PreviewFocus(selected); geoCamera=geoCamera.gesture(x,y,px,py,z)
+            GeographicMapCanvas(markers,camera,selected,::select) { x,y,px,py,z ->
+                focus=PreviewFocus(selected); geoCamera=camera.gesture(x,y,px,py,z)
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick={focus=PreviewFocus();geoCamera=GeoCamera.fit(markers)},modifier=Modifier.weight(2f)) { Text("Fit visible") }
-                OutlinedButton(onClick={geoCamera=geoCamera.gesture(.5,.5,0.0,0.0,1.6)},enabled=geoCamera.span>GeoCamera.MIN_SPAN,modifier=Modifier.weight(1f)) { Text("+") }
-                OutlinedButton(onClick={geoCamera=geoCamera.gesture(.5,.5,0.0,0.0,1/1.6)},enabled=geoCamera.span<1.0,modifier=Modifier.weight(1f)) { Text("−") }
+                OutlinedButton(onClick={geoCamera=camera.gesture(.5,.5,0.0,0.0,1.6)},enabled=geoCamera.span>GeoCamera.MIN_SPAN,modifier=Modifier.weight(1f)) { Text("+") }
+                OutlinedButton(onClick={geoCamera=camera.gesture(.5,.5,0.0,0.0,1/1.6)},enabled=geoCamera.span<1.0,modifier=Modifier.weight(1f)) { Text("−") }
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick={focus=PreviewFocus();geoCamera=GeoCamera()},modifier=Modifier.weight(1f)) { Text("World") }
@@ -162,6 +178,10 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
                 OutlinedButton(onClick = { viewport=viewport.zoom(1.35) }, enabled=viewport.span<1.0, modifier=Modifier.weight(1f)) { Text("−") }
             }
             Text("Select a member to center the fictional grid. Rings represent fictional accuracy, not meters.", style = MaterialTheme.typography.bodySmall)
+        }
+        if (frame != null) {
+            val action = if (playback.playing && progress.value < 1f) "Moving" else "Last step"
+            Text("Person B · $action ${frame.direction} · Simulated", style = MaterialTheme.typography.labelLarge)
         }
         selected?.let { person ->
             val row = members.first { it.member == person }
@@ -314,9 +334,11 @@ private fun PreviewMapCanvas(members: List<PreviewPresentation>, viewport: Previ
     val road=if(dark) Color(0xFF65736E) else Color.White
     val water=if(dark) Color(0xFF315C71) else Color(0xFFB5D8EA)
     val description = members.joinToString(". ",prefix="Fictional map. ") { "${it.member.label()}: ${it.freshness.label()}" }
-    Canvas(Modifier.previewMapSize().semantics { contentDescription=description }.pointerInput(members,viewport) {
+    val currentMembers by rememberUpdatedState(members)
+    val currentSelect by rememberUpdatedState(onSelect)
+    Canvas(Modifier.previewMapSize().semantics { contentDescription=description }.pointerInput(viewport) {
         detectTapGestures { tap ->
-            if(size.width>0 && size.height>0) previewHitTest(members,viewport,tap.x.toDouble()/size.width,tap.y.toDouble()/size.height, (26.dp.toPx()/size.width).toDouble())?.let(onSelect)
+            if(size.width>0 && size.height>0) previewHitTest(currentMembers,viewport,tap.x.toDouble()/size.width,tap.y.toDouble()/size.height, (26.dp.toPx()/size.width).toDouble())?.let(currentSelect)
         }
     }) {
         fun point(x:Double,y:Double):Offset {

@@ -123,12 +123,48 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
     test("manual aging does not move or refresh B") {
         val moving = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle().tick()
         check(moving.ageOnly() == moving)
-        check(moving.pause().ageOnly() == moving.copy(seconds = 45L, playing = false))
+        check(moving.pause().ageOnly() == moving.copy(seconds = 45L, playing = false, transitionFrom = null))
     }
     test("automatic playback stops at the demo limit") {
         var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle()
         repeat(240) { clock = clock.tick() }
         check(clock.finished && !clock.playing && clock.seconds == 3600L)
         check(clock.toggle().tick().nextSample().ageOnly() == clock)
+    }
+    fun partnerAt(clock: PreviewPlayback) = previewPresentation(
+        previewMembers(clock.scenario, clock.lastSample, clock.step)[1], clock.seconds)
+    test("route frame clamps endpoints and interpolates without changing the sample") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).nextSample()
+        val row = partnerAt(clock)
+        check(clock.routeFrame(row, -1f)?.point == PreviewPoint(.73, .48))
+        check(clock.routeFrame(row, .5f)?.point == PreviewPoint(.73, .62))
+        check(clock.routeFrame(row, 2f)?.point == row.sample?.point)
+        check(row.sample?.point == PreviewPoint(.73, .76))
+        check(clock.routeFrame(row, Float.NaN) == null)
+    }
+    test("route direction follows all four legs including wraparound") {
+        var clock = PreviewPlayback(PreviewScenario.PARTNER_WALKING)
+        for (direction in listOf("south", "west", "north", "east")) {
+            clock = clock.nextSample()
+            check(clock.routeFrame(partnerAt(clock), .5f)?.direction == direction)
+        }
+    }
+    test("hidden, unrelated and outdated samples have no route frame") {
+        val clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).nextSample()
+        val row = partnerAt(clock)
+        for (state in PreviewFreshness.entries.filter { it != PreviewFreshness.CURRENT }) {
+            check(clock.routeFrame(row.copy(freshness = state), .5f) == null)
+        }
+        check(clock.routeFrame(row.copy(sample = null), .5f) == null)
+        check(clock.routeFrame(row.copy(member = PreviewMember.A), .5f) == null)
+        check(clock.nextSample().routeFrame(row, .5f) == null)
+    }
+    test("reset, aging and stale recovery never replay a prior leg") {
+        val reset = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        val aged = reset.nextSample().ageOnly()
+        val recovered = aged.ageOnly().nextSample()
+        for (clock in listOf(reset, aged, recovered)) {
+            check(clock.routeFrame(partnerAt(clock), 0f) == null)
+        }
     }
 }
