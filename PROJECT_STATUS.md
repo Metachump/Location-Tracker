@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Offline route playback
+Play route steps B every 2 seconds in Both current and Partner walking. Each step adds 15 demo seconds. A stays at its original sample. Pause freezes the clock. Reset restores the chosen scenario and battery example. The preview pauses on app backgrounding and stops at 3600 demo seconds.
+
+Acceptance with simulator Location off: follow B on the geographic map, play through eight steps and verify A turns stale at 90 demo seconds and disappears at 120. Check the grid, pause, manual steps, reset and returning from Home without catch-up. Confirm paused, offline, revoked and stale scenarios disable Play. Six core checks added. CI pending at submission. Device walkthrough and second Pixel measurements remain open.
+
 ## Offline member indicators
 Each fictional card shows its freshness, age and next transition in manual demo time. Geographic accuracy uses the same simulated radius as the marker. The grid has no meter scale. Battery and motion refer to sample capture. The 15% low-battery label is visual only and does not change tracking policy.
 

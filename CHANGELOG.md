@@ -1,5 +1,8 @@
 # Changelog
 
+## Fictional route playback
+- Added foreground Play, Pause and Reset controls for B, automatic demo aging and six clock checks. No tracking or network changes.
+
 ## Offline member indicators
 - Added freshness badges, manual-time countdowns, geographic accuracy radii and battery gauges with a fictional low-battery scenario. Hidden readings stay suppressed. Added eight policy checks.
 
