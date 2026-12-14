@@ -72,11 +72,7 @@ internal fun FamilyPreviewShell(trackingScreen: @Composable () -> Unit, simulato
                     when (visible) {
                         FamilyPage.MAP -> FamilyMapScreen(demo) { page = FamilyPage.MAP_TRACKING }
                         FamilyPage.PLACES -> PlacesPage(demo) { page = FamilyPage.PLACES_SIMULATOR }
-                        FamilyPage.HISTORY -> PreviewInformation(
-                            "Location history", "No trips recorded",
-                            "This preview saves no routes or location history. Explore fictional movement on the map.",
-                            "View family map"
-                        ) { page = FamilyPage.MAP }
+                        FamilyPage.HISTORY -> HistoryPage(demo) { page = FamilyPage.PLACES }
                         FamilyPage.SETTINGS -> SettingsPage(
                             onTracking = { page = FamilyPage.SETTINGS_TRACKING },
                             onSimulator = { page = FamilyPage.SIMULATOR }
@@ -102,7 +98,7 @@ internal fun FamilyPreviewShell(trackingScreen: @Composable () -> Unit, simulato
 }
 
 @Composable
-private fun Page(title: String, body: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, body: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -116,7 +112,7 @@ private fun Page(title: String, body: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun PreviewInformation(title: String, heading: String, detail: String, action: String, onClick: () -> Unit) {
+internal fun PreviewInformation(title: String, heading: String, detail: String, action: String, onClick: () -> Unit) {
     Page(title) {
         ActionCard(heading, detail, action, onClick)
     }
@@ -154,11 +150,20 @@ internal class PlacesDemo {
         private set
     var events by mutableStateOf(emptyList<DemoCrossing>())
         private set
+    var history by mutableStateOf(DemoHistory())
+        private set
+
+    fun clearHistory() {
+        history = DemoHistory()
+        events = emptyList()
+    }
+
     var lowBattery by mutableStateOf(false)
     private var clock by mutableStateOf(PreviewPlayback(PreviewScenario.BOTH_CURRENT))
     var playback: PreviewPlayback
         get() = clock
         set(value) {
+            history = history.advance(places, clock, value)
             events = when {
                 value.scenario != clock.scenario || value.seconds < clock.seconds ||
                     value.currentPartnerPoint() == null -> emptyList()
@@ -171,7 +176,7 @@ internal class PlacesDemo {
     fun edit(updated: List<DemoPlace>) {
         if (places == updated) return
         places = updated
-        events = emptyList()
+        clearHistory()
     }
 }
 
@@ -202,7 +207,7 @@ private fun PlacesPage(demo: PlacesDemo, simulator: () -> Unit) {
         else demo.events.forEach { Text(it.description()) }
         HorizontalDivider()
         Text("Boundaries", style = MaterialTheme.typography.titleLarge)
-        Text("Stops run clockwise from the upper right. Editing a place clears simulated crossings.")
+        Text("Stops run clockwise from the upper right. Editing a place clears crossings and trip history.")
         demo.places.forEachIndexed { index, place ->
             fun update(value: DemoPlace) {
                 demo.edit(demo.places.mapIndexed { i, old -> if (i == index) value else old })
