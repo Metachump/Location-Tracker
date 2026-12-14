@@ -23,12 +23,15 @@ jobs:
           gradle --no-daemon :emulatorlab:assembleDebug :emulatorlab:assembleDebugAndroidTest
       - uses: actions/setup-node@v5
         with:
-          node-version: '22'
+          node-version: '24'
           package-manager-cache: false
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
+      - name: Install locked Firebase CLI
+        working-directory: firebase
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Exchange fictional reports on two disposable phones
         run: |
           set -euo pipefail
@@ -60,4 +63,4 @@ jobs:
             adb -s "$serial" install -t emulatorlab/build/outputs/apk/androidTest/debug/emulatorlab-debug-androidTest.apk
           done
           cd firebase
-          npx --yes firebase-tools@15.4.0 emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json "bash ../scripts/paired-family.sh"
+          npm run paired
