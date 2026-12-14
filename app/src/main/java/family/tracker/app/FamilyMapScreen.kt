@@ -52,40 +52,41 @@ private fun PreviewMotion.label() = when(this) {
 }
 
 @Composable
-internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
-    var playback by remember { mutableStateOf(PreviewPlayback(PreviewScenario.BOTH_CURRENT)) }
-    var lowBatteryDemo by remember { mutableStateOf(false) }
-    val scenario = playback.scenario
-    val now = playback.seconds
+internal fun FamilyMapScreen(demo: PlacesDemo, onOpenTracking: () -> Unit) {
+    DisposableEffect(demo) {
+        onDispose { demo.playback = demo.playback.pause() }
+    }
+    val scenario = demo.playback.scenario
+    val now = demo.playback.seconds
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) playback = playback.pause()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) demo.playback = demo.playback.pause()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(playback.playing, lifecycle) {
-        while (playback.playing) {
+    LaunchedEffect(demo.playback.playing, lifecycle) {
+        while (demo.playback.playing) {
             kotlinx.coroutines.delay(2000L)
-            playback = if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED)
-                playback.tick() else playback.pause()
+            demo.playback = if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED)
+                demo.playback.tick() else demo.playback.pause()
         }
     }
     var focus by remember { mutableStateOf(PreviewFocus()) }
     var viewport by remember { mutableStateOf(PreviewViewport()) }
-    val samples = previewMembers(scenario, playback.lastSample, playback.step, lowBatteryDemo).map { previewPresentation(it, now) }
+    val samples = previewMembers(scenario, demo.playback.lastSample, demo.playback.step, demo.lowBattery).map { previewPresentation(it, now) }
     val partner = samples.first { it.member == PreviewMember.B }
-    val progress = remember(playback.lastSample, scenario, playback.transitionFrom) {
-        androidx.compose.animation.core.Animatable(if (playback.transitionFrom == null) 1f else 0f)
+    val progress = remember(demo.playback.lastSample, scenario, demo.playback.transitionFrom) {
+        androidx.compose.animation.core.Animatable(if (demo.playback.transitionFrom == null) 1f else 0f)
     }
-    LaunchedEffect(progress, playback.playing) {
+    LaunchedEffect(progress, demo.playback.playing) {
         if (progress.value < 1f) {
-            if (playback.playing) progress.animateTo(1f, androidx.compose.animation.core.tween(1100))
+            if (demo.playback.playing) progress.animateTo(1f, androidx.compose.animation.core.tween(1100))
             else progress.snapTo(1f)
         }
     }
-    val frame = playback.routeFrame(partner, if (playback.playing) progress.value else 1f)
+    val frame = demo.playback.routeFrame(partner, if (demo.playback.playing) progress.value else 1f)
     val members = samples.map { row ->
         if (row.member == PreviewMember.B && frame != null)
             row.copy(sample = row.sample?.copy(point = frame.point)) else row
@@ -100,10 +101,10 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
     val scope = rememberCoroutineScope()
     fun showMap() { scope.launch { mapScroll.animateScrollTo(0) } }
     fun choose(value: PreviewScenario) {
-        lowBatteryDemo = false
-        playback = PreviewPlayback(value)
+        demo.lowBattery = false
+        demo.playback = PreviewPlayback(value)
         focus = PreviewFocus(); viewport = PreviewViewport()
-        geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,playback.seconds) }))
+        geoCamera = GeoCamera.fit(syntheticGeoMarkers(previewMembers(value,0,0).map { previewPresentation(it,demo.playback.seconds) }))
     }
     fun select(member: PreviewMember) {
         val next = resolved.select(member, members)
@@ -133,17 +134,17 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             Text("OFFLINE PREVIEW · Fictional member locations. No connected account or live GPS.", Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { playback = playback.toggle() }, enabled = playback.canMove,
-                modifier = Modifier.weight(1f)) { Text(if (playback.playing) "Pause" else "Play route") }
+            Button(onClick = { demo.playback = demo.playback.toggle() }, enabled = demo.playback.canMove,
+                modifier = Modifier.weight(1f)) { Text(if (demo.playback.playing) "Pause" else "Play route") }
             OutlinedButton(onClick = {
-                val battery = lowBatteryDemo
+                val battery = demo.lowBattery
                 choose(scenario)
-                lowBatteryDemo = battery
+                demo.lowBattery = battery
             }, modifier = Modifier.weight(1f)) { Text("Reset") }
         }
         Text(when {
-            playback.finished -> "Demo complete. Reset to replay."
-            !playback.canMove -> "Choose Both current or Partner walking to play a route."
+            demo.playback.finished -> "Demo complete. Reset to replay."
+            !demo.playback.canMove -> "Choose Both current or Partner walking to play a route."
             else -> "Person B moves every 2 seconds. Each step advances demo time by 15 seconds."
         }, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -171,7 +172,7 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             }
             Text("Drag or pinch the map. Select a member to inspect its simulated meter-based accuracy ring; tiny rings may be invisible at overview scale.",style=MaterialTheme.typography.bodySmall)
         } else {
-            PreviewMapCanvas(members, viewport, selected, onSelect = ::select)
+            PreviewMapCanvas(members, viewport, selected, onSelect = ::select, places = demo.places)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { focus=PreviewFocus(); viewport=PreviewViewport.fit(members) }, modifier=Modifier.weight(2f)) { Text("Fit visible") }
                 OutlinedButton(onClick = { viewport=viewport.zoom(0.75) }, enabled=viewport.span>.25, modifier=Modifier.weight(1f)) { Text("+") }
@@ -180,8 +181,11 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
             Text("Select a member to center the fictional grid. Rings represent fictional accuracy, not meters.", style = MaterialTheme.typography.bodySmall)
         }
         if (frame != null) {
-            val action = if (playback.playing && progress.value < 1f) "Moving" else "Last step"
+            val action = if (demo.playback.playing && progress.value < 1f) "Moving" else "Last step"
             Text("Person B · $action ${frame.direction} · Simulated", style = MaterialTheme.typography.labelLarge)
+        }
+        demo.events.firstOrNull()?.let {
+            Text("Simulated · " + it.description(), style = MaterialTheme.typography.labelLarge)
         }
         selected?.let { person ->
             val row = members.first { it.member == person }
@@ -203,23 +207,23 @@ internal fun FamilyMapScreen(onOpenTracking: () -> Unit) {
         for (pair in PreviewScenario.entries.chunked(2)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 for (value in pair) {
-                    if (scenario==value && !lowBatteryDemo) Button(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
+                    if (scenario==value && !demo.lowBattery) Button(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
                     else OutlinedButton(onClick={choose(value)},modifier=Modifier.weight(1f)) { Text(value.label(),style=MaterialTheme.typography.labelMedium) }
                 }
             }
         }
         FilterChip(
-            selected = lowBatteryDemo,
+            selected = demo.lowBattery,
             onClick = {
-                val enable = !lowBatteryDemo
+                val enable = !demo.lowBattery
                 choose(PreviewScenario.BOTH_CURRENT)
-                lowBatteryDemo = enable
+                demo.lowBattery = enable
             },
             label = { Text("Person B at 12% battery") }
         )
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick={  playback = playback.ageOnly() },enabled=!playback.playing && !playback.finished,modifier=Modifier.weight(1f)) { Text("+30 sec") }
-            OutlinedButton(onClick={  playback = playback.nextSample() },enabled=!playback.playing && playback.canMove,modifier=Modifier.weight(1f)) { Text("Next sample") }
+            OutlinedButton(onClick={  demo.playback = demo.playback.ageOnly() },enabled=!demo.playback.playing && !demo.playback.finished,modifier=Modifier.weight(1f)) { Text("+30 sec") }
+            OutlinedButton(onClick={  demo.playback = demo.playback.nextSample() },enabled=!demo.playback.playing && demo.playback.canMove,modifier=Modifier.weight(1f)) { Text("Next sample") }
         }
         Text("Pause playback to step manually. +30 sec ages both samples without moving either person.",style=MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick=onOpenTracking,modifier=Modifier.fillMaxWidth()) { Text("Open real local tracking diagnostics") }
@@ -327,7 +331,7 @@ private fun SampleIndicators(reading: PreviewIndicators, stale: Boolean) {
 }
 
 @Composable
-private fun PreviewMapCanvas(members: List<PreviewPresentation>, viewport: PreviewViewport, selected: PreviewMember?, onSelect: (PreviewMember)->Unit) {
+internal fun PreviewMapCanvas(members: List<PreviewPresentation>, viewport: PreviewViewport, selected: PreviewMember?, onSelect: (PreviewMember)->Unit, places: List<DemoPlace>) {
     val dark=androidx.compose.foundation.isSystemInDarkTheme()
     val ground=if(dark) Color(0xFF26332F) else Color(0xFFE9EEE4)
     val park=if(dark) Color(0xFF354A3B) else Color(0xFFCDDDBB)
@@ -354,6 +358,21 @@ private fun PreviewMapCanvas(members: List<PreviewPresentation>, viewport: Previ
                 val stroke=(.035/viewport.span*size.width).toFloat()
                 drawLine(road,point(v,0.0),point(v,1.0),strokeWidth=stroke)
                 drawLine(road,point(0.0,v),point(1.0,v),strokeWidth=stroke)
+            }
+            for ((index, place) in places.withIndex()) {
+                val center = point(place.center.x, place.center.y)
+                val radius = (place.radius / 100.0 / viewport.span * size.width).toFloat()
+                val tint = if (dark) Color(0xFFD7BBFF) else Color(0xFF5B368C)
+                drawCircle(tint.copy(alpha = .10f), radius, center)
+                drawCircle(tint, radius, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+                    textSize = 12.dp.toPx()
+                    typeface = Typeface.DEFAULT_BOLD
+                    textAlign = Paint.Align.CENTER
+                }
+                val level = places.take(index).count { it.stop == place.stop }
+                drawContext.canvas.nativeCanvas.drawText(place.name, center.x, center.y - (23 + level * 14).dp.toPx(), label)
             }
             for(member in members) {
                 val sample=member.sample ?: continue

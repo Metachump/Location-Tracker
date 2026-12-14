@@ -167,4 +167,53 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
             check(clock.routeFrame(partnerAt(clock), 0f) == null)
         }
     }
+    test("four route samples leave home, visit work and return home") {
+        var clock = PreviewPlayback(PreviewScenario.BOTH_CURRENT).toggle()
+        val events = mutableListOf<DemoCrossing>()
+        repeat(4) {
+            val next = clock.tick()
+            events += demoCrossings(defaultDemoPlaces(), clock, next)
+            clock = next
+        }
+        check(events == listOf(DemoCrossing("Home", false, 15L), DemoCrossing("Work", true, 30L),
+            DemoCrossing("Work", false, 45L), DemoCrossing("Home", true, 60L)))
+    }
+    test("radius includes the exact boundary") {
+        val home = DemoPlace("Home", 0, 25)
+        check(home.contains(DemoPlace("Park", 3).center))
+        check(!home.copy(radius = 24).contains(DemoPlace("Park", 3).center))
+    }
+    test("overlapping places evaluate independently") {
+        val start = PreviewPlayback(PreviewScenario.PARTNER_WALKING)
+        val places = listOf(DemoPlace("Home", 0, 30), DemoPlace("Park", 1))
+        check(demoCrossings(places, start, start.nextSample()) == listOf(DemoCrossing("Park", true, 15L)))
+    }
+    test("duplicate, skipped, aged and reset samples produce no crossings") {
+        val start = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        val next = start.nextSample()
+        for (end in listOf(next, next.nextSample().nextSample(), next.ageOnly(), start)) {
+            check(demoCrossings(defaultDemoPlaces(), next, end).isEmpty())
+        }
+    }
+    test("stale and expired recovery require a new baseline") {
+        val aged = PreviewPlayback(PreviewScenario.BOTH_CURRENT).ageOnly().ageOnly()
+        for (clock in listOf(aged, aged.ageOnly().ageOnly())) {
+            check(clock.currentPartnerPoint() == null)
+            check(demoCrossings(defaultDemoPlaces(), clock, clock.nextSample()).isEmpty())
+        }
+    }
+    test("paused offline revoked and stale scenarios expose no place status") {
+        val start = PreviewPlayback(PreviewScenario.BOTH_CURRENT)
+        for (scenario in listOf(PreviewScenario.PARTNER_PAUSED, PreviewScenario.PARTNER_OFFLINE,
+            PreviewScenario.PAIRING_REVOKED, PreviewScenario.PARTNER_STALE)) {
+            val hidden = PreviewPlayback(scenario)
+            check(hidden.currentPartnerPoint() == null)
+            check(demoCrossings(defaultDemoPlaces(), start, hidden).isEmpty())
+        }
+    }
+    test("place configuration rejects invalid centers and radii") {
+        check(runCatching { DemoPlace("Park", 4) }.isFailure)
+        check(runCatching { DemoPlace("Park", 1, 36) }.isFailure)
+        check(runCatching { DemoPlace("Park", 1, 0) }.isFailure)
+    }
 }
