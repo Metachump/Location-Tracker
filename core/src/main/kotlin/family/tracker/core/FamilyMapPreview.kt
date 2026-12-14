@@ -147,7 +147,7 @@ data class PreviewPlayback(
     fun toggle() = copy(playing = canMove && !playing)
     fun pause() = copy(playing = false)
     fun tick() = if (playing) nextSample() else this
-    fun ageOnly() = if (playing) this else copy(transitionFrom = null, seconds = minOf(3600L, seconds + 30L))
+    fun ageOnly() = if (playing || finished) this else copy(transitionFrom = null, seconds = minOf(3600L, seconds + 30L))
 
     fun nextSample(): PreviewPlayback {
         if (!canMove) return pause()
