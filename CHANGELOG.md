@@ -1,5 +1,8 @@
 # Changelog
 
+## Pixel trial handoff
+- Recorded PR #42 verification, added a two-phone results worksheet and refreshed the Android and Firebase setup instructions.
+
 ## Pixel local trial
 - Added an isolated offline APK, staged permission checks, session-only fused-fix timing and battery diagnostics, checksum verification and physical test steps.
 
