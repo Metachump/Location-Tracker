@@ -65,6 +65,15 @@ The user reported one five-minute run per archive, in zoom 15 then zoom 14 order
 | Zoom 14 | 20,000 µAh | 291,230 KiB (284.4 MiB) |
 | Zoom 15 | 20,000 µAh | 284,972 KiB (278.3 MiB) |
 
-Both runs reported the same whole-device charge delta. The 6.1 MiB difference in end-of-run PSS is a single observation. Repeating in reverse order and testing on a second Pixel remain open.
+### Unplugged repeat · 2026-12-14
+
+The user confirmed the Pixel 11 Pro XL repeat ran zoom 14 first, then zoom 15.
+
+| Archive | Charge delta | End-of-run process PSS |
+| --- | ---: | ---: |
+| Zoom 14 | 20,000 µAh | 289,510 KiB (282.7 MiB) |
+| Zoom 15 | 20,000 µAh | 297,715 KiB (290.7 MiB) |
+
+Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. The whole-device charge counter may mask small differences. These measurements cover offline rendering only. Repeat both orders on a second Pixel before selecting an archive.
 
 CI builds, lints and uploads the debug benchmark independently of the emulator lab APK. It checks the packaged benchmark manifest for Internet and location permissions.
