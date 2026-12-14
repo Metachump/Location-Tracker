@@ -1,15 +1,23 @@
-# Location Tracker handoff · 12 December 2026
+# Location Tracker handoff · 14 December 2026
 
 ## Start here
 
 Build a private, native Android alternative to the two-person location-sharing features of Life360. The first usable milestone is for two independently consenting people to see each other's authorized, recent location, understand age and accuracy, and pause or revoke sharing reliably without excessive battery use. No public launch or paid service is assumed.
 
-**Current milestone is a synthetic lab demonstration.** The two virtual Pixels exchange fictional samples using manual foreground controls. Real two-phone sharing, physical reliability and private deployment are still open. The user paused here and requested this handoff.
+**Current milestone is a synthetic lab demonstration.** The two virtual Pixels exchange fictional samples using manual foreground controls. Real two-phone sharing, physical reliability and private deployment are still open.
 
-1. Open `C:\Development\Location-Tracker` on this machine. The GitHub repository is `Metachump/Location-Tracker`. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md) and relevant docs before editing.
-2. Run `git status -sb`, `git log -5 --oneline` and `git branch -vv`. At handoff the branch is **codex/alexandria-receipt-overlay**, based on **4612db2** (PR #22 merged into main). The overlay and handoff are local. No PR has been opened for them. A fresh clone of main will lack these commits until published. Keep the original untracked `phase52.bundle` untouched.
-3. **Next review task when the user resumes** — refresh with `git fetch --no-tags origin main`, review `git diff origin/main...HEAD` and run `git diff --check origin/main...HEAD`. Check GitHub for an existing PR first. When authorized, push the feature branch, open a draft PR to main and monitor Build and test, Android synthetic emulator lab and Firebase emulator security on both push and pull_request. Verify the current head SHA. Mark ready once green. The user usually merges personally. Do not merge without explicit authorization.
-4. After the user confirms merge, fetch, verify the merge, fast-forward local main and branch from it for the next small phase. Keep the status and changelog current with actual results and gaps.
+## Continue on another computer
+
+1. In VS Code, clone the private repository `https://github.com/Metachump/Location-Tracker.git` and open its root. PR #27 merged at `a4daa1b`. Until the benchmark review merges, run `git fetch origin` and `git switch codex/pixel-benchmark-repeat` to get the repeat measurements in `67d33e4` and this handoff. After merge, use an updated main.
+2. Check `git status -sb` and `git log -5 --oneline`. Read [AGENTS.md](AGENTS.md), [PROJECT_STATUS.md](PROJECT_STATUS.md), [CHANGELOG.md](CHANGELOG.md) and the relevant docs. Keep the original untracked `phase52.bundle` private and untouched.
+3. Use GitHub Actions for builds on a machine with only VS Code and Git. The Windows setup below is specific to the original computer. SDKs, emulator images, offline archives and local helpers do not transfer with Git.
+4. Check Build and test, Android synthetic emulator lab and Firebase emulator security for the current review commit. The user merges personally. After merge, update main with a fast-forward and start a new feature branch for the next phase.
+
+## Next measurements
+
+With Location off, unplug the Pixel 11 Pro XL. Tap **Run 5-minute unplugged workload** with Alexandria 14 first, let the phone cool, then repeat with Alexandria 15. Keep brightness fixed and the app visible. Record charge delta in µAh and process memory (PSS) for each run, then restore the original Location setting. The earlier 15-first comparison reported 20,000 µAh for each archive.
+
+Add the readings to the [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md) and update status and changelog. Repeat on a second Pixel before choosing a map. These workloads measure offline rendering only.
 
 ## What works
 
@@ -18,15 +26,17 @@ Build a private, native Android alternative to the two-person location-sharing f
 | Android and tracking | Native app, local foreground service, permissions and adaptive timing policies exist. Physical acceptance is incomplete. See [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [tracking design](docs/TRACKING_ENGINE.md). |
 | Synthetic backend | Local Firebase Auth and Firestore only. Pairing, one current receipt per publisher, idempotent retries, terminal revocation and atomic viewer challenges. See [receipt protocol](docs/SYNTHETIC_RECEIPT_EMULATOR.md). |
 | Android integration | PRs #18–22 added durable delivery, elapsed-time expiry, peer challenges, recovery messaging and network tests. The v3 journal saves challenge identity and version alongside capture timing, and reads v1/v2. See [Android test steps](docs/ANDROID_SYNTHETIC_RECEIPTS.md). |
-| Street maps | Offline MapLibre and reviewed public Alexandria zoom 14/15 extracts. The current branch adds **Show Alexandria receipt map** for verified receipts on zoom 15. **Show live synthetic street map** still uses the earlier sharing stream. See [overlay procedure](docs/LIVE_SYNTHETIC_STREET_MAP.md). |
-| Physical tests | One Pixel 11 Pro XL had preliminary offline map benchmarks. Reverse-order repeats and a second physical Pixel remain pending. Do not infer tracking battery life from those runs. See [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
+| Street maps | Offline MapLibre and reviewed public Alexandria zoom 14/15 extracts. PRs #23–24 added **Show Alexandria receipt map** for verified receipts on zoom 15. **Show live synthetic street map** still uses the earlier sharing stream. See [overlay procedure](docs/LIVE_SYNTHETIC_STREET_MAP.md). |
+| Physical tests | Both cold-start orders completed on a Pixel 11 Pro XL. The 14-first battery run and second phone remain pending. Do not infer tracking battery life from those runs. See [benchmark notes](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
 
-## Latest verification on this branch
+## Verification by phase
 
-- Passed 174 core checks, 15 lab unit tests, debug lab assembly and lint with zero errors and nine warnings.
+- The benchmark repeat passed 174 core checks, debug assembly, lint (zero errors, 46 warnings), archive hash and packaged permission checks, invalid zoom rejection, 12 emulator launches and six physical launches. Location was off during testing and restored on the phone. Median render times were 240 ms at zoom 14 and 291 ms at zoom 15. Build equivalence across sessions is uncertain.
+- PRs #25–27 covered outages and authentication renewal. In a 62-minute combined trial both synthetic clients renewed after offline token expiry, stayed paused until explicit restart and signed out. Both reproduced the 129-byte inbound residual. Packet attribution, the 12-byte renewal shift and exclusive routing remain open. See the [network audit](docs/LAB_EGRESS.md).
+- Earlier lab validation passed 18 Android lab tests and 27 offline Node tests. The physical benchmark did not exercise the tracker or Firebase.
 - Two Tracker35 virtual Pixels with Location off passed simultaneous network loss, reconnection without replay, fresh exchange, offline peer pairing revocation, current-to-stale-to-expired transitions and independent receipt revocations. After the first publisher revoked, only the other member remained on both maps. After both revoked, neither receipt was readable by its peer.
 - Checked receipt labels, server reads and accessibility descriptions after MapLibre reported a complete render and the overlay draw callback ran. Android screenshot protection produced black captures. Pixel colors, exact placement and legibility remain unverified. Keep that protection enabled.
-- Full Firebase regression, physical devices, packet capture and GitHub CI were not run for this branch. Both virtual devices and the local Firebase emulators were stopped. No production changes.
+
 
 ## Important behavior to preserve
 
@@ -81,6 +91,6 @@ The installer checks the pinned archive at `.gradle/alexandria/alexandria-z15.pm
 
 ## Later work and boundaries
 
-Suggested next engineering step after review is to test switching between map sources, background/return, rapid sign-out, delayed callbacks and missing-archive fallback. Verify no receipt appears on the older stream, no stale marker returns, and geographic fallback remains usable. Inspect network traffic separately. Plan physical acceptance with the user before any real sharing. Geofence alerts, history, extended two-device battery/latency testing and private signed deployment remain later roadmap items.
+Map lifecycle, fallback and network testing are documented in [project status](PROJECT_STATUS.md). Plan physical acceptance with the user before any real sharing. Geofence alerts, history, extended two-device battery/latency testing and private signed deployment remain later roadmap items.
 
 Keep Location off in the simulator. Never collect or transmit real locations without each user's explicit opt-in, visible controls and tested authorization. Keep real coordinates, traces, credentials and signing keys out of source, fixtures, logs, CI and Git. Preserve screenshot protection, Android permissions and force-stop/battery restrictions. Do not deploy Firebase rules or enable billing without explicit approval. Keep backend work on the demo project.
