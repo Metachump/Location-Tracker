@@ -1,5 +1,8 @@
 # Changelog
 
+## Connected fictional activity
+- Connected peer reports to editable places, observed visits, replay and in-app alerts. Added six core checks and extended the two-emulator trial to verify activity and clearing on both phones.
+
 ## Paired family map
 - Shared family member cards across offline and Firebase demo builds. Added lease ages, current-only follow and a two-emulator exchange test.
 

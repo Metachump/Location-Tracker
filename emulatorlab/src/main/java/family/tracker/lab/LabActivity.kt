@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.MaterialTheme
 import family.tracker.core.LabMap
+import family.tracker.core.PairedFeed
 import family.tracker.core.GeoMarker
 import family.tracker.core.PreviewMember
 import android.os.Build
@@ -74,6 +75,8 @@ class LabActivity : ComponentActivity() {
     private val map = LabMap() // main thread only
     private val familyRows = mutableStateOf(emptyList<family.tracker.core.LabReading>())
     private val localSharing = mutableStateOf(false)
+    private val peerFeed = mutableStateOf(PairedFeed())
+    private lateinit var activitySummary: TextView
     private lateinit var familyStatus: TextView
     private lateinit var regionalHost: LinearLayout
     private lateinit var regionalButton: Button
@@ -152,10 +155,21 @@ class LabActivity : ComponentActivity() {
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
+        activitySummary = label(peerFeed.value.summary).apply { isSaveEnabled = false }
         familyStatus = label("Waiting for confirmed samples").apply { isSaveEnabled = false }
         root.addView(ComposeView(this).apply {
             isSaveEnabled = false
-            setContent { MaterialTheme { PairedFamilyMap(familyRows.value, localSharing.value, ::requestPause) } }
+            setContent {
+                MaterialTheme {
+                    androidx.compose.foundation.layout.Column {
+                        PairedFamilyMap(familyRows.value, localSharing.value, ::requestPause)
+                        PeerActivityPanel(peerFeed.value) { change ->
+                            peerFeed.value = change(peerFeed.value)
+                            activitySummary.text = peerFeed.value.summary
+                        }
+                    }
+                }
+            }
         })
         action("Sign out") { gate.stop(); invalidateDisplay(); submit {
             detachAll()
@@ -346,7 +360,11 @@ class LabActivity : ComponentActivity() {
     }
     private fun renderMap() {
         val sharing = gate.isEnabled()
-        val rows = map.readings(SystemClock.elapsedRealtime()).filter { sharing || it.marker.member != PreviewMember.A }
+        val tick = SystemClock.elapsedRealtime()
+        val rows = map.readings(tick).filter { sharing || it.marker.member != PreviewMember.A }
+        peerFeed.value = peerFeed.value.observe(rows.firstOrNull { it.marker.member == PreviewMember.B }, sharing, tick)
+        if (::activitySummary.isInitialized && activitySummary.text != peerFeed.value.summary)
+            activitySummary.text = peerFeed.value.summary
         familyRows.value = rows
         localSharing.value = sharing
         if (::familyStatus.isInitialized) {
@@ -433,13 +451,13 @@ class LabActivity : ComponentActivity() {
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
     private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
-                            firstSeen: Long = SystemClock.elapsedRealtime()) {
+                            firstSeen: Long, sequence: Long?) {
         val received = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         val generation = viewGeneration.get()
         main.post {
             if (!destroyed && visible.get() && generation == viewGeneration.get()) {
-                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen)
+                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence)
                 renderMap()
             }
         }
@@ -466,10 +484,11 @@ class LabActivity : ComponentActivity() {
                     val cached = doc.metadata.isFromCache
                     val pending = doc.metadata.hasPendingWrites()
                     val slot = doc.getLong("slot")
+                    val sequence = doc.getLong("seq")
                     val seen = SystemClock.elapsedRealtime()
                     val delay = labRecheckDelay(System.currentTimeMillis(), stamp, cached, pending)
                     if (delay == null) {
-                        displayPeer(slot, stamp, cached, pending, seen)
+                        displayPeer(slot, stamp, cached, pending, seen, sequence)
                     } else {
                         clearPeer()
                         // AVD clocks can trail the host. Never render a future snapshot or
@@ -483,7 +502,7 @@ class LabActivity : ComponentActivity() {
                                 val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
                                 if (current() && share?.enabled == true && share.slot.toLong() == slot &&
                                     runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
-                                    displayPeer(slot, stamp, false, false, seen)
+                                    displayPeer(slot, stamp, false, false, seen, share.seq)
                                 }
                             }
                         }, delay)
