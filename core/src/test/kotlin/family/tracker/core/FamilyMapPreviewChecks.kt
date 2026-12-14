@@ -359,4 +359,68 @@ fun familyMapPreviewChecks(test: (String, () -> Unit) -> Unit) {
         map.clear()
         check(map.readings(100L).isEmpty())
     }
+    fun report(index: Int, sequence: Long): LabReading {
+        val map = LabMap()
+        map.peer(index.toLong(), 1000, 100000, 100000, false, false, sequence = sequence)
+        return map.readings(1000).single()
+    }
+    test("paired observations create visits and alerts once per crossing") {
+        val first = PairedFeed().observe(report(0, 2), true, 1000)
+        check(first.alerts.isEmpty() && first.isInside(first.places.first()))
+        val next = first.observe(report(1, 3), true, 16000)
+        check(next.alerts.single() == DemoNotice(DemoNoticeType.DEPARTURE, 15, "Home"))
+        check(next.history.last().visits.single().observedSeconds == 15L)
+        check(next.observe(report(1, 3), true, 16500) === next)
+        val work = next.observe(report(2, 4), true, 31000)
+        check(work.alerts.first() == DemoNotice(DemoNoticeType.ARRIVAL, 30, "Work"))
+        check(work.observe(report(2, 5), true, 46000).alerts == work.alerts)
+    }
+    test("paired sequence gaps and stale baselines cannot infer crossings") {
+        val first = PairedFeed().observe(report(0, 2), true, 0)
+        val gap = first.observe(report(2, 4), true, 30000)
+        check(gap.history.size == 1 && gap.alerts.isEmpty())
+        check(gap.observe(report(1, 3), true, 31000).history.isEmpty())
+        val old = PairedFeed().observe(report(0, 2).copy(leaseAgeSeconds = 89), true, 0)
+        check(old.observe(report(1, 3), true, 2000).alerts.isEmpty())
+    }
+    test("paired activity clears with pause stale missing or untrusted input") {
+        val active = PairedFeed().observe(report(0, 2), true, 0).observe(report(1, 3), true, 15000)
+        check(active.observe(report(1, 3), false, 16000) == PairedFeed())
+        val valid = report(1, 3)
+        for (row in listOf(null, valid.copy(sequence = null), valid.copy(leaseAgeSeconds = 90),
+            valid.copy(marker = valid.marker.copy(member = PreviewMember.A)))) {
+            check(active.observe(row, true, 16000) == PairedFeed())
+        }
+    }
+    test("paired place edits reset activity and respect radius") {
+        val initial = PairedFeed().observe(report(0, 2), true, 0)
+        val edited = initial.edit(listOf(DemoPlace("Park", 0, 30)))
+        check(!edited.available && edited.history.isEmpty())
+        val moved = edited.observe(report(0, 2), true, 0).observe(report(1, 3), true, 15000)
+        check(moved.isInside(edited.places.first()) && moved.alerts.isEmpty())
+    }
+    test("paired alert filters are independent from history") {
+        val muted = PairedFeed(prefs = DemoPreferences(departures = false))
+            .observe(report(0, 2), true, 0).observe(report(1, 3), true, 15000)
+        check(muted.history.size == 2 && muted.alerts.isEmpty())
+        val alertsOnly = muted.configure(muted.prefs.copy(history = false)).observe(report(2, 4), true, 30000)
+        check(alertsOnly.history.isEmpty() && alertsOnly.alerts.single().detail == "Work")
+        check(alertsOnly.configure(alertsOnly.prefs.copy(arrivals = false)).alerts.isEmpty())
+    }
+    test("paired activity is bounded and clearing cannot replay the last sample") {
+        var feed = PairedFeed()
+        repeat(36) { feed = feed.observe(report(it % 4, it + 2L), true, it * 15000L) }
+        check(feed.history.size == 24 && feed.alerts.size == 12)
+        val clear = feed.clearActivity().observe(report(3, 37), true, 530000)
+        check(clear.history.isEmpty() && clear.alerts.isEmpty())
+    }
+    test("clock skew recheck requires the same event and a short monotonic deadline") {
+        val first = PairedFeed().observe(report(0, 2), true, 1000)
+        val pending = RecheckFeed(first, 3, 16000)
+        check(pending.resume(4, 16000, 17000) == null)
+        check(pending.resume(3, 15999, 17000) == null)
+        check(pending.resume(3, 16000, 20000) == null)
+        val confirmed = checkNotNull(pending.resume(3, 16000, 17000))
+        check(confirmed.observe(report(1, 3), true, 17000).alerts.single().detail == "Home")
+    }
 }

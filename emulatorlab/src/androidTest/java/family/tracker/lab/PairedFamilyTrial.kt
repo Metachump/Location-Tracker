@@ -102,16 +102,23 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
             if (label.contains("A point ")) Regex("B point ([1-4])").find(label)?.let { points += it.groupValues[1] }
             points.size >= 2
         }
+        await("peer history and place alerts") { all ->
+            all.any { Regex("Peer activity: ([2-9]|1[0-9]|2[0-4]) samples · ([1-9]|1[0-2]) alerts")
+                .matches(it.text) }
+        }
+        fun cleared(all: List<TextView>) = all.any { it.text.toString() == "Peer activity: 0 samples · 0 alerts" }
         if (role == "guest") {
             signal("moved")
+            receive("owner-paused")
             await("remote pause") { all ->
-                all.any { it.text.startsWith("Live demo: A point ") && it.text.endsWith("B hidden") }
+                cleared(all) && all.any { it.text.startsWith("Live demo: A point ") && it.text.endsWith("B hidden") }
             }
             signal("hidden")
         } else {
             receive("peer-moved")
             click("Pause synthetic sharing")
-            await("local pause") { all -> all.any { it.text.startsWith("Live demo: A hidden") } }
+            await("local pause") { all -> cleared(all) && all.any { it.text.startsWith("Live demo: A hidden") } }
+            signal("paused")
             receive("peer-hidden")
         }
         check(!targetContext.getSystemService(LocationManager::class.java).isLocationEnabled)

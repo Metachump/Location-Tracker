@@ -1,5 +1,10 @@
 # Project status — 2026-12-14
 
+## Connected fictional activity
+The paired emulator lab derives Places, History and Alerts from the existing confirmed peer stream while local sharing is enabled. Only consecutive report sequences can cross boundaries. Gaps restart observation. A clock-skew recheck hides the panel and permits resuming the prior observations only on matching confirmation within four seconds. Stale or unavailable data, pause, invalidation and backgrounding clear activity. The local memory limits are 24 samples and 12 notices. The offline app shares its route diagram with this panel. No additional Firebase reads, uploads, permissions or system notifications.
+
+Acceptance: run Paired family exchange with Location off. Both phones must display peer history and at least one alert before pausing. Both must clear activity after pause. Seven core tests cover privacy, filtering, gaps, edits, deduplication and capacity. CI pending at submission. Check the interactive controls and TalkBack using docs/LIVE_SYNTHETIC_STREET_MAP.md.
+
 ## Paired family map
 The debug emulator lab uses the offline app's family cards and geographic canvas with the existing foreground testShares listener. No new network access in the offline app. Receipts, fictional history and alerts stay separate. Age measures elapsed lease time. Stale markers remain inspectable but stop following. A missing peer is hidden without guessing why.
 

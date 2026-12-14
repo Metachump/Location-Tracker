@@ -59,3 +59,11 @@ Both debug builds, 156 core checks, eight lab unit tests, 27 offline Node tests 
 Use the two virtual Pixel setup in ANDROID_SYNTHETIC_RECEIPTS.md with Location off and only demo Auth and Firestore. Open an accepted pairing on both. Choose Driving on one and Walking on the other. Explicitly enable synthetic sharing on each. Scroll below Pause synthetic sharing. A is always local and B is the other phone. Initial peer access may wait for the existing listener retry. No street archive is needed.
 
 Select B's card and Follow selected. Check for changing points, drag to stop follow and use Fit route to restore the overview. Test overlapping markers using the cards. Pause A and check that its peer loses B while retaining its own point. Check stale follow stops at 90 seconds and expired markers disappear at 120 seconds if no new confirmation arrives. Background and sign out on both phones. Keep real device tracking off. The workflow asserts the displayed point summaries rather than screenshot pixels.
+
+## Connected Places, History and Alerts
+
+In the paired demo above, enable sharing on both virtual phones. Under the family cards, choose Places. Home starts at point 1 and Work at point 3. Move a center, adjust a radius or add Park. Each change resets the observation window. With default boundaries and Driving cadence, watch B enter and leave places. Times are seconds since observation began on the viewing phone, not GPS capture times. No crossing is inferred on the first sample.
+
+In History select a report or replay the session. Confirm the diagram returns to the latest point when the peer sends a new report. The route connects observed endpoints only. Confirm replay adds no activity. Disable history and verify alerts still work. Mute departures, verify prior departure notices disappear and check the next arrival. Check labels with TalkBack. Pause the sender and confirm the receiver loses its peer activity. Resume explicitly. The first new point starts fresh.
+
+This lab keeps at most 24 reports and 12 alerts per phone in foreground memory. Place selections and filters are local. Nothing here writes activity to Firebase or sends Android notifications. A sequence gap, lost confirmation, stale report or background transition discards the previous activity.

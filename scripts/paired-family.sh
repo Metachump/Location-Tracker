@@ -39,6 +39,7 @@ second=$!
 relay "$guest" guest-id "$owner" peer-id
 relay "$owner" group-id "$guest" invite
 relay "$guest" moved "$owner" peer-moved
+relay "$owner" paused "$guest" owner-paused
 relay "$guest" hidden "$owner" peer-hidden
 wait "$first"
 wait "$second"
