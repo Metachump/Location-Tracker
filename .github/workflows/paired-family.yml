@@ -29,6 +29,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Cache downloaded Firebase emulator binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('firebase/package-lock.json') }}
       - name: Exchange fictional reports on two disposable phones
         run: |
           set -euo pipefail
