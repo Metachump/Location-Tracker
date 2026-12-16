@@ -25,7 +25,7 @@ class LabMap {
 
     fun peer(slot: Long?, now: Long, wallNow: Long, serverTime: Long?, cached: Boolean, pending: Boolean,
              firstSeen: Long = now, sequence: Long? = null, motion: String? = null,
-             source: Pair<String, String>? = null) {
+             source: Pair<String, String>? = null, priorSequence: Long = 0L) {
         if (source != stream) {
             hidePeer()
             stream = source
@@ -42,6 +42,7 @@ class LabMap {
                 hidePeer()
                 return
             }
+            highestSequence = maxOf(highestSequence, priorSequence)
             // Duplicates cannot renew a lease or restore a hidden point.
             if (sequence <= highestSequence) return
             highestSequence = sequence

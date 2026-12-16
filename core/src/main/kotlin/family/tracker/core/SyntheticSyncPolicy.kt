@@ -2,14 +2,25 @@ package family.tracker.core
 
 /** Test-only consent generation. A late enable response cannot undo a local stop. */
 class SyntheticShareGate {
-    private var generation=0L
-    private var enabled=false
-    @Synchronized fun beginEnable(): Long { enabled=false; return ++generation }
-    @Synchronized fun confirmEnable(ticket: Long): Boolean {
-        if(ticket!=generation) return false
-        enabled=true; return true
+    class Ticket internal constructor()
+    private var pending: Ticket? = null
+    private var enabled = false
+    @Synchronized fun beginEnable(): Ticket {
+        enabled = false
+        return Ticket().also { pending = it }
     }
-    @Synchronized fun stop(): Boolean { val before=enabled; enabled=false; generation++; return before }
+    @Synchronized fun confirmEnable(ticket: Ticket): Boolean {
+        if (ticket !== pending) return false
+        pending = null
+        enabled = true
+        return true
+    }
+    @Synchronized fun stop(): Boolean {
+        val before = enabled
+        pending = null
+        enabled = false
+        return before
+    }
     @Synchronized fun isEnabled() = enabled
 }
 

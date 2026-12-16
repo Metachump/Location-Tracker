@@ -75,4 +75,12 @@ With two paired emulators, select stationary mode on A. After B receives a confi
 2. Change A to Walking. Verify B displays the next confirmed report and can follow it again. Allow for listener retry delay. If sharing stopped, explicitly enable it again.
 3. Repeat with roles reversed. Pause the sender during the outage and verify no point returns after recovery until sharing is enabled and a new point is published.
 
-The guard retains the current group and publisher identity and the highest accepted sequence in the map instance. It retains no point after a display clear. Changing to another report stream or recreating the map starts a new counter. A report never previously accepted can still appear if confirmed within the original lease. This does not detect an outage before the SDK reports it or the lease expires.
+## Restart recovery
+
+The paired lab records a SHA-256 hash of the fictional group and publisher, the highest confirmed sequence and an integrity checksum. The single file lives in app-private no-backup storage. It contains no point, motion, timestamp, credentials or permission to share. A different stream replaces it on its first valid report. Clearing lab data removes it.
+
+The serialized worker commits the counter before display. An interruption after commit can skip a point. The next newer confirmed report can appear. A damaged checkpoint or write error hides the peer. If this persists, clear only the disposable emulator lab data and set up a fresh fictional pair. A never-seen, still-authorized report can appear within its original lease.
+
+After a process stop, confirm local sharing is off. Authenticate and reopen the same fictional group. Verify a previously displayed sequence stays hidden until the sender supplies a newer point. Verify publishing requires a new enable action and acknowledgment. An interrupted sender cannot guarantee a server pause. The prior report can remain visible to the other emulator until its existing lease expires.
+
+The offline Android storage phases also exercise the counter across process boundaries. The separate synthetic receipt outbox retains its own retry and revocation behavior.

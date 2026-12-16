@@ -46,9 +46,13 @@ class OutboxStorageInstrumentation : Instrumentation() {
             val work = File(targetContext.cacheDir, "outbox-test-$run")
             val fixture = File(work, "fixture")
             val box = SyntheticOutbox(File(work, "outbox").toPath())
+            val checkpoint = family.tracker.core.LabReplayCheckpoint(File(work, "peer-sequence"))
+            val peer = "group" to "publisher"
+            check(!family.tracker.core.SyntheticShareGate().isEnabled())
             when (phase) {
                 "enqueue" -> {
                     check(work.mkdir())
+                    check(checkpoint.record(peer, 7) == 0L)
                     val session = box.begin()
                     fixture.writeText(session.toString())
                     val boot = Settings.Global.getInt(targetContext.contentResolver, Settings.Global.BOOT_COUNT)
@@ -57,6 +61,8 @@ class OutboxStorageInstrumentation : Instrumentation() {
                     check(report.id == SyntheticReportId(session, 1))
                 }
                 "retry" -> {
+                    check(checkpoint.record(peer, 7) == 7L)
+                    check(checkpoint.record(peer, 8) == 7L)
                     val session = UUID.fromString(fixture.readText())
                     check(box.activeSession() == session)
                     val report = checkNotNull(box.pendingFor(session))
@@ -76,6 +82,7 @@ class OutboxStorageInstrumentation : Instrumentation() {
                     check(box.revoke(session))
                 }
                 "verify" -> {
+                    check(checkpoint.record(peer, 6) == 8L)
                     val session = UUID.fromString(fixture.readText())
                     check(box.pendingRevocation() == session)
                     check(box.pendingFor(session) == null)
