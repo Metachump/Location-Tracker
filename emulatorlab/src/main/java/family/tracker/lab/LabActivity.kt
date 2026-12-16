@@ -141,10 +141,10 @@ class LabActivity : ComponentActivity() {
             }
             if (localReceiptCleared) "Revoked on server" else "Revoked on server. Local receipt storage unavailable"
         } }
-        label("Synthetic report cadence: 60s then 75s still, 30s walking, 15s driving. Foreground test only.")
+        label("Synthetic report cadence: 60s then 75s still, ${SyntheticCadence.WALKING.seconds}s walking, ${SyntheticCadence.DRIVING.seconds}s driving. Foreground test only.")
         action("Stationary · 60–75 sec") { submit { cadence=SyntheticCadence.STILL; "Stationary cadence" } }
-        action("Walking · 30 sec") { submit { cadence=SyntheticCadence.WALKING; "Walking cadence" } }
-        action("Driving · 15 sec") { submit { cadence=SyntheticCadence.DRIVING; "Driving cadence" } }
+        action("Walking · ${SyntheticCadence.WALKING.seconds} sec") { submit { cadence=SyntheticCadence.WALKING; "Walking cadence" } }
+        action("Driving · ${SyntheticCadence.DRIVING.seconds} sec") { submit { cadence=SyntheticCadence.DRIVING; "Driving cadence" } }
         action("Enable synthetic sharing") {
             if (gate.isEnabled()) { result.text="Already sharing"; return@action }
             val ticket=gate.beginEnable()
@@ -641,7 +641,7 @@ class LabActivity : ComponentActivity() {
                             val plan = schedule
                             val tick = SystemClock.elapsedRealtime()
                             if (groupConfirmed && gate.isEnabled() && plan != null &&
-                                plan.delayMs(tick, cadence.seconds.toLong()) == 0L) {
+                                plan.delayMs(tick, cadence) == 0L) {
                                 check(!plan.expired(tick))
                                 val a=requireAccount(); val g=requireGroup()
                                 val previous=client.share(a,g.id,a.uid)
@@ -665,7 +665,7 @@ class LabActivity : ComponentActivity() {
                                         }
                                     }
                                     published++; sequenceSlot=nextSyntheticSlot(sequenceSlot,cadence)
-                                    schedule = plan.acknowledged(SystemClock.elapsedRealtime(), cadence.seconds.toLong())
+                                    schedule = plan.acknowledged(SystemClock.elapsedRealtime(), cadence)
                                     message="Synthetic report acknowledged"
                                 }
                             }

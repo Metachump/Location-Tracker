@@ -2,7 +2,7 @@
 
 ## Adaptive lab check-ins
 
-The foreground emulator uses a 75-second target after two acknowledged stationary points. Changes in selected mode wake the sender after the five-second floor. No server lease, rules or Pixel changes. The targeted Kotlin harness passed 32 map, listener and scheduling checks using a stand-in cadence enum. Full Android and paired integration remain pending. Next run the paired timing checklist in docs/PRIVATE_BACKEND_PLAN.md and compare physical trials separately.
+Walking and driving now both target five seconds after acknowledgment. The foreground emulator uses a 75-second target after two acknowledged stationary points. Changes in selected mode wake the sender after the five-second floor. No server lease, rules or Pixel changes. Local verification passed 50 targeted Kotlin checks with the repository cadence enum and 14 Node resource checks. Full Android and paired integration remain pending. Next run the paired timing checklist in docs/PRIVATE_BACKEND_PLAN.md and compare physical trials separately.
 
 ## Fictional motion reporting
 

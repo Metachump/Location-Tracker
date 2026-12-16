@@ -16,7 +16,7 @@ fun labListenerTickDelay(now: Long, started: Long, nextRetry: Long, sharing: Boo
                          lastSend: Long?, cadence: SyntheticCadence, schedule: LabReportSchedule? = null): Long {
     val expiry = if(labListenerExpired(now,started)) 0L else LAB_LISTENER_SESSION_MS-(now-started)
     val retry = if(nextRetry==Long.MAX_VALUE) Long.MAX_VALUE else (nextRetry-now).coerceAtLeast(0)
-    val send = if(!sharing) Long.MAX_VALUE else if (schedule != null) schedule.delayMs(now, cadence.seconds.toLong())
+    val send = if(!sharing) Long.MAX_VALUE else if (schedule != null) schedule.delayMs(now, cadence)
         else if(lastSend==null) LAB_PUBLICATION_FLOOR_MS
         else (cadence.seconds*1000-(now-lastSend).coerceAtLeast(0)).coerceAtLeast(0)
     return minOf(expiry,retry,send)

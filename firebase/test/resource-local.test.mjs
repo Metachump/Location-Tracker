@@ -27,13 +27,14 @@ test('phase4.4B listener model handles no viewer and heavy use',async()=>{const 
 
 test('two phones with all peer events delivered and four starts each', () => {
   const mixed = {walkingMinutes: 60, drivingMinutes: 60, stillSeconds: 600};
-  assert.deepEqual(day(mixed), {reports: 984, deliveries: 992, estimatedReads: 4936,
-    estimatedWrites: 984, withinModeledFreeQuota: true});
-  assert.equal(day({...mixed, starts: 100}).estimatedReads, 5320);
-  assert.equal(day({...mixed, stillSeconds: 900}).reports, 896);
+  assert.deepEqual(day(mixed), {reports: 3144, deliveries: 3152, estimatedReads: 15736,
+    estimatedWrites: 3144, withinModeledFreeQuota: true});
+  assert.equal(day({...mixed, stillSeconds: 75}).reports, 4992);
+  assert.equal(day({...mixed, starts: 100}).estimatedReads, 16120);
+  assert.equal(day({...mixed, stillSeconds: 900}).reports, 3056);
 });
 test('round partial intervals up and flag sustained driving', () => {
-  assert.equal(day({walkingMinutes: 1, drivingMinutes: 0, stillSeconds: 600}).reports, 292);
+  assert.equal(day({walkingMinutes: 1, drivingMinutes: 0, stillSeconds: 600}).reports, 312);
   assert.equal(day({walkingMinutes: 0, drivingMinutes: 1440, stillSeconds: 600}).withinModeledFreeQuota, false);
 });
 test('reject invalid time budgets and cadences', () => {
