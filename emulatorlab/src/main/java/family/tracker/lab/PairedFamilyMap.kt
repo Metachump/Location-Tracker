@@ -55,7 +55,7 @@ internal fun PairedFamilyMap(readings: List<LabReading>, sharing: Boolean, pause
                 val status = when {
                     local && !sharing -> "Sharing off"
                     row == null -> "No confirmed sample"
-                    row.marker.stale -> "Stale"
+                    row.marker.stale -> "Stale · Last known"
                     else -> "Current"
                 }
                 FamilyMemberCard(person, if (local) "A · This phone" else "B · Paired phone",

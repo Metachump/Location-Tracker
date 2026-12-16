@@ -33,4 +33,14 @@ The [Firestore pricing table](https://firebase.google.com/docs/firestore/pricing
 
 **Resolve freshness first.** The lab marks reports stale at 90 seconds and expires them at 120 seconds. A ten-minute stationary cadence leaves eight minutes with no visible point under that policy. Test a clearly labeled last-known stationary state with an explicit age and bounded expiry against the existing behavior. Never extend live status solely because the last report said stationary. Simulate movement immediately after a still report, missed wakeup, lost connection and offline revocation before choosing a cadence.
 
-Next implementation should use fictional events to test those boundaries, including the exact stale and expiry instants. Review the two [physical trials](PIXEL_FIELD_CHECK.md) before tuning. Real exchange requires tested authorization, approved deployment and independent consent.
+### Offline policy experiment
+
+The map uses the standard window. The two stationary options below are test scenarios only. Their two-minute grace period is a proposal. All durations run from the report age origin, including time in transit.
+
+| Window | Current | Last known, without follow | Hidden |
+|---|---|---|---|
+| Standard | Under 90 s | 90 to under 120 s | 120 s onward |
+| Stationary every 10 min | Under 90 s | 90 to under 720 s | 720 s onward |
+| Stationary every 15 min | Under 90 s | 90 to under 1,020 s | 1,020 s onward |
+
+The earlier authorization deadline always wins. The lab shows lease age because its synthetic slot has no independent sensor capture timestamp. It cannot establish stationary status. Never infer stillness from silence. A future caller must provide verified cadence, connection and authorization state, invalidate old generations, and use monotonic elapsed time to advance age without resetting on duplicate deliveries. On movement, replace the stationary sample with the new standard report. Review [physical trials](PIXEL_FIELD_CHECK.md) and test revocation before changing server behavior.

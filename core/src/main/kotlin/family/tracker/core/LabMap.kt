@@ -41,7 +41,12 @@ class LabMap {
         return PreviewMember.values().mapNotNull { member ->
             val sample = samples[member] ?: return@mapNotNull null
             val age = LAB_SAMPLE_LEASE_MS - (sample.deadline - now)
-            LabReading(GeoMarker(member, fictionalRoute[sample.slot].fictionalGeoPoint(), 0.0, age >= 90_000), age / 1000L, sample.sequence)
+            // Slots have no confirmed motion metadata. Never infer stillness from repeats.
+            val visibility = reportVisibility(age, sample.deadline - now)
+            if (visibility == ReportVisibility.HIDDEN) return@mapNotNull null
+            val stale = visibility == ReportVisibility.LAST_KNOWN
+            LabReading(GeoMarker(member, fictionalRoute[sample.slot].fictionalGeoPoint(), 0.0, stale),
+                age / 1000L, sample.sequence)
         }
     }
 }
