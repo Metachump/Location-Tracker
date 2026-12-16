@@ -19,7 +19,7 @@ import android.text.InputType
 import android.widget.*
 import family.tracker.core.SyntheticShareGate
 import family.tracker.core.SyntheticCadence
-import family.tracker.core.syntheticReportDue
+import family.tracker.core.LabReportSchedule
 import family.tracker.core.nextSyntheticSlot
 import family.tracker.core.labListenerExpired
 import family.tracker.core.labListenerTickDelay
@@ -60,7 +60,7 @@ class LabActivity : ComponentActivity() {
     private var account: Account? = null // worker-owned
     private var group: Group? = null
     private var sequenceSlot = 0
-    private var lastSend: Long? = null
+    private var schedule: LabReportSchedule? = null
     private var cadence = SyntheticCadence.WALKING
     private var published = 0
     private var groupListener: ListenerRegistration? = null
@@ -141,8 +141,8 @@ class LabActivity : ComponentActivity() {
             }
             if (localReceiptCleared) "Revoked on server" else "Revoked on server. Local receipt storage unavailable"
         } }
-        label("Synthetic report cadence: 60s still, 30s walking, 15s driving. Foreground test only.")
-        action("Stationary · 60 sec") { submit { cadence=SyntheticCadence.STILL; "Stationary cadence" } }
+        label("Synthetic report cadence: 60s then 75s still, 30s walking, 15s driving. Foreground test only.")
+        action("Stationary · 60–75 sec") { submit { cadence=SyntheticCadence.STILL; "Stationary cadence" } }
         action("Walking · 30 sec") { submit { cadence=SyntheticCadence.WALKING; "Walking cadence" } }
         action("Driving · 15 sec") { submit { cadence=SyntheticCadence.DRIVING; "Driving cadence" } }
         action("Enable synthetic sharing") {
@@ -152,7 +152,7 @@ class LabActivity : ComponentActivity() {
                 check(visible.get()); val a=requireAccount(); val g=requireGroup(); if (g.status != "active" || !groupConfirmed) return@submit "Wait for confirmed sharing authorization before enabling."
                 client.publish(a,g.id,true,-1,client.share(a,g.id,a.uid))
                 if(!visible.get() || !gate.confirmEnable(ticket)) { pauseServer(); "Enable canceled" }
-                else { lastSend=null; sequenceSlot=0; "Synthetic sharing enabled" }
+                else { schedule=LabReportSchedule(SystemClock.elapsedRealtime()); sequenceSlot=0; "Synthetic sharing enabled" }
             }
         }
         Button(this).apply { text="Pause synthetic sharing"; setOnClickListener { requestPause() }; root.addView(this) }
@@ -318,7 +318,7 @@ class LabActivity : ComponentActivity() {
         }
     }
     private fun clearIdentity() {
-        gate.stop(); detachAll(); account=null; group=null; lastSend=null
+        gate.stop(); detachAll(); account=null; group=null; schedule=null
         if(sdkDelegate.isInitialized()) sdk.signOut()
     }
     private fun expireSessionIfNeeded(): Boolean {
@@ -334,7 +334,7 @@ class LabActivity : ComponentActivity() {
         val a=account
         val now=SystemClock.elapsedRealtime()
         nextTickAt=if(a==null || !visible.get()) Long.MAX_VALUE else now +
-            labListenerTickDelay(now,a.authenticatedAt,nextRetryAt,gate.isEnabled() && groupConfirmed,lastSend,cadence)
+            labListenerTickDelay(now,a.authenticatedAt,nextRetryAt,gate.isEnabled() && groupConfirmed,schedule?.acknowledgedAt,cadence,schedule)
     }
     private fun requireGroup() = checkNotNull(group) { "Open a group first" }
     private fun pauseServer(): String {
@@ -638,12 +638,17 @@ class LabActivity : ComponentActivity() {
                                 nextRetryAt=Long.MAX_VALUE
                                 attachGroup(); attachPeer()
                             }
-                            if(groupConfirmed && gate.isEnabled() && syntheticReportDue(SystemClock.elapsedRealtime(),lastSend,cadence)) {
+                            val plan = schedule
+                            val tick = SystemClock.elapsedRealtime()
+                            if (groupConfirmed && gate.isEnabled() && plan != null &&
+                                plan.delayMs(tick, cadence.seconds.toLong()) == 0L) {
+                                check(!plan.expired(tick))
                                 val a=requireAccount(); val g=requireGroup()
                                 val previous=client.share(a,g.id,a.uid)
                                 if(visible.get() && gate.isEnabled()) {
                                     check(previous?.enabled==true)
                                     val sent = SystemClock.elapsedRealtime()
+                                    check(!plan.expired(sent))
                                     val slot = sequenceSlot
                                     val generation = viewGeneration.get()
                                     val motion = when (cadence) {
@@ -660,7 +665,8 @@ class LabActivity : ComponentActivity() {
                                         }
                                     }
                                     published++; sequenceSlot=nextSyntheticSlot(sequenceSlot,cadence)
-                                    lastSend=SystemClock.elapsedRealtime(); message="Synthetic report acknowledged"
+                                    schedule = plan.acknowledged(SystemClock.elapsedRealtime(), cadence.seconds.toLong())
+                                    message="Synthetic report acknowledged"
                                 }
                             }
                         }

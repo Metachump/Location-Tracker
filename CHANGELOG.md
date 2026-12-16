@@ -1,5 +1,9 @@
 # Changelog
 
+## Adaptive lab check-ins
+
+- Added acknowledgment-based stationary backoff and early publication on motion changes. Tested late ticks, stale display, lost confirmation and retry scheduling with fictional reports.
+
 ## Paired lab motion
 
 - Added optional publisher-reported motion to fictional testShares and a current-only peer label. Validated allowed values and pause behavior in emulator rules. The Pixel trial and production settings are unchanged.

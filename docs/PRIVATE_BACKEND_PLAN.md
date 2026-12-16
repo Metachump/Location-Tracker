@@ -50,3 +50,18 @@ The earlier authorization deadline always wins. The lab shows lease age because 
 Only the authenticated publisher may include optional motion on an enabled testShares point. STILL, WALKING and DRIVING reflect the selected lab cadence. Enable and pause carry no motion. Legacy reports omit the label. The listener accepts confirmed snapshots only. A clock-skew recheck must match motion as well as slot, sequence and timestamp.
 
 On two emulators, select each mode on A and wait for the next confirmed point on B. Verify the reported label changes even if the point stays fixed. Stop publications without refreshing the lease. If the point remains authorized, its motion label should disappear at 90 seconds and the point at 120 seconds. Verify a confirmed pause clears the point sooner. Repeat with roles reversed. No motion claim changes the lease or demonstrates physical movement.
+
+## Adaptive check-in trial
+
+The foreground lab starts a new clock on successful enable. The first point is due after five seconds. With Stationary selected, the next point is due 60 seconds after acknowledgment. Two consecutive acknowledged stationary points allow 75 seconds between subsequent attempts. This leaves a nominal 15 seconds before stale status. Network delays and Android scheduling can consume that margin. The 10- and 15-minute windows remain offline experiments.
+
+| Paired emulator check | Expected result |
+|---|---|
+| Hold Stationary on A | Watch the acknowledged report count. Expect approximately 5, 65 and 140 seconds from enable, plus latency. |
+| Switch to walking or driving during the longer wait | Publish on the next available tick once five seconds have passed since acknowledgment. Continue at 30 or 15 seconds respectively. |
+| Return to Stationary | Rebuild the two-report streak. Selecting the same mode again cannot reset the timer. |
+| Delay a tick while the lease remains valid | Send one current point. Skip missed intervals. The server can still reject an expired write. |
+| Lose confirmation or receive cached data | Clear the affected peer display. After a stopped session require explicit enable. No automatic replay. |
+| Suppress new reports while the viewer retains the confirmed point | Drop follow and motion at 90 seconds. Hide at 120 seconds. Earlier loss of authorization takes precedence. |
+
+Repeat with roles reversed. Record timing and counts only. A settled 75-second interval targets 48 reports per hour compared with 60 at one minute. This estimates publication frequency only. Measure battery on the physical phones separately.
