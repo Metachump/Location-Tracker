@@ -1,5 +1,9 @@
 # Project status — 2026-12-16
 
+## CI follow-up
+
+Family preview passed on retry after the Android 35 ZIP error. Both paired roles waited for the previous 15-second button. Updated the test to use the driving cadence and retained the exchange and pause assertions. Paired rerun pending.
+
 ## Paired lab reconnect behavior
 
 The map remembers the highest accepted sequence for the current fictional group and peer in memory. After a display clear, the same report cannot reappear on listener recovery. A newer confirmed report restores the point. Local verification passed 54 targeted Kotlin checks. Android integration and interrupted two-emulator testing remain pending. See docs/PRIVATE_BACKEND_PLAN.md for the recovery exercise.

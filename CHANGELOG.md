@@ -2,6 +2,8 @@
 
 ## Paired lab recovery
 
+- Read the paired driving button interval from SyntheticCadence in the instrumentation trial.
+
 - Prevented duplicate and reordered peer reports from refreshing or restoring an old fictional point after connection loss. Added four map regression checks.
 
 ## Adaptive lab check-ins

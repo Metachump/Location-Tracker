@@ -1,5 +1,6 @@
 package family.tracker.lab
 
+import family.tracker.core.SyntheticCadence
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
@@ -92,7 +93,7 @@ internal fun Instrumentation.pairedFamilyTrial(role: String) {
             signal("group-id", id)
         }
         await("server confirmation") { summary(it).contains("Sharing authorization: confirmed") }
-        click("Driving · 15 sec")
+        click("Driving · ${SyntheticCadence.DRIVING.seconds} sec")
         await("cadence") { all -> all.any { it.text.toString() == "Driving cadence" } }
         click("Enable synthetic sharing")
         await("local activation") { summary(it).contains("Local test sharing: enabled") }
