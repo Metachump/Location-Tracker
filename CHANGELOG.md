@@ -1,5 +1,9 @@
 # Changelog
 
+## Paired lab motion
+
+- Added optional publisher-reported motion to fictional testShares and a current-only peer label. Validated allowed values and pause behavior in emulator rules. The Pixel trial and production settings are unchanged.
+
 ## Adaptive freshness
 
 - Centralized current, last-known and hidden states for the fictional map. Added offline boundary checks for proposed stationary windows. No server or permission changes.

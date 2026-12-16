@@ -456,7 +456,7 @@ class LabActivity : ComponentActivity() {
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
     private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
-                            firstSeen: Long, sequence: Long?, rechecked: Boolean = false) {
+                            firstSeen: Long, sequence: Long?, motion: String?, rechecked: Boolean = false) {
         val received = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         val generation = viewGeneration.get()
@@ -467,7 +467,7 @@ class LabActivity : ComponentActivity() {
                 if (rechecked && gate.isEnabled()) {
                     saved?.resume(sequence, firstSeen, SystemClock.elapsedRealtime())?.let { peerFeed.value = it }
                 }
-                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence)
+                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence, motion)
                 renderMap()
             }
         }
@@ -494,11 +494,12 @@ class LabActivity : ComponentActivity() {
                     val cached = doc.metadata.isFromCache
                     val pending = doc.metadata.hasPendingWrites()
                     val slot = doc.getLong("slot")
+                    val motion = doc.get("motion") as? String
                     val sequence = doc.getLong("seq")
                     val seen = SystemClock.elapsedRealtime()
                     val delay = labRecheckDelay(System.currentTimeMillis(), stamp, cached, pending)
                     if (delay == null) {
-                        displayPeer(slot, stamp, cached, pending, seen, sequence)
+                        displayPeer(slot, stamp, cached, pending, seen, sequence, motion)
                     } else {
                         main.post {
                             if (!destroyed && visible.get() && view == viewGeneration.get()) {
@@ -519,9 +520,9 @@ class LabActivity : ComponentActivity() {
                                     groupConfirmed && !labListenerExpired(SystemClock.elapsedRealtime(), a.authenticatedAt)
                                 if (!current()) return@recheck
                                 val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
-                                if (current() && share?.enabled == true && share.slot.toLong() == slot && share.seq.toLong() == sequence &&
+                                if (current() && share?.enabled == true && share.slot.toLong() == slot && share.seq.toLong() == sequence && share.motion == motion &&
                                     runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
-                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong(), rechecked = true)
+                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong(), motion, rechecked = true)
                                 } else if (current()) clearPeer()
                             }
                         }, delay)
@@ -645,7 +646,13 @@ class LabActivity : ComponentActivity() {
                                     val sent = SystemClock.elapsedRealtime()
                                     val slot = sequenceSlot
                                     val generation = viewGeneration.get()
-                                    client.publish(a,g.id,true,slot,previous) { visible.get() && !destroyed && gate.isEnabled() }
+                                    val motion = when (cadence) {
+                                        SyntheticCadence.STILL -> "STILL"
+                                        SyntheticCadence.WALKING -> "WALKING"
+                                        SyntheticCadence.DRIVING -> "DRIVING"
+                                        else -> null
+                                    }
+                                    client.publish(a,g.id,true,slot,previous,motion) { visible.get() && !destroyed && gate.isEnabled() }
                                     main.post {
                                         if (!destroyed && visible.get() && gate.isEnabled() && generation == viewGeneration.get()) {
                                             map.acknowledged(slot, sent)

@@ -36,3 +36,33 @@ test('phase4.4 pause is immediate but re-enable has a five second cooldown',asyn
 test('phase4.4 duplicate pause cannot extend the cooldown',async()=>{const id=await published();await writeShare(a,id,false,-1,await getShare(a,id,a.uid));await denied(writeShare(a,id,false,-1,await getShare(a,id,a.uid)));});
 test('phase4.4 consecutive point allowed after five second floor',async()=>{const id=await published();await delay(5100);await writeShare(a,id,true,2,await getShare(a,id,a.uid));assert.equal(Number((await getShare(b,id,a.uid)).fields.slot.integerValue),2);});
 test('phase4.4 stale version cannot overwrite even after cooldown',async()=>{const id=await published(),old=await getShare(a,id,a.uid);await writeShare(a,id,false,-1,old);await delay(5100);await writeShare(a,id,true,-1,await getShare(a,id,a.uid));await assert.rejects(writeShare(a,id,true,2,old));});
+
+test('paired peer reads only publisher-supplied synthetic motion', async () => {
+  for (const motion of ['STILL', 'WALKING', 'DRIVING']) {
+    const id = await setup(), prior = await getShare(a,id,a.uid);
+    const w = shareWrite(id,a.uid,true,2,1,prior.updateTime);
+    w.update.fields.motion = str(motion);
+    await denied(commit(b,[w]));
+    await commit(a,[w]);
+    assert.equal((await getShare(b,id,a.uid)).fields.motion.stringValue,motion);
+    await writeShare(a,id,false,-1,await getShare(a,id,a.uid));
+    await denied(getShare(b,id,a.uid));
+  }
+});
+test('reject unknown or malformed motion', async () => {
+  const id = await setup(), prior = await getShare(a,id,a.uid);
+  for (const value of [str('UNKNOWN'), {integerValue:'1'}]) {
+    const w = shareWrite(id,a.uid,true,2,1,prior.updateTime);
+    w.update.fields.motion = value;
+    await denied(commit(a,[w]));
+  }
+});
+test('reject motion on enable and pause', async () => {
+  const id = await active(), w = shareWrite(id,a.uid,true,1,-1);
+  w.update.fields.motion = str('STILL');
+  await denied(commit(a,[w]));
+  const other = await published(), prior = await getShare(a,other,a.uid);
+  const pause = shareWrite(other,a.uid,false,3,-1,prior.updateTime);
+  pause.update.fields.motion = str('STILL');
+  await denied(commit(a,[pause]));
+});

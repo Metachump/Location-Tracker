@@ -7,24 +7,24 @@ fun labRecheckDelay(wall: Long, stamp: Long?, cached: Boolean, pending: Boolean)
 }
 
 /** One slot per member, held only in the foreground. Deadlines use elapsed time. */
-data class LabReading(val marker: GeoMarker, val leaseAgeSeconds: Long, val sequence: Long? = null) {
+data class LabReading(val marker: GeoMarker, val leaseAgeSeconds: Long, val sequence: Long? = null, val reportedMotion: String? = null) {
     val canFollow get() = !marker.stale
 }
 
 class LabMap {
-    private data class Sample(val slot: Int, val received: Long, val deadline: Long, val sequence: Long? = null)
+    private data class Sample(val slot: Int, val received: Long, val deadline: Long, val sequence: Long? = null, val motion: String? = null)
     private val samples = mutableMapOf<PreviewMember, Sample>()
 
     fun clear() = samples.clear()
     fun hidePeer() { samples.remove(PreviewMember.B) }
 
     fun peer(slot: Long?, now: Long, wallNow: Long, serverTime: Long?, cached: Boolean, pending: Boolean,
-             firstSeen: Long = now, sequence: Long? = null) {
+             firstSeen: Long = now, sequence: Long? = null, motion: String? = null) {
         hidePeer()
         val remaining = labSampleRemainingMs(wallNow, serverTime, cached, pending)
         if (slot != null && slot in 0L..3L && remaining > 0) {
             val deadline = minOf(now + remaining, firstSeen + LAB_SAMPLE_LEASE_MS)
-            if (firstSeen <= now && now < deadline) samples[PreviewMember.B] = Sample(slot.toInt(), now, deadline, sequence)
+            if (firstSeen <= now && now < deadline) samples[PreviewMember.B] = Sample(slot.toInt(), now, deadline, sequence, motion)
         }
     }
 
@@ -41,12 +41,17 @@ class LabMap {
         return PreviewMember.values().mapNotNull { member ->
             val sample = samples[member] ?: return@mapNotNull null
             val age = LAB_SAMPLE_LEASE_MS - (sample.deadline - now)
-            // Slots have no confirmed motion metadata. Never infer stillness from repeats.
+            // A reported mode cannot extend the lease or prove continuing movement.
             val visibility = reportVisibility(age, sample.deadline - now)
             if (visibility == ReportVisibility.HIDDEN) return@mapNotNull null
             val stale = visibility == ReportVisibility.LAST_KNOWN
             LabReading(GeoMarker(member, fictionalRoute[sample.slot].fictionalGeoPoint(), 0.0, stale),
-                age / 1000L, sample.sequence)
+                age / 1000L, sample.sequence, if (stale) null else when (sample.motion) {
+                    "STILL" -> "Stationary"
+                    "WALKING" -> "Walking"
+                    "DRIVING" -> "Driving"
+                    else -> null
+                })
         }
     }
 }

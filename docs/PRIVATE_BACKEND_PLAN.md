@@ -44,3 +44,9 @@ The map uses the standard window. The two stationary options below are test scen
 | Stationary every 15 min | Under 90 s | 90 to under 1,020 s | 1,020 s onward |
 
 The earlier authorization deadline always wins. The lab shows lease age because its synthetic slot has no independent sensor capture timestamp. It cannot establish stationary status. Never infer stillness from silence. A future caller must provide verified cadence, connection and authorization state, invalidate old generations, and use monotonic elapsed time to advance age without resetting on duplicate deliveries. On movement, replace the stationary sample with the new standard report. Review [physical trials](PIXEL_FIELD_CHECK.md) and test revocation before changing server behavior.
+
+## Fictional motion contract
+
+Only the authenticated publisher may include optional motion on an enabled testShares point. STILL, WALKING and DRIVING reflect the selected lab cadence. Enable and pause carry no motion. Legacy reports omit the label. The listener accepts confirmed snapshots only. A clock-skew recheck must match motion as well as slot, sequence and timestamp.
+
+On two emulators, select each mode on A and wait for the next confirmed point on B. Verify the reported label changes even if the point stays fixed. Stop publications without refreshing the lease. If the point remains authorized, its motion label should disappear at 90 seconds and the point at 120 seconds. Verify a confirmed pause clears the point sooner. Repeat with roles reversed. No motion claim changes the lease or demonstrates physical movement.

@@ -62,6 +62,7 @@ internal fun PairedFamilyMap(readings: List<LabReading>, sharing: Boolean, pause
                     status, row != null, row?.marker?.stale == true, selected == person,
                     tracking && selected == person, { center(person) }) {
                     if (row != null) Text("Point ${labPointNumber(row.marker)} · Lease age ${row.leaseAgeSeconds}s")
+                    row?.reportedMotion?.let { Text("Reported motion · $it") }
                 }
             }
             if (sharing) Button(onClick = pause, modifier = Modifier.fillMaxWidth()) {

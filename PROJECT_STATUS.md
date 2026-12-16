@@ -1,5 +1,9 @@
 # Project status — 2026-12-16
 
+## Fictional motion reporting
+
+The paired lab now sends the selected synthetic mode with a point. The peer card shows reported motion only for current confirmed reports. The mode describes the sender's selection, without proving physical movement or continued connectivity. No lease extension. Local targeted runs passed 14 Kotlin map checks and 28 Firestore synchronization tests. Android integration remains for CI. Next exercise mode changes and loss of updates on paired emulators. Physical checks remain open.
+
 ## Adaptive freshness
 
 Seven standalone Kotlin policy checks passed locally. The fictional map labels stale reports as last known and retains its 120-second lease. Longer windows are tested offline only. Full integration checks run in CI. Next verify the field trials and design authenticated cadence metadata and revocation before considering any longer server lease.
