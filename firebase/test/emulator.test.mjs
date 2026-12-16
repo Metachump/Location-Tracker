@@ -42,3 +42,54 @@ test('25 invitation expiry enforced server-side',async()=>{
 });
 test('26 active invitee can revoke',async()=>{const id=await pending();await setStatus(guest,id,'active');await setStatus(guest,id,'revoked');assert.equal(await status(owner,id),'revoked');});
 test('27 unauthenticated invitation creation denied',async()=>denied(commit(null,[invitationWrite(owner.uid,guest.uid,randomUUID())])));
+// Pair transition evidence (docs/PRIVATE_BACKEND_PLAN.md): replay and concurrent claims.
+// Concurrent writes may be rejected for contention (409 ABORTED) without effect; only the final
+// server state and the absence of unauthorized successes are asserted.
+const settle=ps=>Promise.allSettled(ps);
+const deniedResult=r=>r.status==='rejected' && r.reason.status===403 && r.reason.code==='PERMISSION_DENIED';
+const noEffect=r=>deniedResult(r) || (r.status==='rejected' && r.reason.status===409 && r.reason.code==='ABORTED');
+const until=async(f,tries=4)=>{for(let i=1;;i++){try{return await f();}catch(e){if(i>=tries||e.status!==409)throw e;}}};
+test('28 replayed acceptance has no second effect',async()=>{
+  const id=await pending();await setStatus(guest,id,'active');const first=(await getGroup(owner,id)).updateTime;
+  await denied(setStatus(guest,id,'active'));
+  assert.equal((await getGroup(owner,id)).updateTime,first);
+});
+test('29 replayed invitation creation cannot reset an existing pairing',async()=>{
+  const id=await pending();await setStatus(guest,id,'active');
+  await assert.rejects(commit(owner,[invitationWrite(owner.uid,guest.uid,id)]));
+  const w=invitationWrite(owner.uid,guest.uid,id);delete w.currentDocument;await denied(commit(owner,[w]));
+  assert.equal(await status(guest,id),'active');
+  await setStatus(owner,id,'revoked');await denied(commit(owner,[w]));assert.equal(await status(guest,id),'revoked');
+});
+test('30 stranger cannot claim an invitation by overwriting its ID',async()=>{
+  const id=await pending();const w=invitationWrite(stranger.uid,guest.uid,id);delete w.currentDocument;
+  await denied(commit(stranger,[w]));
+  const takeover=invitationWrite(owner.uid,stranger.uid,id);delete takeover.currentDocument;await denied(commit(stranger,[takeover]));
+  const f=(await getGroup(owner,id)).fields;assert.equal(f.inviteeUid.stringValue,guest.uid);assert.equal(f.status.stringValue,'pending');
+});
+test('31 concurrent acceptances by the invitee take effect once',async()=>{
+  const id=await pending();const results=await settle(Array.from({length:6},()=>setStatus(guest,id,'active')));
+  assert.ok(results.filter(r=>r.status==='fulfilled').length<=1);
+  assert.ok(results.filter(r=>r.status==='rejected').every(noEffect));
+  if(!results.some(r=>r.status==='fulfilled')) await until(()=>setStatus(guest,id,'active'));
+  const settled=(await getGroup(owner,id)).updateTime;
+  await denied(setStatus(guest,id,'active'));
+  assert.equal(await status(owner,id),'active');assert.equal((await getGroup(owner,id)).updateTime,settled);
+});
+test('32 concurrent third-party claims fail while the invitee accepts',async()=>{
+  const id=await pending();
+  const results=await settle([setStatus(stranger,id,'active'),setStatus(owner,id,'active'),setStatus(guest,id,'active'),setStatus(stranger,id,'active')]);
+  assert.ok([0,1,3].every(i=>results[i].status==='rejected' && noEffect(results[i])));
+  if(results[2].status!=='fulfilled'){assert.ok(noEffect(results[2]));await until(()=>setStatus(guest,id,'active'));}
+  await denied(getGroup(stranger,id));await denied(setStatus(stranger,id,'active'));
+  const f=(await getGroup(owner,id)).fields;assert.equal(f.status.stringValue,'active');assert.equal(f.inviteeUid.stringValue,guest.uid);
+});
+test('33 revocation racing acceptance always ends revoked',async()=>{
+  for (let round=0;round<4;round++) {
+    const id=await pending();
+    const [accept,revoke]=await settle([setStatus(guest,id,'active'),setStatus(owner,id,'revoked')]);
+    assert.ok(accept.status==='fulfilled' || noEffect(accept));
+    if(revoke.status!=='fulfilled'){assert.ok(noEffect(revoke));await until(()=>setStatus(owner,id,'revoked'));}
+    assert.equal(await status(guest,id),'revoked');await denied(setStatus(guest,id,'active'));
+  }
+});

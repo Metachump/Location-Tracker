@@ -15,6 +15,23 @@ Evaluate Firebase Auth and Firestore against the existing emulator tests. Start 
 | Stop or unpair | Stop local collection and discard pending positions immediately. Persist revocation ahead of retries. Show pending until server confirmation. Invalidate old sessions and clear peer state on confirmation. | Race offline Stop against reconnect. Verify no queued position uploads, no further authorized reads after revocation and bounded visibility while disconnected. |
 | Replace phone | Require reauthentication, invalidate previous device access and obtain fresh consent. | A replaced phone cannot resume using an old queue or invitation. |
 
+### Pair evidence in the emulator rules
+
+`firebase/test/emulator.test.mjs` maps each Pair requirement to a demo-project test. They use fictional accounts only and make no rules changes.
+
+| Requirement | Tests |
+|---|---|
+| Two distinct identities, server-side owner | 11 forged owner, 12 self invitation, 16 missing invitee, 27 unauthenticated create |
+| Bound to the intended recipient | 08 owner cannot accept, 09 stranger cannot accept, 17 invitee cannot be replaced, 30 overwrite by a stranger |
+| Explicit acceptance, sharing starts off | 13 create active denied, 10 invitee accepts; sync test "pending pairing cannot enable synthetic sharing" |
+| Expired | 25 acceptance denied after 24 hours, revocation still allowed |
+| Replayed | 28 second acceptance has no effect, 29 replayed creation cannot reset an active or revoked pairing, 21 and 22 no reopening |
+| Concurrent claims | 31 parallel acceptances take effect once, 32 parallel third-party claims fail, 33 revocation racing acceptance always ends revoked |
+
+Under contention the emulator can reject a concurrent write with 409 ABORTED instead of 403. Neither has any effect. The tests check the final server state and that no unauthorized write succeeded.
+
+Open decisions: the invitation lifetime is 24 hours, which may be longer than "short-lived" should mean. An owner can also hold several pending or active pairings. Both are left unchanged pending review.
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness

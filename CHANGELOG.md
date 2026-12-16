@@ -1,5 +1,9 @@
 # Changelog
 
+## Pair transition evidence
+
+- Added six emulator rules tests for replayed acceptance and creation, invitation takeover, concurrent acceptances, concurrent third-party claims and revocation racing acceptance. Mapped every Pair requirement in the private backend plan to its tests. No rules changes.
+
 ## Documentation
 
 - Rewrote the README around the full Phase 0–9 roadmap, with each gate, its current state and links to the phase documents. Listed the modules and five required workflows. Documentation only.
