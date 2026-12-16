@@ -1,5 +1,9 @@
 # Changelog
 
+## Documentation
+
+- Rewrote the README around the full Phase 0–9 roadmap, with each gate, its current state and links to the phase documents. Listed the modules and five required workflows. Documentation only.
+
 ## Paired process interruption
 
 - Added a two-round paired emulator test that force-stops viewer and publisher processes, checks no automatic publishing, old report suppression, fresh authorized recovery, and pause or revocation during downtime. Ran the offline storage phases across forced process stops.
