@@ -1,5 +1,9 @@
 # Project status — 2026-12-16
 
+## README roadmap
+
+The README now covers all ten roadmap phases with gates, current state and links, replacing the Phase 4.1–5.3 sections. No phase is marked accepted. Documentation only; no code, rules or workflow changes.
+
 ## Paired process interruption
 
 Paired family exchange now forcibly stops each emulator app process while the pair is live, in both role orders, with Location off and generated fictional accounts on the demo backend. Run [49878364618](https://github.com/Metachump/Location-Tracker/actions/runs/49878364618) passed on c539e84 (`paired_restart=PASS`), with the existing `paired_map` exchange and all four offline storage phases passing after `am force-stop` with airplane mode on. The other four workflows also passed on that head.

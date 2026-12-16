@@ -1,38 +1,54 @@
 # Family Location Tracker
-Private two-Pixel, mutually authorized location sharing project. Version 0.3.0 adaptive tracking candidate; not a functioning two-phone sharing app yet.
 
-## What works
-Pure Kotlin adaptive policy and local session adapter, 70 executable checks (tested with Kotlin 1.9/JDK 21). User reported Phase 1 CI green. Phase 2 adds native local-only tracking, explicit consent, foreground notification, motion recognition and diagnostics; Phase 2 Android CI passed per user; Pixel testing pending. Phase 3 adds confidence-aware motion fusion, saved cadence settings, optional quiet hours, local boost and non-coordinate diagnostics; Phase 3 CI pending. No accounts, Firebase, direct network calls or location-history persistence. See `docs/PHASE_2_LOCAL_TRACKING.md`.
+Private two-Pixel, mutually authorized location sharing project. The family app is a 0.5.0-alpha.2 offline preview and the debug emulator lab is 0.5.0-alpha.4. This is not yet a functioning two-phone sharing app. No real locations are shared, and no production backend, billing or deployed rules exist.
+
+## Development roadmap
+
+The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). No phase has been formally accepted yet. Much of the work runs early on fictional data, while the physical Pixel and production gates stay open. [PROJECT_STATUS.md](PROJECT_STATUS.md) has the latest results and [CHANGELOG.md](CHANGELOG.md) lists the changes.
+
+| Phase | Scope | Acceptance gate | Current state |
+|---|---|---|---|
+| 0 | Requirements and repository | User reviews defaults; private repo synced | Private repository in use. See [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md). |
+| 1 | Build and offline demo | Core checks, Android assemble/lint and a Pixel demo pass | CI builds, lints and runs the standalone core checks on every change. Pixel demo acceptance is open. |
+| 2 | Local Android location adapters | Consent and permissions, notification, start/stop, activity/geofence events, stale data tests | Local-only tracking with explicit consent, a foreground notification and motion recognition ([Phase 2](docs/PHASE_2_LOCAL_TRACKING.md)). A separate [Pixel local trial](docs/PIXEL_LOCAL_TRIAL.md) APK is built in CI. Physical results are pending. |
+| 3 | Adaptive integration | Screen-off, movement, traffic, quiet hours and low battery tests; core integrated | Confidence-aware motion fusion, saved cadence, quiet hours and local boost ([Phase 3](docs/PHASE_3_ADAPTIVE_TRACKING.md), [tracking engine](docs/TRACKING_ENGINE.md)). Walking and driving target five seconds. Stationary uses 60/75 seconds, with a five-second minimum. Physical tests are pending. |
+| 4 | Secure backend | Emulator rules denial tests, pairing, revocation, atomic offline retry; no real data until approved | Emulator-only Firebase Auth and Firestore lab with rules tests ([4.1–4.2](docs/PHASE_4_1_2_EMULATOR_BACKEND.md)), synthetic sync ([4.3](docs/PHASE_4_3_SYNTHETIC_SYNC.md)), security and cost hardening ([4.4A](docs/PHASE_4_4_SECURITY_COST.md)), event listeners ([4.4B](docs/PHASE_4_4B_EVENT_SYNC.md)), a [durable synthetic outbox](docs/SYNTHETIC_DURABLE_OUTBOX.md) and [synthetic receipts](docs/ANDROID_SYNTHETIC_RECEIPTS.md). No production project. |
+| 5 | Live map | Both opt in; freshness/accuracy, peer status, no stale-as-live display | Offline family map preview ([5.1](docs/PHASE_5_1_FAMILY_MAP.md)), geographic overview ([5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md)), paired synthetic map in the emulator lab ([5.3](docs/PHASE_5_3_SYNTHETIC_MAP.md)), and offline street-map trials ([5.4](docs/PHASE_5_4_STREET_MAPS.md), [Monaco](docs/PHASE_5_4B_MONACO.md), [Alexandria](docs/PHASE_5_4C_ALEXANDRIA.md), [live synthetic street map](docs/LIVE_SYNTHETIC_STREET_MAP.md)). Freshness labels mark reports as last known at 90 seconds and hides them at 120. |
+| 6 | Geofence alerts | Arrival/departure deduplication and late/missed event behavior | Core [geofence alert policy](docs/GEOFENCE_ALERTS.md), plus fictional Places and alerts in the preview and paired lab. No OS geofences or system notifications yet. |
+| 7 | History | Query/pagination, trip summaries, retention/delete, privacy tests | Fictional, session-only trip history and replay in the preview and paired lab. No stored history, queries or retention yet. |
+| 8 | Reliability | Two Pixels, seven-day battery and latency comparison, offline/reboot/force-stop tests | In progress as independent workstreams. **8A** [physical Pixel checks](docs/PIXEL_FIELD_CHECK.md) are pending on both phones. **8B** battery tuning will use the 8A measurements. **8C** [private backend design](docs/PRIVATE_BACKEND_PLAN.md) is planning only, backed by paired emulator tests, including forced process interruption and restart. See also the [Alexandria Pixel benchmark](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
+| 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan | Not started. See [deployment notes](docs/DEPLOYMENT.md) and [cost model](docs/COST_MODEL.md). |
+
+Do not confuse the simulator, preview or emulator lab with a working location-sharing app.
+
+## Modules
+
+- `:core` is pure Kotlin policy: adaptive cadence, freshness, map, geofence and history logic. Its standalone checks run as `:core:check`.
+- `:app` is the offline family preview and local tracking diagnostics, plus the separate `pixelTrial` build. It has no Internet access.
+- `:emulatorlab` is a debug-only synthetic sync lab for two Android emulators against the local Firebase emulators. Location stays off and all data is fictional.
+- `:mapbenchmark` is the offline Alexandria map benchmark for physical Pixels.
+- `firebase/` holds the emulator rules, offline checks and integration tests for the demo project `demo-family-tracker`.
+
+## Continuous integration
+
+Five GitHub Actions workflows must pass on the exact commit before merging:
+
+- Build and test
+- Android synthetic emulator lab
+- Firebase emulator security
+- Family preview UI
+- Paired family exchange, which uses two disposable emulators and includes the process-interruption test
 
 ## Start on another computer
-1. Clone private GitHub repository (or extract this ZIP). Read `PROJECT_STATUS.md` and `AGENTS.md`.
-2. Install Android Studio supporting AGP 8.9, Android SDK 35 and JDK 17. Open this directory, not the app subdirectory. The pinned build uses Gradle 8.11.1; no wrapper binary is included. Install Gradle 8.11.1 or generate the wrapper with that installation: `gradle wrapper --gradle-version 8.11.1`. Commit the generated wrapper after checking it. If using Android Studio first, configure Gradle to use an installed 8.11.1 distribution. Do not blindly upgrade versions.
-3. Run `gradle :core:check :app:assembleDebug :app:lintDebug` or the equivalent wrapper command (`.\gradlew.bat` on Windows). The GitHub Actions workflow is configured to do the same, and the user reported a successful Phase 1 run. Phase 2 CI passed per user; Phase 3 CI pending.
-4. Install the debug APK on a consenting Pixel only after build and lint succeed. The simulator uses synthetic data; local tracking requires consent and runtime permissions.
-5. Read `docs/DEVELOPMENT_ROADMAP.md`. Next gate: Phase 3 CI + both Pixel acceptance checks. See `docs/PHASE_3_ADAPTIVE_TRACKING.md`.
 
-Standalone core checks: `bash scripts/test-core.sh` or `powershell -File scripts/test-core.ps1` if Kotlin CLI and Java are installed. No Android SDK required for those checks.
+1. Clone the private GitHub repository. Read `PROJECT_STATUS.md` and `AGENTS.md`.
+2. Install Android Studio supporting AGP 8.9, Android SDK 35 and JDK 17. Open this directory, not the app subdirectory. The build is pinned to Gradle 8.11.1 and no wrapper binary is included. Install Gradle 8.11.1, or generate the wrapper with `gradle wrapper --gradle-version 8.11.1` and commit it after checking. Do not blindly upgrade versions.
+3. Run `gradle :core:check :app:assembleDebug :app:lintDebug`, or `.\gradlew.bat` on Windows if you generated the wrapper.
+4. Install the debug APK on a consenting Pixel only after build and lint succeed. The simulator uses synthetic data, and local tracking requires consent and runtime permissions.
+5. For the Firebase emulator lab, run `npm ci --ignore-scripts` in `firebase`. Then use `npm test` for offline checks, `npm run test:emulator` for rules and integration tests, and `npm run demo` for the synthetic pairing lifecycle.
+
+The standalone core checks run with `bash scripts/test-core.sh` or `powershell -File scripts/test-core.ps1` if the Kotlin CLI and Java are installed. No Android SDK is required for those checks.
 
 ## Repository safety
-Keep repo private. Do not upload personal GPS, account credentials, signing keys or service account keys. No production Firebase project until security rules, emulator tests and explicit approval. See `docs/SECURITY.md`.
 
-### Phase 4.1–4.2 emulator-only backend lab
-See [backend lab documentation](docs/PHASE_4_1_2_EMULATOR_BACKEND.md). Run `cd firebase && npm test` for offline checks. Install the locked CLI with `npm ci --ignore-scripts` in `firebase`, then use `npm run test:emulator` for Auth and Firestore integration tests, and `npm run demo` for the synthetic pairing lifecycle. No production project or Android internet permission is required. The separate Firebase emulator security CI workflow must pass before merging.
-
-### Phase 4.3 synthetic synchronization lab
-Separate debug-only Android module `:emulatorlab` for two Android emulators on a trusted local host. No location permission or actual coordinates; original Android tracker remains offline. See [Phase 4.3 lab guide](docs/PHASE_4_3_SYNTHETIC_SYNC.md) for configuration, test gates and limitations.
-
-### Phase 4.4A security and cost hardening
-See [Phase 4.4A guide](docs/PHASE_4_4_SECURITY_COST.md). Emulator-only adaptive polling, session expiry, read backoff, per-share server publication limits and cost planning. Event listeners, secure token refresh and production gates remain open. No actual GPS transmission.
-
-### Phase 4.4B candidate
-Synthetic lab adds SDK Auth and foreground Firestore listeners while retaining conditional REST publication. See [Phase 4.4B design and runtime acceptance](docs/PHASE_4_4B_EVENT_SYNC.md). No real GPS transmission or production setup.
-
-### Phase 5.1 family map preview (v0.5.0-alpha.1 candidate)
-The default `:app` screen is a fictional offline Family Map with selectable member markers, accuracy rings, member status, controlled time/sample scenarios, fit/zoom and Map/History/Places/Settings navigation. Existing local GPS diagnostics and policy simulator remain accessible; no real locations are fed to the map. See [Phase 5.1 design and acceptance](docs/PHASE_5_1_FAMILY_MAP.md). Geographic map integration and live authorized synthetic data are deferred. All three CI workflows must pass for the actual new commit.
-
-### Phase 5.2 geographic overview (candidate)
-The default family map now uses bundled Natural Earth country outlines with fictional member samples. Drag/pinch or use zoom buttons, fit both, select a member, follow, or switch to the original fictional grid. No street-level tiles or external network requests are used. See [Phase 5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md) for provenance and manual acceptance checks. Production Firebase and real GPS sharing remain disabled.
-
-### Phase 5.3 synthetic family map
-The debug-only Android emulator lab now renders server-confirmed synthetic reports on the shared offline map. The main app remains offline. See [setup, timing and acceptance checks](docs/PHASE_5_3_SYNTHETIC_MAP.md).
+Keep the repo private. Do not upload personal GPS, account credentials, signing keys or service account keys. Do not create a production Firebase project, deploy rules or enable billing until security rules, emulator tests and explicit approval are in place. See [docs/SECURITY.md](docs/SECURITY.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
