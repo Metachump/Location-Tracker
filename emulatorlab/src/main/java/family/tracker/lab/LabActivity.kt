@@ -455,7 +455,7 @@ class LabActivity : ComponentActivity() {
         groupEpoch++; groupListener?.remove(); groupListener=null; detachPeer(all = true)
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
-    private fun displayPeer(slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
+    private fun displayPeer(source: Pair<String, String>, slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
                             firstSeen: Long, sequence: Long?, motion: String?, rechecked: Boolean = false) {
         val received = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
@@ -467,7 +467,7 @@ class LabActivity : ComponentActivity() {
                 if (rechecked && gate.isEnabled()) {
                     saved?.resume(sequence, firstSeen, SystemClock.elapsedRealtime())?.let { peerFeed.value = it }
                 }
-                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence, motion)
+                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence, motion, source)
                 renderMap()
             }
         }
@@ -477,6 +477,7 @@ class LabActivity : ComponentActivity() {
         val g=group ?: return
         if(!visible.get() || destroyed || !groupConfirmed || g.status!="active" || peerListener!=null) return
         if(!reserveListener()) return
+        val source = g.id to g.peer(a.uid)
         val epoch=++peerEpoch
         val view=viewGeneration.get()
         peerListener=sdk.db.document("groups/${g.id}/testShares/${g.peer(a.uid)}")
@@ -499,7 +500,7 @@ class LabActivity : ComponentActivity() {
                     val seen = SystemClock.elapsedRealtime()
                     val delay = labRecheckDelay(System.currentTimeMillis(), stamp, cached, pending)
                     if (delay == null) {
-                        displayPeer(slot, stamp, cached, pending, seen, sequence, motion)
+                        displayPeer(source, slot, stamp, cached, pending, seen, sequence, motion)
                     } else {
                         main.post {
                             if (!destroyed && visible.get() && view == viewGeneration.get()) {
@@ -522,7 +523,7 @@ class LabActivity : ComponentActivity() {
                                 val share = try { client.share(a, g.id, g.peer(a.uid)) } catch (_: Exception) { null }
                                 if (current() && share?.enabled == true && share.slot.toLong() == slot && share.seq.toLong() == sequence && share.motion == motion &&
                                     runCatching { Instant.parse(share.updatedAt).toEpochMilli() }.getOrNull() == stamp) {
-                                    displayPeer(slot, stamp, false, false, seen, share.seq.toLong(), motion, rechecked = true)
+                                    displayPeer(source, slot, stamp, false, false, seen, share.seq.toLong(), motion, rechecked = true)
                                 } else if (current()) clearPeer()
                             }
                         }, delay)

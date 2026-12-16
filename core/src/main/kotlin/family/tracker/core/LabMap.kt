@@ -15,17 +15,38 @@ class LabMap {
     private data class Sample(val slot: Int, val received: Long, val deadline: Long, val sequence: Long? = null, val motion: String? = null)
     private val samples = mutableMapOf<PreviewMember, Sample>()
 
+    // Keep only the current stream identity and counter across listener interruptions.
+    // Clearing the display must not make an old report eligible again.
+    private var stream: Pair<String, String>? = null
+    private var highestSequence = 0L
+
     fun clear() = samples.clear()
     fun hidePeer() { samples.remove(PreviewMember.B) }
 
     fun peer(slot: Long?, now: Long, wallNow: Long, serverTime: Long?, cached: Boolean, pending: Boolean,
-             firstSeen: Long = now, sequence: Long? = null, motion: String? = null) {
-        hidePeer()
-        val remaining = labSampleRemainingMs(wallNow, serverTime, cached, pending)
-        if (slot != null && slot in 0L..3L && remaining > 0) {
-            val deadline = minOf(now + remaining, firstSeen + LAB_SAMPLE_LEASE_MS)
-            if (firstSeen <= now && now < deadline) samples[PreviewMember.B] = Sample(slot.toInt(), now, deadline, sequence, motion)
+             firstSeen: Long = now, sequence: Long? = null, motion: String? = null,
+             source: Pair<String, String>? = null) {
+        if (source != stream) {
+            hidePeer()
+            stream = source
+            highestSequence = 0
         }
+        val remaining = labSampleRemainingMs(wallNow, serverTime, cached, pending)
+        val deadline = minOf(now + remaining, firstSeen + LAB_SAMPLE_LEASE_MS)
+        if (slot == null || slot !in 0L..3L || firstSeen > now || now >= deadline) {
+            hidePeer()
+            return
+        }
+        if (source != null) {
+            if (sequence == null || sequence !in 1L..Int.MAX_VALUE.toLong()) {
+                hidePeer()
+                return
+            }
+            // Duplicates cannot renew a lease or restore a hidden point.
+            if (sequence <= highestSequence) return
+            highestSequence = sequence
+        }
+        samples[PreviewMember.B] = Sample(slot.toInt(), now, deadline, sequence, motion)
     }
 
     // Start the lease before the request. Network latency must never extend it.

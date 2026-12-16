@@ -66,3 +66,13 @@ The foreground lab starts a new clock on successful enable. The first point is d
 | Suppress new reports while the viewer retains the confirmed point | Drop follow and motion at 90 seconds. Hide at 120 seconds. Earlier loss of authorization takes precedence. |
 
 Repeat with roles reversed. Record timing and counts only. A settled 75-second interval targets 48 reports per hour compared with 60 at one minute. This estimates publication frequency only. Measure battery on the physical phones separately.
+
+## Reconnect exercise
+
+With two paired emulators, select stationary mode on A. After B receives a confirmed point, interrupt B's connection to the local emulator host. When a cached snapshot or listener loss clears the point, restore the connection before A sends another report.
+
+1. Verify the old point stays hidden even if the server confirms the same sequence again.
+2. Change A to Walking. Verify B displays the next confirmed report and can follow it again. Allow for listener retry delay. If sharing stopped, explicitly enable it again.
+3. Repeat with roles reversed. Pause the sender during the outage and verify no point returns after recovery until sharing is enabled and a new point is published.
+
+The guard retains the current group and publisher identity and the highest accepted sequence in the map instance. It retains no point after a display clear. Changing to another report stream or recreating the map starts a new counter. A report never previously accepted can still appear if confirmed within the original lease. This does not detect an outage before the SDK reports it or the lease expires.
