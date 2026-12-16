@@ -1,5 +1,11 @@
 # Project status — 2026-12-16
 
+## Pair transition evidence (8C)
+
+The private backend plan's Pair row now has emulator evidence for each requirement. Six new rules tests cover replayed acceptance, replayed creation of an active or revoked invitation, takeover of an invitation ID by a stranger, parallel acceptances, parallel third-party claims and revocation racing acceptance. Local runs on the demo project passed 78 of 78 emulator tests across the three suites on repeated runs, plus 30 offline Firebase checks. Firebase emulator security CI runs on the PR.
+
+Finding: under contention the emulator can return 409 ABORTED instead of 403 for a losing concurrent write. Neither has an effect, so the tests check final server state. No rules, permissions, Android or cadence changes. Open for review: the 24-hour invitation lifetime and whether an owner may hold several pairings. Pixel results have not been supplied; 8A remains pending on both phones.
+
 ## README roadmap
 
 The README now covers all ten roadmap phases with gates, current state and links, replacing the Phase 4.1–5.3 sections. No phase is marked accepted. Documentation only; no code, rules or workflow changes.
