@@ -1,5 +1,9 @@
 # Changelog
 
+## Adaptive freshness
+
+- Centralized current, last-known and hidden states for the fictional map. Added offline boundary checks for proposed stationary windows. No server or permission changes.
+
 ## Phase 8 preparation
 
 - Added repeatable independent Pixel checks, a proposed private sharing lifecycle and an offline two-phone usage report with three regression tests.

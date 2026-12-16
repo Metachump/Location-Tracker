@@ -1,5 +1,9 @@
 # Project status — 2026-12-16
 
+## Adaptive freshness
+
+Seven standalone Kotlin policy checks passed locally. The fictional map labels stale reports as last known and retains its 120-second lease. Longer windows are tested offline only. Full integration checks run in CI. Next verify the field trials and design authenticated cadence metadata and revocation before considering any longer server lease.
+
 ## Phase 8 preparation
 
 [Two-Pixel field protocol](docs/PIXEL_FIELD_CHECK.md) and [private backend proposal](docs/PRIVATE_BACKEND_PLAN.md) are ready for review. All 14 resource-local tests passed locally on Node 24. The offline report reproduced five scenarios. Physical results remain pending. Next test synthetic freshness across longer stationary intervals. No cloud activation or Android changes.

@@ -74,6 +74,7 @@ fun main() {
     labListenerChecks(::test)
     familyMapPreviewChecks(::test)
     geographicMapChecks(::test)
+    reportFreshnessChecks(::test)
     labMapChecks(::test)
     syntheticOutboxChecks(::test)
     peerReceiptChecks(::test)
