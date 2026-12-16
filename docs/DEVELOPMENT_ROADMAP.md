@@ -13,3 +13,8 @@
 | 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan |
 
 Phase 3 pure policy component was implemented early; phases not yet accepted. Do not confuse simulator with a functioning location app.
+
+
+## Reliability preparation
+
+Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning](PRIVATE_BACKEND_PLAN.md). Use the measurements for 8B battery tuning. These workstreams leave the earlier acceptance gates open.
