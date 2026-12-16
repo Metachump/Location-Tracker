@@ -161,7 +161,7 @@ internal fun Instrumentation.pairedRestartStep(args: Bundle) {
                 }
             }
             "viewer-after-revoke" -> {
-                driver.await("starts signed out") { all -> all.none { it.text.startsWith("Account: ") } }
+                driver.await("starts signed out") { driver.signedOut(it) }
                 driver.signIn(email, password, register = false)
                 driver.openGroup(group)
                 driver.await("revoked pairing") { driver.summary(it).contains("Pairing: revoked") }
@@ -262,6 +262,11 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
     }
 
     fun summary(all: List<TextView>) = all.firstOrNull { it.text.startsWith("Account: ") }?.text.toString()
+    // A new process has no account, group or enabled sharing. The summary is either the initial
+    // label or the first snapshot taken in onStart.
+    fun signedOut(all: List<TextView>) = summary(all).let {
+        it.startsWith("Account: signed out\nGroup: none\nPairing: none\n") && localOff(all)
+    } || (all.none { it.text.startsWith("Account: ") } && all.any { it.text.toString() == "Signed out" })
     fun live(all: List<TextView>) = all.firstOrNull { it.text.startsWith("Live demo: ") }?.text.toString()
     fun peerHidden(all: List<TextView>) = live(all).let { it.startsWith("Live demo: ") && it.endsWith("B hidden") }
     fun activityCleared(all: List<TextView>) = all.any { it.text.toString() == "Peer activity: 0 samples · 0 alerts" }
@@ -294,8 +299,7 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
     /** A restarted process must start signed out and with local sharing off. */
     fun reopen(email: String, password: String, group: String) {
         await("starts signed out") { all ->
-            all.none { it.text.startsWith("Account: ") } && all.any { it.text.toString() == "Signed out" } &&
-                all.any { it.text.toString() == "No network calls until you sign in." }
+            signedOut(all) && all.any { it.text.toString() == "No network calls until you sign in." }
         }
         signIn(email, password, register = false)
         await("local sharing off after restart") { localOff(it) }
