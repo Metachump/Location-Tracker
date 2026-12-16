@@ -287,7 +287,6 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
         enter("Synthetic email @example.test", email)
         enter("Synthetic password, 12+ characters", password)
         click(if (register) "Create test account" else "Sign in to test account")
-        var uid = ""
         await("account") {
             uid = summary(it).substringAfter("Account: ", "").substringBefore('\n')
             uid.matches(Regex("[A-Za-z0-9_-]{1,128}"))
@@ -297,6 +296,7 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
 
     fun openGroup(id: String) {
         require(id.matches(Regex("[a-f0-9-]{36}")))
+        groupId = id
         enter("Invitation / group ID", id)
         click("Open group")
     }
@@ -314,9 +314,28 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
         awaitConfirmed()
     }
 
+    private var uid = ""
+    private var groupId = ""
+
     fun serverPause() {
         click("Pause synthetic sharing")
-        await("server-confirmed pause") { all -> all.any { it.text.startsWith("Sharing paused on server") } }
+        try {
+            await("server-confirmed pause") { all -> all.any { it.text.startsWith("Sharing paused on server") } }
+        } catch (failure: IllegalStateException) {
+            // Temporary diagnostic: repeat the lab's own pause request and report only its outcome.
+            val outcome = try {
+                val client = LabClient(LabSdk.get(context))
+                val account = Account(uid, SystemClock.elapsedRealtime())
+                val share = client.share(account, groupId, uid)
+                report("diag share seq=${share?.seq} enabled=${share?.enabled} slot=${share?.slot}")
+                if (share?.enabled == true) client.publish(account, groupId, false, -1, share)
+                "ok"
+            } catch (e: Exception) {
+                "${e.javaClass.simpleName} ${(e as? LabError)?.status ?: ""} ${e.message?.take(80)}"
+            }
+            report("diag pause ${outcome.replace(Regex("[^A-Za-z0-9 .=_-]"), "_")}")
+            throw failure
+        }
     }
 
     fun checkpoint(): Long {
