@@ -68,4 +68,26 @@ fun labMapChecks(test: (String, () -> Unit) -> Unit) {
         val map = LabMap()
         map.update(); check(map.markers(499).isEmpty()); check(map.markers(500).isEmpty())
     }
+    test("confirmed motion changes even at the same slot and never extends freshness") {
+        val map = LabMap()
+        fun send(t: Long, mode: String?) =
+            map.peer(1, t, 100_000, 100_000, false, false, sequence = t + 1, motion = mode)
+        send(0, "STILL")
+        check(map.readings(0).single().reportedMotion == "Stationary")
+        send(1, "WALKING")
+        check(map.readings(1).single().reportedMotion == "Walking")
+        send(2, "DRIVING")
+        check(map.readings(90_001).single().reportedMotion == "Driving")
+        check(map.readings(90_002).single().reportedMotion == null)
+        check(map.readings(120_002).isEmpty())
+    }
+    test("missing and unrecognized motion never imply stationary") {
+        val map = LabMap()
+        for (mode in listOf("STILL", null, "unknown")) {
+            map.peer(1, 0, 100_000, 100_000, false, false, motion = mode)
+            check(map.readings(0).single().reportedMotion == if (mode == "STILL") "Stationary" else null)
+        }
+        map.peer(1, 0, 100_000, 100_000, true, false, motion = "STILL")
+        check(map.readings(0).isEmpty())
+    }
 }

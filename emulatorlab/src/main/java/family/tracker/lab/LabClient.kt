@@ -15,7 +15,7 @@ internal data class Account(val uid: String, val authenticatedAt: Long)
 internal data class Group(val id: String, val owner: String, val guest: String, val status: String) {
     fun peer(uid: String) = if (owner == uid) guest else owner
 }
-internal data class Share(val seq: Int, val slot: Int, val enabled: Boolean, val updatedAt: String, val version: String)
+internal data class Share(val seq: Int, val slot: Int, val enabled: Boolean, val updatedAt: String, val version: String, val motion: String? = null)
 private data class Receipt(
     val session: String, val enabled: Boolean, val sequence: Long, val slot: Int,
     val capturedWallMs: Long, val version: String
@@ -92,13 +92,14 @@ internal class LabClient(private val sdk: LabSdk) : ReceiptTransport {
         val d = try { request("$base/groups/${groupId(id)}/testShares/${uid(user)}",a) }
         catch (e: LabError) { if(e.status == 404) return null else throw e }
         val f = fields(d)
-        return Share(number(f,"seq"),number(f,"slot"),f.getJSONObject("enabled").getBoolean("booleanValue"),f.getJSONObject("updatedAt").getString("timestampValue"),d.getString("updateTime"))
+        return Share(number(f,"seq"),number(f,"slot"),f.getJSONObject("enabled").getBoolean("booleanValue"),f.getJSONObject("updatedAt").getString("timestampValue"),d.getString("updateTime"), f.optJSONObject("motion")?.optString("stringValue"))
     }
-    fun publish(a: Account, id: String, enabled: Boolean, slot: Int, previous: Share?, allowed: () -> Boolean = { true }) {
+    fun publish(a: Account, id: String, enabled: Boolean, slot: Int, previous: Share?, motion: String? = null, allowed: () -> Boolean = { true }) {
         require(slot in -1..3 && (enabled || slot == -1))
         val seq = (previous?.seq ?: 0) + 1
         require(seq > 0)
         val f = JSONObject().put("enabled",JSONObject().put("booleanValue",enabled)).put("seq",integer(seq)).put("slot",integer(slot))
+        if (motion != null) f.put("motion", text(motion))
         val pre = if(previous==null) JSONObject().put("exists",false) else JSONObject().put("updateTime",previous.version)
         commit(a,write(shareName(id,a.uid),f).put("updateTransforms",serverTime("updatedAt")).put("currentDocument",pre),allowed)
     }

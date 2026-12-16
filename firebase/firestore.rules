@@ -36,7 +36,9 @@ service cloud.firestore {
     function activeGroup(g) { return g.status == 'active' && participant(g); }
     function validShare(d) {
       return d.keys().hasAll(['enabled', 'seq', 'slot', 'updatedAt'])
-        && d.keys().hasOnly(['enabled', 'seq', 'slot', 'updatedAt'])
+        && d.keys().hasOnly(['enabled', 'seq', 'slot', 'updatedAt', 'motion'])
+        && (!('motion' in d) || (d.enabled && d.slot >= 0
+            && d.motion in ['STILL', 'WALKING', 'DRIVING']))
         && d.enabled is bool && d.seq is int && d.seq >= 1 && d.seq <= 2147483647
         && d.slot is int && d.slot >= -1 && d.slot <= 3
         && (d.enabled || d.slot == -1) && d.updatedAt == request.time;
