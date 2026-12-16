@@ -142,4 +142,36 @@ fun labMapChecks(test: (String, () -> Unit) -> Unit) {
         map.event(3, 3)
         check(map.readings(3).single().sequence == 3L)
     }
+    test("a new map rejects an already committed report after restart") {
+        val work = java.nio.file.Files.createTempDirectory("lab-restart").toFile()
+        try {
+            val file = java.io.File(work, "sequence")
+            val stream = "synthetic-group" to "synthetic-publisher"
+            check(LabReplayCheckpoint(file).record(stream, 7) == 0L)
+            check(!file.readText().contains("synthetic"))
+            val recreated = LabMap()
+            fun deliver(seq: Long) {
+                val prior = LabReplayCheckpoint(file).record(stream, seq)
+                recreated.peer(1, 0, 100, 100, false, false, sequence = seq,
+                    source = stream, priorSequence = prior)
+            }
+            deliver(7)
+            deliver(6)
+            check(recreated.readings(0).isEmpty())
+            deliver(8)
+            check(recreated.readings(0).single().sequence == 8L)
+            check(LabReplayCheckpoint(file).record("another" to "sender", 1) == 0L)
+        } finally { work.deleteRecursively() }
+    }
+    test("abandoned writes are ignored and damaged counters fail closed") {
+        val work = java.nio.file.Files.createTempDirectory("lab-interrupt").toFile()
+        try {
+            val file = java.io.File(work, "sequence")
+            LabReplayCheckpoint(file).record(source, 9)
+            java.io.File(work, "sequence.tmp").writeText("partial")
+            check(LabReplayCheckpoint(file).record(source, 7) == 9L)
+            file.writeText(file.readText().replace("\n9\n", "\n1\n"))
+            check(runCatching { LabReplayCheckpoint(file).record(source, 8) }.isFailure)
+        } finally { work.deleteRecursively() }
+    }
 }

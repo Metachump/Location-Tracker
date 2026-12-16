@@ -1,5 +1,9 @@
 # Changelog
 
+## Lab process recovery
+
+- Persist one fictional stream fingerprint and sequence with a checksum before display. Reject old enable approvals across sessions and exercise recovery in the offline Android storage phases.
+
 ## Paired lab recovery
 
 - Read the paired driving button interval from SyntheticCadence in the instrumentation trial.

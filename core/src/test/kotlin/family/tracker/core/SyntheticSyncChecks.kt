@@ -13,4 +13,14 @@ fun syntheticSyncChecks(test: (String, () -> Unit) -> Unit) {
     }
     test("phase4 lab stationary reports less frequently than moving") { check(!syntheticReportDue(30000,0,SyntheticCadence.STILL));check(syntheticReportDue(30000,0,SyntheticCadence.WALKING));check(syntheticReportDue(60000,0,SyntheticCadence.STILL)) }
     test("phase4 lab only four synthetic samples and no motion while still") { check(nextSyntheticSlot(3,SyntheticCadence.DRIVING)==0);check(nextSyntheticSlot(2,SyntheticCadence.STILL)==2);check(runCatching{nextSyntheticSlot(4,SyntheticCadence.WALKING)}.isFailure) }
+    test("recreated sender requires its own one-time approval") {
+        val old = SyntheticShareGate().beginEnable()
+        val restarted = SyntheticShareGate()
+        check(!restarted.isEnabled())
+        val fresh = restarted.beginEnable()
+        check(!restarted.confirmEnable(old) && !restarted.isEnabled())
+        check(restarted.confirmEnable(fresh))
+        check(!restarted.confirmEnable(fresh))
+        check(restarted.stop() && !restarted.isEnabled())
+    }
 }

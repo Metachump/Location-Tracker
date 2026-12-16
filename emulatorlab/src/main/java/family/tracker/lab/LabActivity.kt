@@ -455,11 +455,24 @@ class LabActivity : ComponentActivity() {
         groupEpoch++; groupListener?.remove(); groupListener=null; detachPeer(all = true)
         groupConfirmed=false; nextRetryAt=Long.MAX_VALUE
     }
+    private val checkpoint by lazy {
+        family.tracker.core.LabReplayCheckpoint(java.io.File(noBackupFilesDir, "lab-peer-sequence"))
+    }
+
     private fun displayPeer(source: Pair<String, String>, slot: Long?, serverTime: Long?, cached: Boolean, pending: Boolean,
                             firstSeen: Long, sequence: Long?, motion: String?, rechecked: Boolean = false) {
         val received = SystemClock.elapsedRealtime()
         val wall = System.currentTimeMillis()
         val generation = viewGeneration.get()
+        // This callback runs on the serialized SDK worker, never on the UI thread.
+        val prior = if (sequence != null && slot != null && slot in 0L..3L &&
+            firstSeen <= received && received - firstSeen < family.tracker.core.LAB_SAMPLE_LEASE_MS &&
+            family.tracker.core.labSampleRemainingMs(wall, serverTime, cached, pending) > 0) {
+            try { checkpoint.record(source, sequence) } catch (_: Exception) {
+                clearPeer()
+                return
+            }
+        } else 0L
         main.post {
             if (!destroyed && visible.get() && generation == viewGeneration.get()) {
                 val saved = recheckFeed
@@ -467,7 +480,7 @@ class LabActivity : ComponentActivity() {
                 if (rechecked && gate.isEnabled()) {
                     saved?.resume(sequence, firstSeen, SystemClock.elapsedRealtime())?.let { peerFeed.value = it }
                 }
-                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence, motion, source)
+                map.peer(slot, received, wall, serverTime, cached, pending, firstSeen, sequence, motion, source, prior)
                 renderMap()
             }
         }

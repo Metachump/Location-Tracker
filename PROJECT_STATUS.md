@@ -1,8 +1,8 @@
 # Project status — 2026-12-16
 
-## CI follow-up
+## Interrupted paired sessions
 
-Family preview passed on retry after the Android 35 ZIP error. Both paired roles waited for the previous 15-second button. Updated the test to use the driving cadence and retained the exchange and pause assertions. Paired rerun pending.
+All five PR #50 workflows passed after the paired button fix and SDK retry. The lab now remembers the last sequence across process recreation for one fictional stream. Enable approval is single-use and bound to the requesting gate. Local verification passed 57 targeted Kotlin checks and a separate abrupt JVM termination and restart exercise. Android CI and the manual paired restart exercise in docs/PRIVATE_BACKEND_PLAN.md remain pending. No changes to the Pixel trial or reporting intervals.
 
 ## Paired lab reconnect behavior
 
