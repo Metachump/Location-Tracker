@@ -1,5 +1,21 @@
 # Project status — 2026-12-16
 
+## Paired process interruption
+
+Paired family exchange now forcibly stops each emulator app process while the pair is live, in both role orders, with Location off and generated fictional accounts on the demo backend. Run [49878364618](https://github.com/Metachump/Location-Tracker/actions/runs/49878364618) passed on c539e84 (`paired_restart=PASS`), with the existing `paired_map` exchange and all four offline storage phases passing after `am force-stop` with airplane mode on. The other four workflows also passed on that head.
+
+What the run showed, from read-only emulator checks and the on-screen lab state:
+
+- Neither restarted app published automatically. Local sharing stayed off with zero reports until a fresh enable action and server acknowledgment.
+- A restarted viewer kept the previously displayed sequence hidden while the server still allowed reading it, then showed a newer confirmed sequence (r1 seq 16, r2 seq 12). A repeated newer report cannot extend its deadline (new core check).
+- A publisher stopped mid-exchange left an unexpired enabled lease. The restarted app must pause on the server before re-enabling, because the rules reject an enable while the record is enabled and fresh. The earlier approval did not activate the new session.
+- Round 1 paused and round 2 revoked the group while the viewer was stopped. On reopening, the viewer showed no stale point, follow target or activity, and the paused or revoked state was shown as server-confirmed.
+- A damaged checkpoint hid the peer until the host cleared it, simulating clearing lab data. A changed stream replaced the checkpoint on its first report (prior 7, first 6) but the order is not deterministic.
+
+App fix: after a restart the emulator returned CANCELLED (HTTP 499) for a pause write that had already been applied. The lab now confirms an ambiguous pause only by reading back a newer disabled record, and otherwise still reports it as unconfirmed with the failure kind. No rules, permissions, billing, cadence or Pixel changes.
+
+Limitations: GitHub-hosted emulators only, no KVM locally. Compose follow state is not inspectable by the test and is inferred from the hidden peer. The interrupt during a pending enable is timing-dependent. Pixel results have not been supplied; docs/PIXEL_FIELD_CHECK.md remains pending on both phones. 8A physical validation and 8C backend preparation remain independent.
+
 ## Interrupted paired sessions
 
 All five PR #50 workflows passed after the paired button fix and SDK retry. The lab now remembers the last sequence across process recreation for one fictional stream. Enable approval is single-use and bound to the requesting gate. Local verification passed 57 targeted Kotlin checks and a separate abrupt JVM termination and restart exercise. Android CI and the manual paired restart exercise in docs/PRIVATE_BACKEND_PLAN.md remain pending. No changes to the Pixel trial or reporting intervals.

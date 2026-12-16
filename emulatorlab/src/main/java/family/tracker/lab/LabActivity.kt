@@ -337,13 +337,21 @@ class LabActivity : ComponentActivity() {
             labListenerTickDelay(now,a.authenticatedAt,nextRetryAt,gate.isEnabled() && groupConfirmed,schedule?.acknowledgedAt,cadence,schedule)
     }
     private fun requireGroup() = checkNotNull(group) { "Open a group first" }
+    /** Names only the failure kind, never response bodies or identifiers. */
+    private fun pauseFailure(e: Exception) = (e as? LabError)?.let { "HTTP ${it.status}" } ?: e.javaClass.simpleName.ifEmpty { "error" }
     private fun pauseServer(): String {
         gate.stop()
         val a=account ?: return "Local sharing stopped"
         val g=group ?: return "Local sharing stopped"
         if(g.status!="active") return "Local sharing stopped; group not active"
         val current=client.share(a,g.id,a.uid)
-        if(current?.enabled==true) client.publish(a,g.id,false,-1,current)
+        if(current?.enabled==true) try { client.publish(a,g.id,false,-1,current) } catch(e: Exception) {
+            // An ambiguous reply (e.g. emulator CANCELLED) may follow an applied write; only a
+            // server read showing our newer disabled record confirms the pause.
+            val after=runCatching { client.share(a,g.id,a.uid) }.getOrNull()
+            if(after==null || after.enabled || after.seq<=current.seq) throw e
+            return "Sharing paused on server (confirmed by read after ${pauseFailure(e)})"
+        }
         return "Sharing paused on server"
     }
     private fun invalidateDisplay() {
@@ -600,7 +608,7 @@ class LabActivity : ComponentActivity() {
         worker.execute {
             detachAll()
             val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
-            val message=try { pauseServer() } catch(_:Exception) { "Local reports stopped. Server pause unconfirmed; last sample lease expires." }
+            val message=try { pauseServer() } catch(e:Exception) { "Local reports stopped. Server pause unconfirmed (${pauseFailure(e)}); last sample lease expires." }
             attachGroup(); scheduleNext()
             val text=snapshot()
             main.post { if(!destroyed) {

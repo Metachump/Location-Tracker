@@ -1,5 +1,10 @@
 # Changelog
 
+## Paired process interruption
+
+- Added a two-round paired emulator test that force-stops viewer and publisher processes, checks no automatic publishing, old report suppression, fresh authorized recovery, and pause or revocation during downtime. Ran the offline storage phases across forced process stops.
+- Confirmed an ambiguous server pause (emulator CANCELLED after an applied write) by reading back the disabled record, and named the failure kind when a pause stays unconfirmed.
+
 ## Lab process recovery
 
 - Persist one fictional stream fingerprint and sequence with a checksum before display. Reject old enable approvals across sessions and exercise recovery in the offline Android storage phases.

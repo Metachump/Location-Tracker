@@ -10,7 +10,8 @@
     "test": "node --test test/local.test.mjs test/sync-local.test.mjs test/resource-local.test.mjs",
     "test:emulator": "firebase emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node --test test/emulator.test.mjs test/sync-emulator.test.mjs test/outbox-emulator.test.mjs\"",
     "demo": "firebase emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"node demo.mjs\"",
-    "paired": "firebase emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"bash ../scripts/paired-family.sh\""
+    "paired": "firebase emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"bash ../scripts/paired-family.sh\"",
+    "paired-restart": "firebase emulators:exec --project demo-family-tracker --only auth,firestore --config firebase.json \"bash ../scripts/paired-restart.sh\""
   },
   "devDependencies": {
     "firebase-tools": "15.39.0"
