@@ -83,4 +83,6 @@ The serialized worker commits the counter before display. An interruption after 
 
 After a process stop, confirm local sharing is off. Authenticate and reopen the same fictional group. Verify a previously displayed sequence stays hidden until the sender supplies a newer point. Verify publishing requires a new enable action and acknowledgment. An interrupted sender cannot guarantee a server pause. The prior report can remain visible to the other emulator until its existing lease expires.
 
+Paired family exchange automates this exercise with `scripts/paired-restart.sh` in both role orders, using forced process stops and read-only checks in `firebase/restart-oracle.mjs`. A restarted publisher with an unexpired lease must pause before re-enabling, and enable is still limited to once every five seconds after the last write. A pause is reported as confirmed only after the server acknowledges it or a read shows the newer disabled record.
+
 The offline Android storage phases also exercise the counter across process boundaries. The separate synthetic receipt outbox retains its own retry and revocation behavior.
