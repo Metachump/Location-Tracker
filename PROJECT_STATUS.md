@@ -1,5 +1,13 @@
 # Project status — 2026-12-16
 
+## CI follow-up
+
+Family preview passed on retry after the Android 35 ZIP error. Both paired roles waited for the previous 15-second button. Updated the test to use the driving cadence and retained the exchange and pause assertions. Paired rerun pending.
+
+## Paired lab reconnect behavior
+
+The map remembers the highest accepted sequence for the current fictional group and peer in memory. After a display clear, the same report cannot reappear on listener recovery. A newer confirmed report restores the point. Local verification passed 54 targeted Kotlin checks. Android integration and interrupted two-emulator testing remain pending. See docs/PRIVATE_BACKEND_PLAN.md for the recovery exercise.
+
 ## Adaptive lab check-ins
 
 Walking and driving now both target five seconds after acknowledgment. The foreground emulator uses a 75-second target after two acknowledged stationary points. Changes in selected mode wake the sender after the five-second floor. No server lease, rules or Pixel changes. Local verification passed 50 targeted Kotlin checks with the repository cadence enum and 14 Node resource checks. Full Android and paired integration remain pending. Next run the paired timing checklist in docs/PRIVATE_BACKEND_PLAN.md and compare physical trials separately.

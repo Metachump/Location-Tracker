@@ -90,4 +90,56 @@ fun labMapChecks(test: (String, () -> Unit) -> Unit) {
         map.peer(1, 0, 100_000, 100_000, true, false, motion = "STILL")
         check(map.readings(0).isEmpty())
     }
+    val source = "group" to "peer"
+    fun LabMap.event(seq: Long?, now: Long, cached: Boolean = false, pending: Boolean = false,
+                     key: Pair<String, String> = source, slot: Long = 1) =
+        peer(slot, now, 100_000, 100_000, cached, pending, sequence = seq, source = key)
+
+    test("reconnection waits for a new confirmed point after cache fallback") {
+        val map = LabMap()
+        map.event(4, 0)
+        check(map.readings(0).single().sequence == 4L)
+        map.event(5, 100, cached = true)
+        map.event(4, 200)
+        check(map.readings(200).isEmpty())
+        map.event(5, 300)
+        check(map.readings(300).single().sequence == 5L)
+    }
+    test("duplicate and reordered callbacks cannot refresh or replace a point") {
+        val map = LabMap()
+        map.event(8, 0)
+        map.event(8, 89_999)
+        map.event(7, 90_000, slot = 2)
+        val row = map.readings(90_000).single()
+        check(row.sequence == 8L && row.marker.stale && labPointNumber(row.marker) == 2)
+        check(map.readings(120_000).isEmpty())
+        map.event(8, 120_001)
+        check(map.readings(120_001).isEmpty())
+    }
+    test("listener detach and full display clear retain the replay guard") {
+        val map = LabMap()
+        map.event(6, 0)
+        map.hidePeer()
+        map.event(6, 1)
+        check(map.readings(1).isEmpty())
+        map.event(7, 2)
+        map.clear()
+        map.event(7, 3)
+        check(map.readings(3).isEmpty())
+        map.event(1, 4, key = "another" to "peer")
+        check(map.readings(4).single().sequence == 1L)
+        map.event(1, 5, key = "another" to "other", slot = 2)
+        check(labPointNumber(map.readings(5).single().marker) == 3)
+    }
+    test("invalid and unconfirmed sequences cannot advance the counter") {
+        val map = LabMap()
+        map.event(2, 0)
+        map.event(99, 1, pending = true)
+        for (seq in listOf(null, -1L, 0L, Long.MAX_VALUE, 2L)) {
+            map.event(seq, 2)
+            check(map.readings(2).isEmpty())
+        }
+        map.event(3, 3)
+        check(map.readings(3).single().sequence == 3L)
+    }
 }

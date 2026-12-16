@@ -1,5 +1,11 @@
 # Changelog
 
+## Paired lab recovery
+
+- Read the paired driving button interval from SyntheticCadence in the instrumentation trial.
+
+- Prevented duplicate and reordered peer reports from refreshing or restoring an old fictional point after connection loss. Added four map regression checks.
+
 ## Adaptive lab check-ins
 
 - Set both walking and driving to five seconds. Track motion by mode and update the paired lab labels and offline usage estimates.
