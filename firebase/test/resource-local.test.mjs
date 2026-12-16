@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {estimateUsage} from '../cost-model.mjs';
+import {day} from '../usage-scenarios.mjs';
 const file=(path)=>readFileSync(new URL(path,import.meta.url),'utf8');
 test('phase4.4 typical two-person planning includes dependent reads',()=>assert.deepEqual(estimateUsage(),{polls:336,reports:1388,estimatedReads:5172,estimatedWrites:1388,withinModeledFreeQuota:true}));
 test('phase4.4 continuous fast polling exceeds free read quota',()=>assert.equal(estimateUsage({visibleMinutes:1440,fastFraction:1}).withinModeledFreeQuota,false));
@@ -23,3 +24,22 @@ test('phase4.4B server snapshots reject cache and pending writes',()=>{const s=f
 test('phase4.4B publication remains conditional REST with local send guard',()=>{const s=file('../../emulatorlab/src/main/java/family/tracker/lab/LabClient.kt');assert.match(s,/check\(allowed\(\)\)/);assert.match(s,/currentDocument/);assert.match(s,/sdk\.token\(it\.uid\)/);assert.doesNotMatch(s,/setValue|WriteBatch/);});
 test('phase4.4B listener model counts publication, delivery and retry reads',async()=>{const {estimateListenerUsage}=await import('../cost-model.mjs');assert.deepEqual(estimateListenerUsage(),{reports:1388,deliveries:108,estimatedReads:4380,estimatedWrites:1388,withinModeledFreeQuota:true});});
 test('phase4.4B listener model handles no viewer and heavy use',async()=>{const {estimateListenerUsage}=await import('../cost-model.mjs');assert.equal(estimateListenerUsage({peerEventsPerPhone:0,listenerStartsPerPhone:0}).estimatedReads,4164);assert.equal(estimateListenerUsage({reportsPerPhone:17280}).withinModeledFreeQuota,false);assert.throws(()=>estimateListenerUsage({peerEventsPerPhone:-1}));});
+
+test('two phones with all peer events delivered and four starts each', () => {
+  const mixed = {walkingMinutes: 60, drivingMinutes: 60, stillSeconds: 600};
+  assert.deepEqual(day(mixed), {reports: 984, deliveries: 992, estimatedReads: 4936,
+    estimatedWrites: 984, withinModeledFreeQuota: true});
+  assert.equal(day({...mixed, starts: 100}).estimatedReads, 5320);
+  assert.equal(day({...mixed, stillSeconds: 900}).reports, 896);
+});
+test('round partial intervals up and flag sustained driving', () => {
+  assert.equal(day({walkingMinutes: 1, drivingMinutes: 0, stillSeconds: 600}).reports, 292);
+  assert.equal(day({walkingMinutes: 0, drivingMinutes: 1440, stillSeconds: 600}).withinModeledFreeQuota, false);
+});
+test('reject invalid time budgets and cadences', () => {
+  const base = {walkingMinutes: 0, drivingMinutes: 0, stillSeconds: 60};
+  for (const change of [{walkingMinutes: -1}, {walkingMinutes: 0.5}, {drivingMinutes: 1441},
+    {walkingMinutes: 800, drivingMinutes: 800}, {stillSeconds: 0}, {starts: -1}]) {
+    assert.throws(() => day({...base, ...change}));
+  }
+});

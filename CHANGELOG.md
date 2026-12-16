@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 preparation
+
+- Added repeatable independent Pixel checks, a proposed private sharing lifecycle and an offline two-phone usage report with three regression tests.
+
 ## Pixel trial handoff
 - Recorded PR #42 verification, added a two-phone results worksheet and refreshed the Android and Firebase setup instructions.
 
