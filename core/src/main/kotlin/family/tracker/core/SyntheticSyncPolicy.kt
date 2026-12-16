@@ -13,7 +13,7 @@ class SyntheticShareGate {
     @Synchronized fun isEnabled() = enabled
 }
 
-enum class SyntheticCadence(val seconds: Long) { STILL(60), WALKING(30), DRIVING(15) }
+enum class SyntheticCadence(val seconds: Long) { STILL(60), WALKING(5), DRIVING(5) }
 fun syntheticReportDue(nowMs: Long, lastMs: Long?, mode: SyntheticCadence): Boolean =
     lastMs == null || (nowMs >= lastMs && nowMs-lastMs >= mode.seconds*1000)
 fun nextSyntheticSlot(current: Int, mode: SyntheticCadence): Int {

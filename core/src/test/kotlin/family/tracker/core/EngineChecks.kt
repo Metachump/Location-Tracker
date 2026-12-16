@@ -72,6 +72,7 @@ fun main() {
     syntheticSyncChecks(::test)
     labResourceChecks(::test)
     labListenerChecks(::test)
+    labReportScheduleChecks(::test)
     familyMapPreviewChecks(::test)
     geographicMapChecks(::test)
     reportFreshnessChecks(::test)

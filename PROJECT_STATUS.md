@@ -1,5 +1,9 @@
 # Project status — 2026-12-16
 
+## Adaptive lab check-ins
+
+Walking and driving now both target five seconds after acknowledgment. The foreground emulator uses a 75-second target after two acknowledged stationary points. Changes in selected mode wake the sender after the five-second floor. No server lease, rules or Pixel changes. Local verification passed 50 targeted Kotlin checks with the repository cadence enum and 14 Node resource checks. Full Android and paired integration remain pending. Next run the paired timing checklist in docs/PRIVATE_BACKEND_PLAN.md and compare physical trials separately.
+
 ## Fictional motion reporting
 
 The paired lab now sends the selected synthetic mode with a point. The peer card shows reported motion only for current confirmed reports. The mode describes the sender's selection, without proving physical movement or continued connectivity. No lease extension. Local targeted runs passed 14 Kotlin map checks and 28 Firestore synchronization tests. Android integration remains for CI. Next exercise mode changes and loss of updates on paired emulators. Physical checks remain open.

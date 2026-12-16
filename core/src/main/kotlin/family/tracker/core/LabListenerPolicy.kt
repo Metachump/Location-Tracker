@@ -13,10 +13,11 @@ fun labSampleRemainingMs(wallNow: Long, serverTime: Long?, cached: Boolean, pend
 }
 fun labListenerExpired(now: Long, started: Long): Boolean = now < started || now-started >= LAB_LISTENER_SESSION_MS
 fun labListenerTickDelay(now: Long, started: Long, nextRetry: Long, sharing: Boolean,
-                         lastSend: Long?, cadence: SyntheticCadence): Long {
+                         lastSend: Long?, cadence: SyntheticCadence, schedule: LabReportSchedule? = null): Long {
     val expiry = if(labListenerExpired(now,started)) 0L else LAB_LISTENER_SESSION_MS-(now-started)
     val retry = if(nextRetry==Long.MAX_VALUE) Long.MAX_VALUE else (nextRetry-now).coerceAtLeast(0)
-    val send = if(!sharing) Long.MAX_VALUE else if(lastSend==null) LAB_PUBLICATION_FLOOR_MS
+    val send = if(!sharing) Long.MAX_VALUE else if (schedule != null) schedule.delayMs(now, cadence)
+        else if(lastSend==null) LAB_PUBLICATION_FLOOR_MS
         else (cadence.seconds*1000-(now-lastSend).coerceAtLeast(0)).coerceAtLeast(0)
     return minOf(expiry,retry,send)
 }
