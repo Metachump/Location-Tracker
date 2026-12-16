@@ -208,6 +208,13 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
         else -> emptyList()
     }
 
+    /** The final label is the lab's generic result line. Never include the account summary. */
+    fun lastResult(): String {
+        var text = ""
+        ins.runOnMainSync { text = views(root).lastOrNull()?.text?.toString().orEmpty() }
+        return if (text.startsWith("Account: ")) "summary" else text.take(120).replace(Regex("[^A-Za-z0-9 .;,()-]"), "_")
+    }
+
     fun report(message: String) = ins.sendStatus(1, Bundle().apply { putString("restart_note", "$prefix$message") })
 
     fun await(name: String, timeoutMs: Long = 130_000, probe: (List<TextView>) -> Boolean) {
@@ -226,7 +233,7 @@ internal class RestartDriver(private val ins: Instrumentation, private val prefi
             if (success) return
             SystemClock.sleep(400)
         }
-        error("timeout")
+        error("timeout; last result: ${lastResult()}")
     }
 
     /** Require a condition to hold continuously, not just once. */
