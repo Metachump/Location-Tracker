@@ -27,6 +27,10 @@ class OutboxStorageInstrumentation : Instrumentation() {
             pairedFamilyTrial(args.getString("role").orEmpty())
             return
         }
+        if (phase == "paired-restart") {
+            pairedRestartStep(args)
+            return
+        }
         if (phase == "paired-expiry") {
             observePairedExpiry()
             return

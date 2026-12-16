@@ -163,6 +163,28 @@ fun labMapChecks(test: (String, () -> Unit) -> Unit) {
             check(LabReplayCheckpoint(file).record("another" to "sender", 1) == 0L)
         } finally { work.deleteRecursively() }
     }
+    test("after a restart a repeated newer report cannot extend its deadline") {
+        val work = java.nio.file.Files.createTempDirectory("lab-restart-duplicate").toFile()
+        try {
+            val file = java.io.File(work, "sequence")
+            val stream = "synthetic-group" to "synthetic-publisher"
+            LabReplayCheckpoint(file).record(stream, 4)
+            val recreated = LabMap()
+            fun deliver(seq: Long, now: Long) {
+                val prior = LabReplayCheckpoint(file).record(stream, seq)
+                recreated.peer(1, now, 100_000 + now, 100_000 + now, false, false, firstSeen = now,
+                    sequence = seq, source = stream, priorSequence = prior)
+            }
+            deliver(4, 0)
+            check(recreated.readings(0).isEmpty())
+            deliver(5, 1_000)
+            check(recreated.readings(1_000).single().sequence == 5L)
+            // The same report delivered again with a later server time keeps the first deadline.
+            deliver(5, 60_000)
+            check(recreated.readings(121_000).isEmpty())
+            check(LabReplayCheckpoint(file).record(stream, 5) == 5L)
+        } finally { work.deleteRecursively() }
+    }
     test("abandoned writes are ignored and damaged counters fail closed") {
         val work = java.nio.file.Files.createTempDirectory("lab-interrupt").toFile()
         try {

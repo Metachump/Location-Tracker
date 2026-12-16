@@ -6,7 +6,7 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -34,7 +34,7 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('firebase/package-lock.json') }}
-      - name: Exchange fictional reports on two disposable phones
+      - name: Exchange and interrupt fictional reports on two disposable phones
         run: |
           set -euo pipefail
           sudo chgrp "$(id -gn)" /dev/kvm
@@ -74,6 +74,9 @@ jobs:
             adb -s "$serial" install -t emulatorlab/build/outputs/apk/debug/emulatorlab-debug.apk
             adb -s "$serial" install -t emulatorlab/build/outputs/apk/androidTest/debug/emulatorlab-debug-androidTest.apk
           done
+          bash scripts/storage-restart.sh emulator-5554
           cd firebase
           npm ci --ignore-scripts --no-audit --no-fund
           npm run paired
+          # Interrupt each phone without a graceful stop, then reopen. Fresh demo services.
+          npm run paired-restart
