@@ -66,3 +66,40 @@ test('reject motion on enable and pause', async () => {
   pause.update.fields.motion = str('STILL');
   await denied(commit(a,[pause]));
 });
+// Start transition evidence (docs/PRIVATE_BACKEND_PLAN.md): per-publisher opt-in bound to one pairing.
+test('start: invitee cannot enable and neither member can read before acceptance',async()=>{
+  const id=await pending();await denied(writeShare(b,id,true,-1));await denied(writeShare(a,id,true,-1));
+  await denied(getShare(b,id,a.uid));await denied(getShare(a,id,b.uid));await denied(getShare(a,id,a.uid));
+});
+test('start: one publisher opting in does not expose or enable the other',async()=>{
+  const id=await published();
+  await denied(getShare(a,id,b.uid));
+  await assert.rejects(getShare(b,id,b.uid),e=>e.status===404);
+  await denied(commit(a,[shareWrite(id,b.uid,true,1,-1)]));
+  assert.equal((await getShare(b,id,a.uid)).fields.enabled.booleanValue,true);
+});
+test('start: peer cannot pause, re-enable or advance the publisher session',async()=>{
+  const id=await published(),p=await getShare(a,id,a.uid);
+  await denied(commit(b,[shareWrite(id,a.uid,false,3,-1,p.updateTime)]));
+  await denied(commit(b,[shareWrite(id,a.uid,true,3,-1,p.updateTime)]));
+  await delay(5100);await denied(commit(b,[shareWrite(id,a.uid,true,3,2,p.updateTime)]));
+  assert.equal((await getShare(a,id,a.uid)).updateTime,p.updateTime);
+});
+test('start: a new pairing starts off and cannot reuse the revoked session',async()=>{
+  const old=await published(),p=await getShare(a,old,a.uid);await setStatus(b,old,'revoked');
+  const id=await active();
+  await assert.rejects(getShare(a,id,a.uid),e=>e.status===404);await denied(getShare(b,id,a.uid));
+  await assert.rejects(commit(a,[shareWrite(id,a.uid,true,3,2,p.updateTime)]));
+  await denied(commit(a,[shareWrite(id,a.uid,true,3,-1)]));
+  await denied(getShare(b,old,a.uid));await denied(getShare(a,old,a.uid));await denied(writeShare(a,old,false,-1,p));
+  await writeShare(a,id,true,-1);await denied(getShare(b,id,a.uid));
+  assert.equal((await getShare(a,id,a.uid)).fields.seq.integerValue,'1');
+});
+test('start: sessions in two pairings of one account stay independent',async()=>{
+  const first=await published(),second=await createInvitation(a,c.uid);await setStatus(c,second,'active');
+  await assert.rejects(getShare(c,second,a.uid));await denied(getShare(c,first,a.uid));
+  await writeShare(a,first,false,-1,await getShare(a,first,a.uid));
+  await writeShare(a,second,true,-1);await writeShare(a,second,true,0,await getShare(a,second,a.uid));
+  assert.equal((await getShare(c,second,a.uid)).fields.slot.integerValue,'0');
+  await denied(getShare(b,first,a.uid));await denied(getShare(b,second,a.uid));
+});

@@ -32,6 +32,20 @@ Under contention the emulator can reject a concurrent write with 409 ABORTED ins
 
 Open decisions: the invitation lifetime is 24 hours, which may be longer than "short-lived" should mean. An owner can also hold several pending or active pairings. Both are left unchanged pending review.
 
+### Start evidence in the emulator rules
+
+The Start tests live in `firebase/test/sync-emulator.test.mjs`. A pairing's ID serves as its generation: re-pairing creates a new group with a new random ID and no share.
+
+| Requirement | Tests |
+|---|---|
+| Separate opt-in per publisher | "start: one publisher opting in does not expose or enable the other" |
+| Bound to the authenticated owner | "peer cannot impersonate publisher", "stranger cannot create share", "start: peer cannot pause, re-enable or advance the publisher session" |
+| Bound to the current pairing | "start: a new pairing starts off and cannot reuse the revoked session", "start: sessions in two pairings of one account stay independent", "group revocation blocks reads and writes" |
+| No access before acceptance | "pending pairing cannot enable synthetic sharing", "start: invitee cannot enable and neither member can read before acceptance" |
+| No writes by a stopped session | "pause hides sample and old pending write fails", "paused account must explicitly enable before publishing", "expired sample denied and cannot silently renew with point" |
+
+The visible stop control is an Android responsibility. Paired family exchange covers it, including pause after a forced process stop. These rules tests do not.
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness
