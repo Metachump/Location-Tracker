@@ -337,6 +337,8 @@ class LabActivity : ComponentActivity() {
             labListenerTickDelay(now,a.authenticatedAt,nextRetryAt,gate.isEnabled() && groupConfirmed,schedule?.acknowledgedAt,cadence,schedule)
     }
     private fun requireGroup() = checkNotNull(group) { "Open a group first" }
+    /** Names only the failure kind, never response bodies or identifiers. */
+    private fun pauseFailure(e: Exception) = (e as? LabError)?.let { "HTTP ${it.status}" } ?: e.javaClass.simpleName.ifEmpty { "error" }
     private fun pauseServer(): String {
         gate.stop()
         val a=account ?: return "Local sharing stopped"
@@ -600,7 +602,7 @@ class LabActivity : ComponentActivity() {
         worker.execute {
             detachAll()
             val receipt = runCatching { revokeCurrentReceipt() }.getOrDefault("Receipt storage unavailable")
-            val message=try { pauseServer() } catch(_:Exception) { "Local reports stopped. Server pause unconfirmed; last sample lease expires." }
+            val message=try { pauseServer() } catch(e:Exception) { "Local reports stopped. Server pause unconfirmed (${pauseFailure(e)}); last sample lease expires." }
             attachGroup(); scheduleNext()
             val text=snapshot()
             main.post { if(!destroyed) {
