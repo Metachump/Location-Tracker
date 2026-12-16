@@ -345,7 +345,13 @@ class LabActivity : ComponentActivity() {
         val g=group ?: return "Local sharing stopped"
         if(g.status!="active") return "Local sharing stopped; group not active"
         val current=client.share(a,g.id,a.uid)
-        if(current?.enabled==true) client.publish(a,g.id,false,-1,current)
+        if(current?.enabled==true) try { client.publish(a,g.id,false,-1,current) } catch(e: Exception) {
+            // An ambiguous reply (e.g. emulator CANCELLED) may follow an applied write; only a
+            // server read showing our newer disabled record confirms the pause.
+            val after=runCatching { client.share(a,g.id,a.uid) }.getOrNull()
+            if(after==null || after.enabled || after.seq<=current.seq) throw e
+            return "Sharing paused on server (confirmed by read after ${pauseFailure(e)})"
+        }
         return "Sharing paused on server"
     }
     private fun invalidateDisplay() {
