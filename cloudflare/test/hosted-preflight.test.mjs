@@ -132,3 +132,10 @@ test('hosted candidate in Node SQLite shim uses Google verifier and signed scope
   assert.equal((await post('/challenge',{request:{operation:'publish',generation:1}},renewable)).status,403);
   assert.equal((await post('/__test/state',{},renewable)).status,404);
 });
+
+test('hosted registry refuses changed subject mapping on an existing storage scope',t=>{
+  const e=env(),ctx=sqlite(t);
+  new HostedFamilyObject(ctx,e,()=>now,resolve);
+  new HostedFamilyObject(ctx,e,()=>now,resolve);
+  assert.throws(()=>new HostedFamilyObject(ctx,{...e,GOOGLE_SUBJECTS:JSON.stringify({alice:'test-subject-b',bob:'test-subject-a'})},()=>now,resolve),/identity configuration changed/);
+});
