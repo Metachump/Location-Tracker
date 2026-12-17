@@ -79,6 +79,23 @@ The synthetic legacy map fails closed on cache-only group authorization, unconfi
 New tests are deterministic policy and emulator-rule tests, not a new radio-disconnection instrumentation run. Existing physical-network simulations were on disposable Android emulators for the separate receipt path; the paired restart workflow exercises process interruption, not actual radio loss. The legacy map's full two-emulator radio-loss exercise, timing of disconnect detection, server-independent capture time for the legacy stream, device reboot and physical two-Pixel checks remain outstanding. Do not change the 90-second stale or 120-second hide threshold, five-second moving cadence, permissions, or authorization to compensate for network interruptions.
 
 
+
+### Stop or unpair evidence
+
+Local Stop and remote revocation are distinct. The receipt journal atomically discards pending reports and persists revocation before any subsequent journal operation. A remote receipt may remain readable until confirmation or original lease expiry; an already-issued request can complete before the server observes revocation. The legacy map and receipt path are still separate.
+
+| Requirement | Existing and new synthetic evidence |
+|---|---|
+| Stop local work and discard pending reports | Consent gate Stop, durable outbox revoke, new concurrent enqueue/acknowledge/revoke check |
+| Persist revocation ahead of retries and require matching confirmation | Offline Android storage phases, manual receipt network trial, new stale acknowledgment and replacement-session check |
+| Reject late or competing publications | Existing report/revocation race; new challenge-answer/revocation race verifies terminal tombstone and unchanged version after repeat revocation |
+| Unpair prevents both members' future access | Existing group revocation tests; new bidirectional legacy map, receipt and proof denial test, with either participant revoking |
+| Do not publish in a batch that also revokes the pairing | Existing legacy test; new cross-path atomic batch rollback test |
+| Bound visibility while offline | Existing 90/120-second policy and receipt expiry tests; documented offline receipt experiment |
+
+The new tests are core and emulator-rule checks, not a new physical or radio-interruption run. Production must stop actual GPS collection immediately, serialize dispatch with Stop, persist group-level unpair intent, prioritize remote revocation on reconnect, and distinguish pending from confirmed. The existing receipt trial requires an explicit retry of pending revocation; automatic revocation-first recovery across both streams is not implemented or established by these tests. No remote deletion guarantee is inferred from denied reads; retention and deletion are separate requirements.
+
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness
