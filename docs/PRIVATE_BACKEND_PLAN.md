@@ -63,6 +63,22 @@ The legacy map stream (`testShares`) and durable receipt trial (`testOutbox`, `t
 The new tests run in the existing emulator suites; no rule or runtime changes. CI must validate them. Do not infer production durability from these tests: the Android journal is single-process, the forced-stop tests interrupt between committed operations, and storage loss or interruption during replacement is not covered. The legacy map is not wired to the durable receipt outbox. Production must integrate a serialized publisher with immutable queued identity, elapsed-time expiry, explicit session generation and authorized retries; a stale legacy write must not be rebased to a new sequence. Physical GPS, reboot, real network latency and production integration remain open.
 
 
+
+### Lose connectivity evidence
+
+The synthetic legacy map fails closed on cache-only group authorization, unconfirmed snapshots and listener loss; it clears rather than showing an offline point as current. This is deliberately more conservative than the proposed last-known-while-permitted production design. Network detection is not instantaneous: the current lab reacts to SDK events and failed requests, and no maximum real-world detection latency has been established.
+
+| Requirement | Existing and new synthetic evidence |
+|---|---|
+| Clear current display on observed loss of connection or authorization | Group listener rejects cached/pending authorization; map hides cached/pending reports; existing ReportFreshnessChecks and new cache/pending recovery test |
+| Preserve original report age, disable following and hide at expiry | Existing 90/120-second boundary tests; new delayed first delivery, expired unseen report and elapsed deadline tests |
+| Reconnect only to a newer confirmed point | Existing sequence checkpoint and paired restart evidence; new unconfirmed high-sequence and expired map replay tests |
+| No automatic restart of a stopped publishing session | Existing gate and restart tests; new interruption/late-approval test; explicit enable after expiry in Firebase test |
+| Offline queued receipt cannot be made fresh by arrival alone | [Android receipt trial](ANDROID_SYNTHETIC_RECEIPTS.md) documents one/both-emulator outages, retry freshness and offline expiry; original monotonic capture age is enforced in the client |
+
+New tests are deterministic policy and emulator-rule tests, not a new radio-disconnection instrumentation run. Existing physical-network simulations were on disposable Android emulators for the separate receipt path; the paired restart workflow exercises process interruption, not actual radio loss. The legacy map's full two-emulator radio-loss exercise, timing of disconnect detection, server-independent capture time for the legacy stream, device reboot and physical two-Pixel checks remain outstanding. Do not change the 90-second stale or 120-second hide threshold, five-second moving cadence, permissions, or authorization to compensate for network interruptions.
+
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness
