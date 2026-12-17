@@ -20,3 +20,10 @@ secrets.properties
 *.db
 *.sqlite*
 location-exports/
+
+# Cloudflare local runtime and secret files
+**/node_modules/
+**/.wrangler/
+**/.mf/
+**/.dev.vars
+**/.dev.vars.*
