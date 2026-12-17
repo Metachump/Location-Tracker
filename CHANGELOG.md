@@ -1,5 +1,9 @@
 # Changelog
 
+## Integrated synthetic sharing (8C.9–8C.10)
+
+- Added durable device/pair/session state, signed capture and idempotent publication, peer reads, Stop/unpair, revocation-first host coordinator, adaptive fictional inputs and map projection. Added 14 offline integrated tests and a two-emulator signed gateway smoke exercise through the existing Android map and outbox. No real-data or cloud activation.
+
 ## Trusted device gateway (8C.8)
 
 - Implemented a local synthetic P-256 device-proof gateway, bounded one-use challenges, verified identity and request binding, and compare-and-set device replacement. Added 16 offline checks and one direct connected-storage denial emulator check. The registry is in-memory and no Android, real location, cloud or production changes are included.
