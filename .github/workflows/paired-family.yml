@@ -83,3 +83,4 @@ jobs:
           cd ..
           # New gateway path is separate from the Firebase demo; no cloud or GPS.
           bash scripts/connected-gateway-trial.sh
+          bash scripts/interactive-gateway-trial.sh
