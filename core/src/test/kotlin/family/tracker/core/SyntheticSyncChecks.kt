@@ -35,4 +35,68 @@ fun syntheticSyncChecks(test: (String, () -> Unit) -> Unit) {
         gate.stop()
         check(!gate.confirmEnable(fresh) && !gate.isEnabled())
     }
+
+    test("replacement: only freshly reauthenticated compare-and-set can rotate a device") {
+        val old = VerifiedLabDevice("account", "phone-a", 1)
+        val policy = DeviceReplacementPolicy(old)
+        check(policy.replace(old, "phone-b", false) == null)
+        check(policy.replace(old.copy(account = "other"), "phone-b", true) == null)
+        check(policy.replace(old, old.device, true) == null)
+        check(policy.isCurrent(old))
+        val fresh = checkNotNull(policy.replace(old, "phone-b", true))
+        check(fresh.generation == 2L && fresh.account == old.account)
+        check(!policy.isCurrent(old) && policy.isCurrent(fresh))
+        check(policy.replace(old, "phone-c", true) == null)
+        check(!policy.stop(old))
+    }
+    test("replacement: old approval and queued publication cannot cross a device generation") {
+        val old = VerifiedLabDevice("account", "phone-a", 1)
+        val policy = DeviceReplacementPolicy(old)
+        val approved = checkNotNull(policy.begin(old, "pair"))
+        check(policy.confirm(approved) && policy.permitsPublish(old, "pair", approved))
+        val pending = checkNotNull(policy.begin(old, "pair"))
+        val fresh = checkNotNull(policy.replace(old, "phone-b", true))
+        check(!policy.confirm(pending))
+        check(policy.begin(old, "pair") == null)
+        check(!policy.permitsPublish(old, "pair", approved))
+        check(!policy.permitsPublish(fresh, "pair", approved))
+        val newApproval = checkNotNull(policy.begin(fresh, "pair"))
+        check(!policy.permitsPublish(fresh, "pair", newApproval))
+        check(policy.confirm(newApproval))
+        check(policy.permitsPublish(fresh, "pair", newApproval))
+        check(!policy.permitsPublish(fresh, "other-pair", newApproval))
+        check(!policy.confirm(pending) && !policy.confirm(newApproval))
+        check(policy.stop(fresh) && !policy.permitsPublish(fresh, "pair", newApproval))
+    }
+    test("replacement: competing replacement requests consume one generation only") {
+        val old = VerifiedLabDevice("account", "phone-a", 1)
+        val policy = DeviceReplacementPolicy(old)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val start = java.util.concurrent.CountDownLatch(1)
+            val candidates = listOf("phone-b", "phone-c").map { candidate ->
+                pool.submit<VerifiedLabDevice?> {
+                    start.await()
+                    policy.replace(old, candidate, true)
+                }
+            }
+            start.countDown()
+            val winner = candidates.mapNotNull { it.get() }.single()
+            check(winner.generation == 2L && policy.isCurrent(winner))
+            check(!policy.isCurrent(old))
+        } finally { pool.shutdownNow() }
+    }
+    test("replacement: restored identity and consent from an older epoch fail closed") {
+        val first = VerifiedLabDevice("account", "phone-a", 1)
+        val policy = DeviceReplacementPolicy(first)
+        val old = checkNotNull(policy.begin(first, "pair"))
+        check(policy.confirm(old))
+        val second = checkNotNull(policy.replace(first, "phone-b", true))
+        val third = checkNotNull(policy.replace(second, "phone-a", true))
+        check(third.device == first.device && third.generation == 3L)
+        check(!policy.isCurrent(first) && policy.begin(first, "pair") == null)
+        check(!policy.permitsPublish(third, "pair", old))
+        val restored = DeviceReplacementPolicy(third)
+        check(!restored.confirm(old) && !restored.permitsPublish(third, "pair", old))
+    }
 }

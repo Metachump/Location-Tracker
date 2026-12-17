@@ -1,5 +1,9 @@
 # Changelog
 
+## Replace phone evidence and design
+
+- Added two emulator account-identity checks and a standalone offline device-generation/consent policy with four checks. Documented the same-UID device isolation gap, proposed trusted device authorization and explicit production blockers. No existing runtime or rules changes.
+
 ## Stop or unpair evidence
 
 - Added two Kotlin journal checks and three Firebase emulator tests for Stop races, late acknowledgments, terminal receipt revocation, cross-path batch rollback and bidirectional unpair denial. Documented pending versus confirmed revocation and remaining integration gaps. No runtime or rules changes.
