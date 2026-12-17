@@ -1,5 +1,9 @@
 # Changelog
 
+## Lose connectivity evidence
+
+- Added five Kotlin policy checks and one Firebase emulator rule test for delayed and expired reports, cache/pending callbacks, elapsed deadlines and explicit recovery after interruption. Documented connectivity evidence and limitations. No runtime or rule changes.
+
 ## Publish transition evidence
 
 - Added five synthetic emulator tests for concurrent writes, sequence gaps and stale map writes, atomic receipt/challenge rollback and retry, reordered receipts, and old sessions across replacement pairings. Documented existing durable outbox evidence and remaining production publisher integration gaps. No rules changes.
