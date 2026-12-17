@@ -22,7 +22,8 @@ export class HostedFamilyObject extends Gateway {
     }
     if(path==='/__test/state'&&request.method==='GET'){
       const row=this.#ctx.storage.sql.exec('SELECT payload FROM family_state WHERE id=1').toArray()[0];
-      return Response.json({state:row?JSON.parse(row.payload):null,alarm:await this.#ctx.storage.getAlarm()});
+      const budget=this.#ctx.storage.sql.exec('SELECT normal,retire,login FROM trial_budget WHERE id=1').toArray()[0]??null;
+      return Response.json({state:row?JSON.parse(row.payload):null,alarm:await this.#ctx.storage.getAlarm(),budget});
     }
     return super.fetch(request);
   }
