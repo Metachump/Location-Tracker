@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update: [8C.11D.2C.1 hosted synthetic preflight](HOSTED_SYNTHETIC_PREFLIGHT.md) adds a closed-by-default hosted candidate, identity verifier and trial quotas. Real Google/Cloudflare account setup, bundled workerd verification, provider privacy/recovery and actual deployment are pending.
+
 Update: [8C.11D.2B local identity lifecycle](LOCAL_IDENTITY_LIFECYCLE.md) implements mock identity/device grants; real Google verification and fresh reauthentication, abuse controls and hosted synthetic trial remain outstanding.
 
 Update: [8C.11D.2A local Cloudflare backend](CLOUDFLARE_LOCAL_BACKEND.md) implements the local SQLite adapter and encrypted-only gateway. Cloudflare Free is selected; production authentication, privacy review, hosted synthetic testing and connected APK gates remain open. No deployment authorization.
