@@ -1,5 +1,9 @@
 # Project status — 2026-12-17
 
+## PR #71 runtime correction
+
+PR #71 CI correction: run 50159006588 / job 154676533438 passed all 20 prior Cloudflare tests, disabled preflight and both Wrangler dry-run builds. Two new workerd tests failed at inviter self-accept (expected 403, actual 503). The hosted Worker allowed a DENIED exception to escape blockConcurrencyWhile; Cloudflare documents that a rejecting callback resets the Durable Object. Catch expected denials inside the callback and return 403; unexpected faults still fail closed with 503. Pairing tests now require denied proof consumption, preservation of another device's outstanding proof and credentials, and unchanged pair/consent. Corrected CI pending; no deployment.
+
 ## Hosted synthetic runtime readiness (8C.11D.2C.2A)
 
 PR #70 merged at c09a209; five automatic workflows passed on 333b0cc, Paired family exchange still in progress at verification. User confirmed familytracker.workers.dev. Cloudflare Free, $0-only and manual deployment remain required; no deployment authorization.
