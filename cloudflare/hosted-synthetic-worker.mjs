@@ -58,16 +58,23 @@ export class HostedFamilyObject {
       }
       const credential=token(request);
       return await this.#ctx.blockConcurrencyWhile(async()=>{
-        if(this.#failed||!admitted(this.#config,request,this.#clock()))return unavailable();
-        if(!this.#identity.claims(credential))return denied();
-        if(path==='/execute'&&['start','capture','publish-encrypted'].includes(body.request.operation)){
-          const next=this.#clock()+30000;
-          const current=await this.#ctx.storage.getAlarm();
-          if(current===null||current>next)await this.#ctx.storage.setAlarm(next);
+        // Cloudflare resets a Durable Object if this callback rejects.
+        // Expected authorization denials must become responses inside the gate.
+        try{
+          if(this.#failed||!admitted(this.#config,request,this.#clock()))return unavailable();
+          if(!this.#identity.claims(credential))return denied();
+          if(path==='/execute'&&['start','capture','publish-encrypted'].includes(body.request.operation)){
+            const next=this.#clock()+30000;
+            const current=await this.#ctx.storage.getAlarm();
+            if(current===null||current>next)await this.#ctx.storage.setAlarm(next);
+          }
+          if(!admitted(this.#config,request,this.#clock()))return unavailable();
+          return reply(200,path==='/challenge'?this.#engine.issueChallenge(credential,body.request):
+            this.#engine.execute(credential,body.request,body.nonce,body.signature));
+        }catch(error){
+          if(error?.code==='DENIED')return denied();
+          this.#failed=true;return unavailable();
         }
-        if(!admitted(this.#config,request,this.#clock()))return unavailable();
-        return reply(200,path==='/challenge'?this.#engine.issueChallenge(credential,body.request):
-          this.#engine.execute(credential,body.request,body.nonce,body.signature));
       });
     }catch(error){
       if(error?.code==='DENIED')return denied();
