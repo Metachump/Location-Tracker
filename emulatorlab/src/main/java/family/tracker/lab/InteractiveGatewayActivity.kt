@@ -86,7 +86,7 @@ class InteractiveGatewayActivity : ComponentActivity() {
         }
         button("Stop fictional sharing") { requestStop() }
         button("Retry pending Stop") { requestStop() }
-        button("Unpair (online confirmation required)") {
+        button("Unpair (online confirmation required)", gatedCommand = true) {
             consent.set(false); epoch.incrementAndGet(); hide()
             if (!connected) return@button
             enqueueRetirement(unpair = true)
@@ -108,7 +108,7 @@ class InteractiveGatewayActivity : ComponentActivity() {
         text = value; textSize = size; isSaveEnabled = false; root.addView(this)
     }
     private fun field(hintText: String) = EditText(this).apply {
-        hint = hintText; isSingleLine = true; isSaveEnabled = false
+        hint = hintText; setSingleLine(true); isSaveEnabled = false
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         root.addView(this)
     }
