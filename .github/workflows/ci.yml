@@ -69,6 +69,16 @@ jobs:
             echo "Unexpected network or background location permission"
             exit 1
           fi
+          # CI smoke verifies packaging only. The debug certificate is NOT a trusted release signer.
+          cert=$("$tools/apksigner" verify --print-certs "$apk" | awk '/^Signer #[0-9]+ certificate SHA-256 digest: / {print tolower($NF)}')
+          bash scripts/verify-offline-apk.sh "$apk" family.tracker.app.pixeltrial 5 "$cert"
+          wrong=$(printf '%064d' 0)
+          if bash scripts/verify-offline-apk.sh "$apk" family.tracker.app.pixeltrial 5 "$wrong"; then
+            echo "Verifier accepted unexpected certificate"; exit 1
+          fi
+          if bash scripts/verify-offline-apk.sh "$apk" family.tracker.app.pixeltrial 6 "$cert"; then
+            echo "Verifier accepted unexpected version"; exit 1
+          fi
           mkdir -p pixel-trial
           cp "$apk" pixel-trial/Pixel-Local-Trial.apk
           cp docs/PIXEL_LOCAL_TRIAL.md pixel-trial/

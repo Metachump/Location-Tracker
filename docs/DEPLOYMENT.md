@@ -1,5 +1,7 @@
 # Deployment (future)
 
+Current offline signing and certificate verification procedures, hosting comparison and retention boundaries are in [8C.11D.1 readiness](HOSTING_RETENTION_APK_READINESS.md). The offline APK gate does not authorize a connected release.
+
 See the current [private alpha readiness gate register](PRIVATE_ALPHA_READINESS.md) before any production setup. The historical scaffold notes below do not authorize deployment. The five existing workflows are now verified on prior merges; production signing and private release remain unapproved.
 
 Upload ZIP contents to an empty private GitHub repository using browser or local Git. Include hidden .github directory and .gitignore; do not commit ZIP itself. Prefer Git from second computer for accurate directory preservation. GitHub Actions can build without local Android Studio after upload; workflow not yet verified. Clone on second PC, use JDK 17 / SDK 35 / Gradle 8.11.1. Generate wrapper and commit it. Debug APK only for simulator after CI success. Before production choose permanent app ID, create signing key offline and back it up securely, set up restricted map credentials and separate Firebase dev/prod projects. Test emulator rules and actual consent/permissions; deploy only upon approval. Install signed APK via Android Studio/ADB or authorized Android package installer. Same app ID and signing key required for future updates. Never use shared debug keys for production. Store no signing secrets in repo.
