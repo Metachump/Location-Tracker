@@ -2,6 +2,7 @@
 // Do not deploy until the readiness gates and explicit authorization are satisfied.
 import {SyntheticDeviceEngine} from '../firebase/gateway/device-engine.mjs';
 import {SQLiteSnapshot} from './sqlite-snapshot.mjs';
+import {bindIdentityScope} from './hosted-identity-scope.mjs';
 import {GoogleIdentity} from './google-identity.mjs';
 import {hostedConfig,admitted,TrialBudget} from './hosted-trial-guard.mjs';
 import {operations,reply,denied,unavailable,route,token,keys,boundedJson} from './http-boundary.mjs';
@@ -24,6 +25,7 @@ export class HostedFamilyObject {
     // The optional resolver is trusted constructor-only injection for offline tests.
     // The deployed runtime supplies only ctx and env; there is no env mock JWKS.
     this.#identity=new GoogleIdentity({...this.#config,clock,keyResolver,currentDevice:a=>this.#engine.currentDevice(a)});
+    bindIdentityScope(ctx.storage,this.#config);
     this.#budget=new TrialBudget(ctx.storage);
     this.#engine=new SyntheticDeviceEngine({accounts,clock,verifyCredential:t=>this.#identity.claims(t),
       store:()=>{this.#store=new SQLiteSnapshot(ctx.storage);return this.#store;}});
