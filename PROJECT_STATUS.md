@@ -1,5 +1,9 @@
 # Project status — 2026-12-17
 
+## Google identity feasibility (8C.11D.2C.2D.1)
+
+Verified closed deployment run 50173972554 on c661008f: 25 Cloudflare tests passed, both guards passed, uploaded version 55cc340c-45a7-4f67-a6a4-fa010cdba062, activation=0 and no targets. PRs #72/#73 merged, lock committed and six checks passed. User confirmed most dashboard checks; preview/version URL status and token revocation unconfirmed. Google security bundle auth_time requires verified published app; Google does not support forced account reauth. Added local-only OIDC probe, four tests and proposed independently authorized device enrollment design; no changes to existing auth_time policy. Expected 29 Cloudflare tests; new CI and live OAuth pending. See [Google identity feasibility](docs/GOOGLE_IDENTITY_FEASIBILITY.md). No new deploy, billing, real location or public routes.
+
 ## Reviewed lock and closed deployment preparation (8C.11D.2C.2B)
 
 PR #71 merged at b39acf8; all six workflows passed on e6e6679. Cloudflare run 50159944225 passed 20 existing plus three bundled runtime tests, both local bundles and disabled preflight. Retrieved artifact 17166367154, verified ZIP digest and exact lock SHA-256 371d1b174382f099dfc8fa2cedeb650a78a2337cc321daa693b072611ece3298; reviewed registry URLs, integrity fields, direct pins and install-script metadata. CI now uses this exact lock (temporary cross-run artifact retrieval if absent), no fresh resolution. Commit extracted lock to cloudflare/package-lock.json before merge; direct local-file upload through connector unavailable. Artifact expires Dec 24.
