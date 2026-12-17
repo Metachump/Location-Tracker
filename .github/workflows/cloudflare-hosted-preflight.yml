@@ -3,6 +3,7 @@ name: Cloudflare hosted preflight (no deploy)
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   preflight:
     runs-on: ubuntu-latest
@@ -16,11 +17,25 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Resolve or reuse lockfile
+      - name: Check whether reviewed lock is committed
+        id: lock
         run: |
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if [ -f package-lock.json ]; then
+            echo "missing=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "missing=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Retrieve exact reviewed lock (temporary until committed)
+        if: steps.lock.outputs.missing == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: cloudflare-dependency-lock
+          run-id: 50159944225
+          github-token: ${{ github.token }}
+          path: cloudflare
+      - name: Verify exact reviewed lock and install
+        run: |
+          node reviewed-lock.mjs
           npm ci --no-audit --no-fund
       - name: Validate disabled configuration
         run: node preflight.mjs
