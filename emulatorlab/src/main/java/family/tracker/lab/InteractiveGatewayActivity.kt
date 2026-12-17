@@ -132,8 +132,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
             val c = result.getOrNull()
             coordinator = c
             main.post {
+                if (epoch.get() != revision) return@post
                 busy = false
-                if (destroyed || !foreground.get() || epoch.get() != revision) return@post
+                if (destroyed || !foreground.get()) return@post
                 connected = c != null
                 summary.text = if (c == null) "Enrollment or reconnection unavailable · Sharing off"
                     else c.message
@@ -160,8 +161,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
                 else if (pending) "Unavailable · Sharing off · Remote Stop pending"
                 else "Unavailable · Sharing off"
             main.post {
+                if (epoch.get() != revision) return@post
                 busy = false
-                if (destroyed || !foreground.get() || epoch.get() != revision) return@post
+                if (destroyed || !foreground.get()) return@post
                 if (!enabled) consent.set(false)
                 sharing.value = enabled
                 observed = rows
@@ -195,8 +197,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
             val status = if (success) c?.message.orEmpty()
                 else "Sharing off · Remote retirement not confirmed"
             main.post {
+                if (epoch.get() != revision) return@post
                 busy = false
-                if (!destroyed && foreground.get() && epoch.get() == revision) {
+                if (!destroyed && foreground.get()) {
                     hide()
                     summary.text = status
                 }
