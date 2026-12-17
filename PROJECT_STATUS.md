@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Lose connectivity evidence (8C)
+
+PR #56 (Publish evidence) merged at 843e2fb; all five workflows passed on 3c02b72. Added four deterministic map checks for delayed first delivery, unseen expired reports, cache/pending recovery and monotonic deadlines, one consent-gate interruption check, and one Firebase rule test for expired report replay and explicit recovery. Mapped existing network-interruption and restart evidence to the connectivity requirements. No runtime, rules, cadence, permissions, provider or billing changes.
+
+Verification: the six new checks have not been executed locally; CI must pass. The new tests do not simulate real radio interruption or measure disconnect detection latency. The legacy map and durable receipt path remain separate, and physical Pixel results are pending. Next: Stop or unpair evidence after CI.
+
 ## Publish transition evidence (8C)
 
 PR #55 (Start evidence) merged at 33c3e81. Added five synthetic emulator tests covering competing map writes from the same version, sequence gaps and stale writes across pause/re-enable, atomic rollback of receipt/challenge batches, old receipt sequences with fresh versions, and stale answers across replacement pairings and sessions. The plan maps Publish requirements to new and existing evidence, including the offline journal and Android process-stop exercises.

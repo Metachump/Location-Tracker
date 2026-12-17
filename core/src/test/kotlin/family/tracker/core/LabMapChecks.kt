@@ -196,4 +196,60 @@ fun labMapChecks(test: (String, () -> Unit) -> Unit) {
             check(runCatching { LabReplayCheckpoint(file).record(source, 8) }.isFailure)
         } finally { work.deleteRecursively() }
     }
+
+    test("connectivity: delayed first confirmed point retains its original server age") {
+        val map = LabMap()
+        map.peer(1, 10_000, 200_000, 105_000, false, false,
+            sequence = 1, motion = "STILL", source = source)
+        val delayed = map.readings(10_000).single()
+        check(delayed.leaseAgeSeconds == 95L && delayed.marker.stale)
+        check(!delayed.canFollow && delayed.reportedMotion == null)
+        check(map.readings(34_999).single().leaseAgeSeconds == 119L)
+        check(map.readings(35_000).isEmpty())
+    }
+    test("connectivity: unseen expired point is hidden and only a fresh report recovers") {
+        val map = LabMap()
+        map.peer(0, 1_000, 220_000, 100_000, false, false,
+            sequence = 3, motion = "DRIVING", source = source)
+        check(map.readings(1_000).isEmpty())
+        map.peer(0, 2_000, 221_000, 100_000, false, false,
+            sequence = 3, motion = "DRIVING", source = source)
+        check(map.readings(2_000).isEmpty())
+        map.peer(2, 3_000, 222_000, 221_000, false, false,
+            sequence = 4, motion = "WALKING", source = source)
+        val recovered = map.readings(3_000).single()
+        check(recovered.sequence == 4L && recovered.leaseAgeSeconds == 1L)
+        check(recovered.canFollow && recovered.reportedMotion == "Walking")
+    }
+    test("connectivity: cache and pending callbacks cannot restore a marker or poison its sequence") {
+        val map = LabMap()
+        map.peer(0, 0, 200_000, 200_000, false, false,
+            sequence = 4, motion = "DRIVING", source = source)
+        check(map.readings(0).single().canFollow)
+        map.peer(1, 1_000, 201_000, 201_000, true, false,
+            sequence = 100, motion = "STILL", source = source)
+        check(map.readings(1_000).isEmpty())
+        map.peer(2, 2_000, 202_000, 202_000, false, true,
+            sequence = 101, motion = "WALKING", source = source)
+        check(map.readings(2_000).isEmpty())
+        map.peer(0, 3_000, 203_000, 200_000, false, false,
+            sequence = 4, motion = "DRIVING", source = source)
+        check(map.readings(3_000).isEmpty())
+        map.peer(1, 4_000, 204_000, 203_000, false, false,
+            sequence = 5, motion = "STILL", source = source)
+        check(map.readings(4_000).single().sequence == 5L)
+    }
+    test("connectivity: recheck cannot reset elapsed deadline after wall clock correction") {
+        val map = LabMap()
+        map.peer(1, 40_000, 100_000, 100_000, false, false,
+            firstSeen = 1_000, sequence = 6, motion = "STILL", source = source)
+        val confirmed = map.readings(40_000).single()
+        check(confirmed.leaseAgeSeconds == 39L)
+        check(map.readings(91_000).single().marker.stale)
+        check(!map.readings(91_000).single().canFollow)
+        check(map.readings(121_000).isEmpty())
+        map.peer(1, 122_000, 100_000, 100_000, false, false,
+            sequence = 6, source = source)
+        check(map.readings(122_000).isEmpty())
+    }
 }

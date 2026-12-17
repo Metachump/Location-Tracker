@@ -23,4 +23,16 @@ fun syntheticSyncChecks(test: (String, () -> Unit) -> Unit) {
         check(!restarted.confirmEnable(fresh))
         check(restarted.stop() && !restarted.isEnabled())
     }
+
+    test("connectivity: interruption invalidates pending approval and recovery stays off") {
+        val gate = SyntheticShareGate()
+        val pending = gate.beginEnable()
+        gate.stop()
+        check(!gate.confirmEnable(pending) && !gate.isEnabled())
+        val fresh = gate.beginEnable()
+        check(!gate.confirmEnable(pending) && !gate.isEnabled())
+        check(gate.confirmEnable(fresh))
+        gate.stop()
+        check(!gate.confirmEnable(fresh) && !gate.isEnabled())
+    }
 }
