@@ -175,7 +175,7 @@ export class SyntheticDeviceGateway {
     }
     if(r.sharing) {
       const result=applySharing(next,p.account,r.request,now,requireValid,randomUUID);
-      if(r.op!=='status'&&r.op!=='read') this.#commit(next,now);
+      if(!['status','read','key-read'].includes(r.op)) this.#commit(next,now);
       return structuredClone(result);
     }
     const current=next.devices.find(d=>d.account===p.account);
