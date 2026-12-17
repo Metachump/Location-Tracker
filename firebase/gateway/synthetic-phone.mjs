@@ -15,12 +15,13 @@ export class SyntheticPhone {
     this.#call=send;this.#clock=clock;this.#boot=boot;this.#generation=generation;
     try {
       this.#state=this.#store.load(blank());
+      this.#seen=this.#state.seen??null;
       // Reopen never resumes consent. Retire a saved session before anything else.
       if(this.#state.scope&&!this.#state.revoke) this.#save({...blank(),revoke:{...this.#state.scope,operation:'stop'}});
     } catch(e){this.#store.close();throw e;}
   }
   #save(next) {
-    try {this.#store.save(next);this.#state=next;}
+    try {next={...next,seen:this.#seen};this.#store.save(next);this.#state=next;}
     catch(e){this.#failed=true;this.#active=false;this.#peer=null;this.#own=null;throw e;}
   }
   #now() {
@@ -33,7 +34,8 @@ export class SyntheticPhone {
   #request(operation,fields={}) {
     this.#now();
     if(!this.#connected)unavailable();
-    return this.#call({operation,generation:this.#generation,...fields});
+    try {return this.#call({operation,generation:this.#generation,...fields});}
+    catch(e){this.#clear();if(e?.code==='DENIED')this.#active=false;else this.#connected=false;throw e;}
   }
   #clear(){this.#peer=null;this.#own=null;}
   status(){return this.#request('status');}
@@ -64,7 +66,12 @@ export class SyntheticPhone {
     this.#connected=true;
     if(this.#state.revoke) return this.flushRevocation();
     // Connection loss clears both markers. A newer confirmed sequence can recover.
-    return this.status();
+    const status=this.status();
+    const scope=this.#state.scope;
+    if(scope&&(status.pair?.id!==scope.pair||status.pair?.session!==scope.session||!status.pair?.enabled)) {
+      this.#active=false;this.#save({...blank(),revoke:{...scope,operation:'stop'}});this.flushRevocation();
+    }
+    return status;
   }
   stop(){
     this.#active=false;this.#clear();
@@ -139,6 +146,7 @@ export class SyntheticPhone {
         r.deviceGeneration===this.#seen.generation&&r.session<this.#seen.session||
         key===this.#seen.key&&r.sequence<=this.#seen.sequence))return null;
     this.#seen={pair:r.pair,generation:r.deviceGeneration,session:r.session,key,sequence:r.sequence};
+    this.#save(this.#state); // checkpoint before visibility; crash may skip, never replay
     this.#peer={...r,deadline:now+r.remainingMs-(now-before)};
     return r;
   }
