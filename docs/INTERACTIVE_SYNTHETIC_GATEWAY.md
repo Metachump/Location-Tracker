@@ -1,5 +1,7 @@
 # 8C.11B · Interactive connected synthetic mode
 
+Update: [Android encrypted sharing](ANDROID_ENCRYPTED_SHARING.md) now supersedes the original plaintext interactive flow below. Both endpoints must offer and independently confirm fingerprints before Start. Android 13+ required. The original setup and constraints remain applicable; old plaintext runs must be replaced.
+
 This is an interactive **debug-emulator-only** screen in the existing emulator lab, not the offline Pixel trial or a production app. PR #63 merged at 1e5857e; all five workflows passed on ec9cc59. No real accounts, coordinates, GPS access, new permissions, production endpoint, cloud deployment, billing or signing changes.
 
 ## Try the interactive screen
