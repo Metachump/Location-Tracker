@@ -1,5 +1,9 @@
 # Changelog
 
+## Trusted device gateway (8C.8)
+
+- Implemented a local synthetic P-256 device-proof gateway, bounded one-use challenges, verified identity and request binding, and compare-and-set device replacement. Added 16 offline checks and one direct connected-storage denial emulator check. The registry is in-memory and no Android, real location, cloud or production changes are included.
+
 ## Connected alpha architecture (8C.7)
 
 - Added a proposed integration blueprint for the first current-only connected alpha, including gateway/device authorization, durable lifecycle, map freshness, privacy and cost review, and implementation acceptance gates. Cross-linked the existing architecture, roadmap and backend plan. Documentation only; no new runtime or cloud activation.
