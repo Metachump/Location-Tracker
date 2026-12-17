@@ -304,7 +304,7 @@ internal fun Instrumentation.connectedGatewayRecover(args: Bundle) {
         stage = "same key and unchanged remote sequence"
         val remote = checkNotNull(gateway.call("status", scope.generation)).getJSONObject("pair")
         check(remote.getString("id") == scope.pair && remote.getString("status") == "active")
-        check(remote.getLong("session") == scope.session && remote.getLong("sequence") == 2L)
+        check(remote.getBoolean("enabled") && remote.getLong("session") == scope.session && remote.getLong("sequence") == 2L)
         stage = "revocation before retry"
         val stop = checkNotNull(gateway.call("stop", scope.generation, "pair" to scope.pair,
             "session" to scope.session))
