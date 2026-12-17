@@ -80,3 +80,6 @@ jobs:
           npm run paired
           # Interrupt each phone without a graceful stop, then reopen. Fresh demo services.
           npm run paired-restart
+          cd ..
+          # New gateway path is separate from the Firebase demo; no cloud or GPS.
+          bash scripts/connected-gateway-trial.sh
