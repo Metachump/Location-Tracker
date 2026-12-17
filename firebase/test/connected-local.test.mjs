@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {SyntheticDeviceGateway,GATEWAY_AUDIENCE} from '../gateway/device-gateway.mjs';
 import {SyntheticPhone} from '../gateway/synthetic-phone.mjs';
 import {FictionalEncryption} from '../client/fictional-encryption.mjs';
+import {estimate} from '../gateway/usage-model.mjs';
 import {fingerprint,transcript,aad,E2E_VERSION} from '../gateway/encrypted-protocol.mjs';
 import {readFileSync} from 'node:fs';
 
@@ -437,4 +438,20 @@ test('encrypted wire vector: Node encrypts RFC 7748 fictional test keys to Andro
   cipher.setAAD(aad({pair,sender:A,deviceGeneration:1,session:1,sequence:1,capture,keyId}));
   assert.equal(Buffer.concat([cipher.update(Buffer.from([2,2])),cipher.final()]).toString('base64url'),'qI0');
   assert.equal(cipher.getAuthTag().toString('base64url'),'zGsngu9VHsU5FUSWrHB0aQ');
+});
+
+
+test('usage model: two foreground moving hours and hypothetical background publisher are distinct',()=>{
+  assert.equal(estimate({movingHours:2,stillHours:0,viewerHours:2}).requests,28800);
+  const mixed=estimate({movingHours:2,stillHours:22,viewerHours:2});
+  assert.equal(mixed.reports,4992);assert.equal(mixed.polls,2880);
+  assert.equal(mixed.requests,37248);assert.equal(mixed.monthly,1117440);
+  assert.equal(mixed.cloudRunRequestOnlyUSD,0);
+});
+test('usage model: continuous polling exceeds free worker requests and invalid hours fail',()=>{
+  const continuous=estimate({movingHours:2,stillHours:22,viewerHours:24});
+  assert.equal(continuous.requests,227328);
+  assert.equal(continuous.workersFreeRequestLimitExceeded,true);
+  assert.equal(estimate({movingHours:24,stillHours:0,viewerHours:24}).requests,345600);
+  assert.throws(()=>estimate({movingHours:20,stillHours:8,viewerHours:2}));
 });
