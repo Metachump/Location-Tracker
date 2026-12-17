@@ -25,7 +25,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.UUID
 
 private const val BASE = "http://10.0.2.2:8787"
-private const val B64 = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+private val B64 = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
 private fun encode(value: ByteArray) = Base64.encodeToString(value, B64)
 private fun obj(vararg fields: Pair<String, Any>) = JSONObject().apply { fields.forEach { (k, v) -> put(k, v) } }
 
@@ -183,6 +183,8 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
         SystemClock.sleep(5200)
         publish(local, "WALKING", 1)
         observe(1, peer)
+        File(targetContext.cacheDir, "gateway-first").writeText("ready")
+        await("both saw first report") { File(targetContext.cacheDir, "gateway-second-go").exists() }
         SystemClock.sleep(5200)
         publish(local + 1, "DRIVING", 2)
         observe(2, peer + 1)
