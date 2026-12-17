@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update: [8C.11D.2B local identity lifecycle](LOCAL_IDENTITY_LIFECYCLE.md) implements mock identity/device grants; real Google verification and fresh reauthentication, abuse controls and hosted synthetic trial remain outstanding.
+
 Update: [8C.11D.2A local Cloudflare backend](CLOUDFLARE_LOCAL_BACKEND.md) implements the local SQLite adapter and encrypted-only gateway. Cloudflare Free is selected; production authentication, privacy review, hosted synthetic testing and connected APK gates remain open. No deployment authorization.
 
 Update: [8C.11D.1 hosting, retention and offline APK readiness](HOSTING_RETENTION_APK_READINESS.md) records PR #66 green CI and the next implementation gates. Provider selection, production persistence and auth, connected APK and real-data approvals are still open.
