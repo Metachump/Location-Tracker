@@ -2,7 +2,7 @@ import {test,before} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
-import {signUp,syntheticCredentials,createInvitation,setStatus,commit,shareWrite,writeShare,getShare,groupName,str} from '../client.mjs';
+import {signUp,signIn,syntheticCredentials,createInvitation,setStatus,commit,shareWrite,writeShare,getShare,groupName,str} from '../client.mjs';
 let a,b,c;
 before(async()=>{const account=()=>{const x=syntheticCredentials();return signUp(x.email,x.password);};[a,b,c]=await Promise.all([account(),account(),account()]);});
 const pending=()=>createInvitation(a,b.uid);
@@ -164,4 +164,41 @@ test('connectivity: expired map report cannot be renewed by replay after recover
   assert.equal(current.fields.seq.integerValue,'4');
   assert.equal(current.fields.slot.integerValue,'3');
   assert.notDeepEqual(current.fields.updatedAt,before.fields.updatedAt);
+});
+
+test('replacement gap: two authenticated sessions for one account share the same rule identity',async()=>{
+  const credentials=syntheticCredentials();
+  const old=await signUp(credentials.email,credentials.password);
+  const replacement=await signIn(credentials.email,credentials.password);
+  assert.equal(old.uid,replacement.uid);
+  const id=await createInvitation(old,b.uid);
+  await setStatus(b,id,'active');
+  await writeShare(old,id,true,-1);
+  // This is deliberately an account-only baseline, NOT a successful device isolation test.
+  const sameAccount=await getShare(replacement,id,old.uid);
+  await writeShare(replacement,id,true,1,sameAccount);
+  assert.equal((await getShare(b,id,old.uid)).fields.slot.integerValue,'1');
+  await writeShare(old,id,false,-1,await getShare(old,id,old.uid));
+  await denied(getShare(b,id,old.uid));
+  await setStatus(b,id,'revoked');
+  await denied(getShare(old,id,old.uid));
+  await denied(getShare(replacement,id,old.uid));
+  // Re-pairing the same account does not identify or exclude its old phone.
+  const fresh=await createInvitation(replacement,b.uid);
+  await setStatus(b,fresh,'active');
+  await writeShare(old,fresh,true,-1);
+  assert.equal((await getShare(replacement,fresh,old.uid)).fields.seq.integerValue,'1');
+  await setStatus(b,fresh,'revoked');
+});
+
+test('replacement: a different account cannot inherit an invitation or existing publisher identity',async()=>{
+  const credentials=syntheticCredentials();
+  const replacement=await signUp(credentials.email,credentials.password);
+  const id=await pending();
+  await denied(setStatus(replacement,id,'active'));
+  await setStatus(b,id,'active');
+  await denied(getShare(replacement,id,a.uid));
+  await denied(writeShare(replacement,id,true,-1));
+  await setStatus(b,id,'revoked');
+  await denied(setStatus(replacement,id,'active'));
 });
