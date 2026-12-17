@@ -5,7 +5,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {
   signUp, syntheticCredentials, createInvitation, setStatus, commit,
   receiptWrite, beginReceiptSession, getReceipt, sendReceipt, revokeReceiptSession,
-  issueChallenge, getChallenge, prepareAnswer, answerWrites, sendAnswer, readAnswer
+  issueChallenge, getChallenge, prepareAnswer, answerWrites, sendAnswer, readAnswer,
+  writeShare, getShare, shareWrite, groupName, getGroup, str
 } from '../client.mjs';
 
 let a, b, outsider;
@@ -280,4 +281,85 @@ test('publish: an old queued answer cannot publish into a replacement pairing or
   assert.equal(await sendAnswer(a, current.answer), 'accepted');
   assert.equal((await readAnswer(b, current.id, a.uid, current.nonce)).fields.session.stringValue, current.answer.report.session);
   await denied(getReceipt(b, old.id, a.uid));
+});
+
+test('stop: a queued challenge answer racing revocation cannot survive the terminal receipt', async () => {
+  const {id, nonce, answer} = await challenged();
+  const [publish, revoke] = await Promise.allSettled([
+    sendAnswer(a, answer), revokeReceiptSession(a, id, answer.report.session)
+  ]);
+  if (publish.status === 'rejected') {
+    assert.ok(['PERMISSION_DENIED', 'FAILED_PRECONDITION', 'ABORTED'].includes(publish.reason.code));
+  }
+  if (revoke.status === 'rejected') {
+    assert.ok(['ABORTED', 'FAILED_PRECONDITION'].includes(revoke.reason.code));
+    await revokeReceiptSession(a, id, answer.report.session);
+  }
+  const closed = await getReceipt(a, id, a.uid);
+  assert.equal(closed.fields.enabled.booleanValue, false);
+  assert.equal(closed.fields.slot.integerValue, '-1');
+  assert.equal(closed.fields.capturedWallMs.integerValue, '0');
+  await denied(getReceipt(b, id, a.uid));
+  await denied(getChallenge(b, id, a.uid));
+  await assert.rejects(readAnswer(b, id, a.uid, nonce));
+  await assert.rejects(sendAnswer(a, answer), e =>
+    ['PERMISSION_DENIED', 'FAILED_PRECONDITION', 'ABORTED'].includes(e.code));
+  await denied(sendReceipt(a, id, answer.report));
+  assert.equal(await revokeReceiptSession(a, id, answer.report.session), 'already-revoked');
+  assert.deepEqual(await getReceipt(a, id, a.uid), closed);
+});
+
+test('stop: unpair and publication in one batch roll back all writes', async () => {
+  const {id, nonce, answer} = await challenged();
+  await writeShare(a, id, true, -1);
+  const share = await getShare(a, id, a.uid);
+  const receipt = await getReceipt(a, id, a.uid);
+  const proof = await getChallenge(a, id, a.uid);
+  const revoke = {update:{name:groupName(id),fields:{status:str('revoked')}},
+    updateMask:{fieldPaths:['status']},currentDocument:{exists:true}};
+  await denied(commit(a,[revoke, shareWrite(id,a.uid,true,2,1,share.updateTime), ...answerWrites(answer)]));
+  assert.equal((await getGroup(a,id)).fields.status.stringValue,'active');
+  assert.deepEqual(await getShare(a,id,a.uid),share);
+  assert.deepEqual(await getReceipt(a,id,a.uid),receipt);
+  assert.deepEqual(await getChallenge(a,id,a.uid),proof);
+  await denied(getShare(b,id,a.uid));
+  await denied(getReceipt(b,id,a.uid));
+  await writeShare(a,id,true,1,share);
+  assert.equal(await sendAnswer(a,answer),'accepted');
+  assert.equal((await readAnswer(b,id,a.uid,nonce)).fields.seq.integerValue,'1');
+});
+
+test('stop: either partner unpairing blocks both directions across map, receipts and proofs', async () => {
+  for (const revoker of [a,b]) {
+    const id = await createInvitation(a,b.uid);
+    await setStatus(b,id,'active');
+    const exchanges = [];
+    for (const [publisher,viewer] of [[a,b],[b,a]]) {
+      await writeShare(publisher,id,true,-1);
+      await writeShare(publisher,id,true,1,await getShare(publisher,id,publisher.uid));
+      await beginReceiptSession(publisher,id,randomUUID());
+      const session = (await getReceipt(publisher,id,publisher.uid)).fields.session.stringValue;
+      const nonce = randomUUID();
+      await issueChallenge(viewer,id,publisher.uid,nonce);
+      const answer = await prepareAnswer(publisher,id,session,()=>({slot:2,capturedWallMs:1000}));
+      await sendAnswer(publisher,answer);
+      assert.equal((await readAnswer(viewer,id,publisher.uid,nonce)).fields.slot.integerValue,'2');
+      assert.equal((await getShare(viewer,id,publisher.uid)).fields.slot.integerValue,'1');
+      exchanges.push({publisher,viewer,answer,nonce,share:await getShare(publisher,id,publisher.uid)});
+    }
+    await setStatus(revoker,id,'revoked');
+    for (const {publisher,viewer,answer,nonce,share} of exchanges) {
+      for (const actor of [publisher,viewer]) {
+        await denied(getShare(actor,id,publisher.uid));
+        await denied(getReceipt(actor,id,publisher.uid));
+        await denied(getChallenge(actor,id,publisher.uid));
+      }
+      await denied(writeShare(publisher,id,false,-1,share));
+      await denied(sendReceipt(publisher,id,answer.report));
+      await assert.rejects(sendAnswer(publisher,answer), e =>
+        ['PERMISSION_DENIED','FAILED_PRECONDITION','ABORTED'].includes(e.code));
+      await assert.rejects(readAnswer(viewer,id,publisher.uid,nonce));
+      await denied(issueChallenge(viewer,id,publisher.uid,randomUUID()));
+    }
+  }
 });
