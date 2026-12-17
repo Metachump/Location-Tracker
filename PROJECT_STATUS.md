@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Google verifier and hosted synthetic preflight (8C.11D.2C.1)
+
+PR #69 merged at cc6bd1e; all six workflows passed on e85e713. Added separate JOSE Google identity verifier with fixed JWKS URL, RS256, nonce, strict audience/presenter and two stable subjects; shared device grant lifecycle now fences asynchronous verification completion and retains fresh auth_time requirements. Hosted synthetic candidate has no mock fallback, requires explicit expiring access gate, persists immutable identity scope and request counters (5000 normal/day, 500 retirement/day, 12 login/min), and preserves encrypted fictional-only relay, signed requests and expiry alarms. Disabled non-default Wrangler example and manual credential-free preflight, no deployment command. See [hosted synthetic preflight](docs/HOSTED_SYNTHETIC_PREFLIGHT.md).
+
+Verification: local isolated admission/budget smoke passed on Node 22.16.0 SQLite shim (exact committed guard ac533207). npm registry DNS unavailable; JOSE/Miniflare/full suite not run locally. Seven new tests, expected 20 Cloudflare, 72 offline Node, 95 Firebase emulator. Require six green automatic workflows; optional manual preflight is not a seventh automatic check. No actual Google tokens or provider calls, Android changes or real data.
+
+Limits: hosted candidate not yet bundled/tested in workerd; no real OAuth/JWKS or fresh reauth evidence, transitive lockfile, provider abuse/quota measurements, eviction/revocation recovery or retention-policy approval. Internal caps do not cap provider usage and Stop reserve is finite. Free plan only, no deployment/billing, no real GPS or private signing. Next: 8C.11D.2C.2 readiness and separately authorized hosted synthetic trial, then connected APK gates. No public endpoint before explicit user approval.
+
 ## Local identity and device credential lifecycle (8C.11D.2B)
 
 PR #68 merged at d6b4520; all six workflows passed on 16c2d80. Added local mock-OIDC mode with runtime-generated public JWKs, signature/issuer/audience/subject/nonce/time validation, two fictional subject allowlist, one-use login proof, short-lived opaque hashed credentials scoped to device key, generation and operation, renewal and fresh authentication for enrollment/replacement. Shared engine validates scoped claims at challenge and execute; previous static lab mode remains separate. No mock-mode fallback on configuration mismatch. See [local identity lifecycle](docs/LOCAL_IDENTITY_LIFECYCLE.md).
