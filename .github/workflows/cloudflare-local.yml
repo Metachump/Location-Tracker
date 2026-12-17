@@ -1,0 +1,21 @@
+name: Cloudflare local backend
+"on": [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  local-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned local runtime
+        run: npm install --no-audit --no-fund --package-lock=false
+      - name: Run local Worker and SQLite Durable Object tests
+        run: npm test
