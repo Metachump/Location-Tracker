@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update: [8C.11C.2 Android encrypted sharing](ANDROID_ENCRYPTED_SHARING.md) upgrades the interactive emulator path to encrypted-only operation. PR #65 corrected CI passed. Production encryption review, secure persistent recovery and physical acceptance remain open.
+
 Status: implementation increment; **not approved to deploy**. PR #62 merged at 774c04c; all five workflows passed at 3425632. This increment strengthens the new signed gateway path before introducing real location data.
 
 Implementation update: [8C.11B interactive synthetic mode](INTERACTIVE_SYNTHETIC_GATEWAY.md) adds a user-facing debug-emulator screen and paired UI acceptance exercise. PR #63's corrected head passed all five workflows. The production readiness gates below remain open.
