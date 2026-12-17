@@ -4,6 +4,8 @@ Status: implementation increment; **not approved to deploy**. PR #62 merged at 7
 
 Implementation update: [8C.11B interactive synthetic mode](INTERACTIVE_SYNTHETIC_GATEWAY.md) adds a user-facing debug-emulator screen and paired UI acceptance exercise. PR #63's corrected head passed all five workflows. The production readiness gates below remain open.
 
+Implementation update: [8C.11C encrypted synthetic sharing proof](ENCRYPTED_SYNTHETIC_SHARING.md) adds a host-side encrypted pairing and publication path. PR #64 passed all five workflows. Android encryption and independently verified peer-key UI remain open; no deployment authorization.
+
 ## Android recovery exercise
 
 The paired Android test now creates disposable P-256 signing keys using AndroidKeyStore rather than exportable Java software private keys. Each run uses a unique alias; the test checks that the private key cannot be exported and reloads the same alias in a fresh process. This is evidence for the emulator Keystore API, not hardware-backed attestation or a production enrollment/recovery policy.

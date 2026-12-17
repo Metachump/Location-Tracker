@@ -10,6 +10,8 @@ Readiness update: [8C.11A Android recovery and deployment gates](PRIVATE_ALPHA_R
 
 Implementation update: [8C.11B interactive connected synthetic mode](INTERACTIVE_SYNTHETIC_GATEWAY.md) exposes signed foreground exchange and independent controls in the debug emulator lab. No production or real-data approval is implied.
 
+Implementation update: [8C.11C encrypted synthetic sharing proof](ENCRYPTED_SYNTHETIC_SHARING.md) adds client-only key agreement, authenticated encryption and opaque signed relay for fictional host reports. The interactive Android mode is still a separate synthetic plaintext path. Real-data and production security gates remain open.
+
 ## 1. First useful product
 
 Two consenting Google Pixel owners, one active device per account, one mutually accepted pairing. Each person can independently start and stop sharing. A current report from either publisher can appear in the other's family map, with capture age, accuracy, reported motion and explicit connection/authorization status. Sharing starts off after enrollment, replacement, reboot, process recreation or permission loss; never resume from a saved queue or approval. No automatic remote activation.

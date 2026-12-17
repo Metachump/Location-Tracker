@@ -6,6 +6,9 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SyntheticDeviceGateway,GATEWAY_AUDIENCE} from '../gateway/device-gateway.mjs';
 import {SyntheticPhone} from '../gateway/synthetic-phone.mjs';
+import {FictionalEncryption} from '../client/fictional-encryption.mjs';
+import {fingerprint} from '../gateway/encrypted-protocol.mjs';
+import {readFileSync} from 'node:fs';
 
 const A='lab-alice',B='lab-bob';
 const key=()=>{const k=generateKeyPairSync('ec',{namedCurve:'prime256v1'});return {
@@ -234,4 +237,144 @@ test('pipeline: expired queued report is discarded and never retried',t=>{
   assert.equal(a.retry(),null);
   assert.equal(f.counts.get('publish')??0,0);
   assert.equal(f.op(B,'read',{pair}).report,null);
+});
+
+function encryptedFixture(t){
+  const f=fixture(t);
+  const pair=f.op(A,'invite-encrypted',{peer:B,revision:0}).pair;
+  f.op(B,'accept',{pair});
+  const a=new FictionalEncryption(A,1),b=new FictionalEncryption(B,1);
+  t.after(()=>{a.close();b.close();});
+  const members=[{account:A,generation:1,key:a.publicKey},{account:B,generation:1,key:b.publicKey}];
+  // In a real UI these full fingerprints must be independently compared, never copied
+  // from the gateway. Here the test owns both endpoints and directly compares their keys.
+  const independentlyCompared=fingerprint(pair,members);
+  const offer=()=>{f.op(A,'key-offer',{pair,key:a.publicKey});f.op(B,'key-offer',{pair,key:b.publicKey});};
+  const confirm=()=>{
+    for(const [account,client] of [[A,a],[B,b]]){
+      const received=f.op(account,'key-read',{pair});
+      const keyId=client.verifyPeer(pair,received.members,independentlyCompared);
+      f.op(account,'key-confirm',{pair,keyId});
+    }
+  };
+  const prepare=(account,client,s,sequence=1,slot=2,motion='WALKING')=>{
+    f.advance(5000);
+    const {capture}=f.op(account,'capture',s);
+    const scope={...s,sender:account,deviceGeneration:1,sequence,capture,keyId:independentlyCompared};
+    const envelope=client.seal(scope,slot,motion);
+    const {sender,deviceGeneration,...request}=scope;
+    return {scope,request:{...request,...envelope}};
+  };
+  return {...f,pair,a,b,members,independentlyCompared,offer,confirm,prepare};
+}
+test('encrypted: both device-bound offers and confirmations required before Start',t=>{
+  const f=encryptedFixture(t),pair=f.pair;
+  denied(()=>f.scope(A,pair));
+  denied(()=>f.op(A,'key-confirm',{pair,keyId:f.independentlyCompared}));
+  f.offer();
+  denied(()=>f.op(A,'key-offer',{pair,key:new FictionalEncryption(B,1).publicKey}));
+  denied(()=>f.op(B,'key-offer',{pair,key:f.a.publicKey}));
+  denied(()=>f.op(A,'key-confirm',{pair,keyId:'0'.repeat(64)}));
+  const received=f.op(A,'key-read',{pair});
+  assert.equal(received.confirmed,false);
+  const keyId=f.a.verifyPeer(pair,received.members,f.independentlyCompared);
+  assert.equal(f.op(A,'key-confirm',{pair,keyId}).confirmed,false);
+  denied(()=>f.scope(A,pair));
+  f.b.verifyPeer(pair,f.op(B,'key-read',{pair}).members,f.independentlyCompared);
+  assert.equal(f.op(B,'key-confirm',{pair,keyId}).confirmed,true);
+  assert.equal(f.scope(A,pair).session,1);
+});
+test('encrypted: bidirectional authenticated reports are stored and relayed without plaintext',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const a=f.prepare(A,f.a,f.scope(A,f.pair),1,2,'DRIVING');
+  const b=f.prepare(B,f.b,f.scope(B,f.pair),1,1,'STILL');
+  for(const [account,p] of [[A,a],[B,b]]){
+    const r=f.op(account,'publish-encrypted',p.request).report;
+    assert.equal(Object.hasOwn(r,'slot'),false);assert.equal(Object.hasOwn(r,'motion'),false);
+    assert.equal(r.ciphertext,p.request.ciphertext);
+  }
+  assert.deepEqual(f.b.open(f.op(B,'read',{pair:f.pair}).report,a.scope),{slot:2,motion:'DRIVING'});
+  assert.deepEqual(f.a.open(f.op(A,'read',{pair:f.pair}).report,b.scope),{slot:1,motion:'STILL'});
+  const snapshot=JSON.parse(readFileSync(f.options.stateFile,'utf8'));
+  const stored=JSON.parse(snapshot.payload);
+  assert.equal(stored.pair.sessions.length,2);
+  for(const s of stored.pair.sessions){
+    assert.ok(s.report.ciphertext);assert.equal(Object.hasOwn(s.report,'slot'),false);assert.equal(Object.hasOwn(s.report,'motion'),false);
+  }
+});
+test('encrypted: no plaintext fallback, no malformed envelopes, exact retries retain timestamps',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const s=f.scope(A,f.pair),p=f.prepare(A,f.a,s);
+  denied(()=>f.op(A,'publish',{...s,capture:p.scope.capture,sequence:1,slot:2,motion:'WALKING'}));
+  denied(()=>f.op(A,'publish-encrypted',{...p.request,tag:'bad'}));
+  denied(()=>f.op(A,'publish-encrypted',{...p.request,keyId:'0'.repeat(64)}));
+  const first=f.op(A,'publish-encrypted',p.request);
+  f.advance(1000);
+  const retry=f.op(A,'publish-encrypted',p.request);
+  assert.equal(retry.duplicate,true);
+  assert.equal(retry.report.acceptedAt,first.report.acceptedAt);
+  assert.equal(retry.report.capturedFrom,first.report.capturedFrom);
+  assert.equal(retry.report.remainingMs,first.report.remainingMs-1000);
+  denied(()=>f.op(A,'publish-encrypted',{...p.request,ciphertext:Buffer.from([1,2]).toString('base64url')===p.request.ciphertext?Buffer.from([3,4]).toString('base64url'):Buffer.from([1,2]).toString('base64url')}));
+  assert.throws(()=>f.a.seal(p.scope,1,'STILL'));
+});
+test('encrypted: altered ciphertext, nonce, tag, or scope cannot authenticate or consume replay fence',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const p=f.prepare(A,f.a,f.scope(A,f.pair));
+  f.op(A,'publish-encrypted',p.request);
+  const r=f.op(B,'read',{pair:f.pair}).report;
+  for(const field of ['nonce','ciphertext','tag']){
+    const bytes=Buffer.from(r[field],'base64url');bytes[0]^=1;
+    assert.throws(()=>f.b.open({...r,[field]:bytes.toString('base64url')},p.scope));
+  }
+  const altered={...r,sequence:2};
+  assert.throws(()=>f.b.open(altered,{...p.scope,sequence:2}));
+  assert.throws(()=>f.b.open(r,{...p.scope,session:2}));
+  assert.deepEqual(f.b.open(r,p.scope),{slot:2,motion:'WALKING'});
+  assert.throws(()=>f.b.open(r,p.scope));
+});
+test('encrypted: independently compared fingerprint rejects substituted peer and reflected payload',t=>{
+  const f=encryptedFixture(t);f.offer();
+  const attacker=new FictionalEncryption(B,1);t.after(()=>attacker.close());
+  assert.throws(()=>f.a.verifyPeer(f.pair,[f.members[0],{...f.members[1],key:attacker.publicKey}],f.independentlyCompared));
+  f.confirm();
+  const p=f.prepare(A,f.a,f.scope(A,f.pair));f.op(A,'publish-encrypted',p.request);
+  const report=f.op(B,'read',{pair:f.pair}).report;
+  assert.throws(()=>f.a.open(report,p.scope));
+});
+test('encrypted: Stop, expiry and unpair deny access or replay just as plaintext lifecycle does',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const s=f.scope(A,f.pair),p=f.prepare(A,f.a,s);f.op(A,'publish-encrypted',p.request);
+  f.advance(120000);
+  assert.equal(f.op(B,'read',{pair:f.pair}).report,null);
+  denied(()=>f.op(A,'publish-encrypted',p.request));
+  f.op(A,'stop',s);
+  const next=f.op(A,'start',{pair:f.pair,session:s.session});
+  assert.equal(next.session,2);
+  denied(()=>f.op(A,'publish-encrypted',p.request));
+  f.op(B,'unpair',{pair:f.pair});
+  denied(()=>f.op(B,'key-read',{pair:f.pair}));
+  denied(()=>f.op(B,'read',{pair:f.pair}));
+});
+test('encrypted: device replacement requires new pair transcript and fresh peer verification',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const p=f.prepare(A,f.a,f.scope(A,f.pair));f.op(A,'publish-encrypted',p.request);
+  const oldReport=f.op(B,'read',{pair:f.pair}).report;
+  const {old}=f.rotate(A);
+  denied(()=>f.op(A,'key-read',{pair:f.pair},1,old));
+  denied(()=>f.op(B,'read',{pair:f.pair}));
+  const fresh=f.op(A,'invite-encrypted',{peer:B,revision:f.op(A,'status',{},2).revision},2).pair;
+  f.op(B,'accept',{pair:fresh});
+  const a=new FictionalEncryption(A,2),b=new FictionalEncryption(B,1);t.after(()=>{a.close();b.close();});
+  f.op(A,'key-offer',{pair:fresh,key:a.publicKey},2);f.op(B,'key-offer',{pair:fresh,key:b.publicKey});
+  const members=f.op(B,'key-read',{pair:fresh}).members;
+  assert.notEqual(fingerprint(fresh,members),f.independentlyCompared);
+  assert.throws(()=>b.verifyPeer(fresh,members,f.independentlyCompared));
+  const id=fingerprint(fresh,members);
+  a.verifyPeer(fresh,members,id);b.verifyPeer(fresh,members,id);
+  assert.throws(()=>b.open(oldReport,p.scope));
+  denied(()=>f.op(A,'start',{pair:fresh,session:0},2));
+  f.op(A,'key-confirm',{pair:fresh,keyId:id},2);f.op(B,'key-confirm',{pair:fresh,keyId:id});
+  assert.equal(f.op(A,'start',{pair:fresh,session:0},2).session,1);
+  f.a.close();assert.throws(()=>f.a.seal(p.scope,2,'WALKING'));
 });
