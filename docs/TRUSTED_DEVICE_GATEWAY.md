@@ -31,7 +31,7 @@ Run `cd firebase && npm test` (Node 24). The added `test/gateway-local.test.mjs`
 
 `npm run test:emulator` adds one test that seeds existing fictional documents using the emulator administrator, then checks direct reads and writes to proposed connectedDevices and connectedPairs/current paths fail for a valid account, second same-UID sign-in, partner, outsider and unauthenticated caller. It uses the existing catch-all deny rule and does not deploy or modify rules. The legacy demo paths remain available only for their existing synthetic trial. This does not prove a future deployed database or gateway implementation is protected.
 
-Acceptance: all five existing workflows pass at the exact PR head. Expected 46 offline Node checks (30 previous + 16) and 95 emulator checks (94 + 1). No local execution recorded at submission. See PROJECT_STATUS.md for verification state.
+Acceptance: all five existing workflows pass at the exact PR head. Expected 46 offline Node checks (30 previous + 16) and 95 emulator checks (94 + 1). All 16 new standalone tests passed locally on Node 22.16.0; both tested files matched their committed Git blob hashes. The complete offline suite, emulator test and Android workflows await CI. See PROJECT_STATUS.md for verification state.
 
 ## Next increment: 8C.9
 
