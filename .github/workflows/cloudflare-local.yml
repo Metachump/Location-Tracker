@@ -19,3 +19,6 @@ jobs:
         run: npm install --no-audit --no-fund --package-lock=false
       - name: Run local Worker and SQLite Durable Object tests
         run: npm test
+
+      - name: Verify hosted candidate is disabled by default
+        run: node preflight.mjs

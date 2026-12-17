@@ -5,13 +5,9 @@ import {SyntheticDeviceEngine,GATEWAY_AUDIENCE} from '../firebase/gateway/device
 import {LocalIdentity} from './local-identity.mjs';
 import {SQLiteSnapshot} from './sqlite-snapshot.mjs';
 
+import {operations,reply,denied,unavailable,route,token,keys,boundedJson} from './http-boundary.mjs';
 const accounts=['lab-alice','lab-bob'];
-const operations=new Set(['enroll','replace','status','invite-encrypted','accept','unpair','key-offer','key-read','key-confirm','start','stop','capture','publish-encrypted','read']);
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
-const limit=8192;
-const reply=(status,value)=>Response.json(value,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
-const denied=()=>reply(403,{error:'denied'});
-const unavailable=()=>reply(503,{error:'unavailable'});
 function identityMode(env){return env.LOCAL_SYNTHETIC_ONLY==='1'&&env.LOCAL_IDENTITY_MODE==='mock-oidc'&&typeof env.MOCK_JWKS==='string'&&env.MOCK_JWKS.length<=8192;}
 function config(env){
   if(env.LOCAL_IDENTITY_MODE!==undefined)return null; // never fall back after mock identity misconfiguration
@@ -26,32 +22,6 @@ function claims(env,token){
   const index=c.tokens.findIndex(t=>timingSafeEqual(Buffer.from(t),Buffer.from(token)));
   return index<0?null:{account:accounts[index],audience:GATEWAY_AUDIENCE,
     authAt:c.issued,issuedAt:c.issued,expiresAt:c.issued+300000};
-}
-function route(request){
-  const url=new URL(request.url);
-  if(url.search||request.method!=='POST'||!['/challenge','/execute','/identity/begin','/identity/exchange'].includes(url.pathname)||
-    request.headers.get('content-type')!=='application/json')return null;
-  return url.pathname;
-}
-function token(request){return request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];}
-function keys(value,fields){
-  return value!==null&&typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype&&
-    Object.keys(value).length===fields.length&&fields.every(k=>Object.hasOwn(value,k));
-}
-async function boundedJson(request){
-  const length=request.headers.get('content-length');
-  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))throw Error('Body limit');
-  const reader=request.body?.getReader();
-  if(!reader)throw Error('Missing body');
-  let size=0;const chunks=[];
-  try{
-    while(true){
-      const {done,value}=await reader.read();if(done)break;
-      size+=value.byteLength;if(size>limit){await reader.cancel();throw Error('Body limit');}
-      chunks.push(value);
-    }
-  }finally{reader.releaseLock();}
-  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks,size)));
 }
 export default {
   async fetch(request,env){

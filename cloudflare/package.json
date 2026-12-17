@@ -7,9 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test/local.test.mjs test/identity.test.mjs"
+    "test": "node --test test/local.test.mjs test/identity.test.mjs test/hosted-preflight.test.mjs"
   },
   "devDependencies": {
     "miniflare": "4.20260730.0"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
   }
 }

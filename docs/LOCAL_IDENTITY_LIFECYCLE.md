@@ -1,5 +1,7 @@
 # 8C.11D.2B — Local identity and device credential lifecycle
 
+Update: [8C.11D.2C.1 hosted synthetic preflight](HOSTED_SYNTHETIC_PREFLIGHT.md) adds the Google verifier candidate and shared async lifecycle. Actual Google sign-in and Cloudflare runtime deployment remain unverified/unapproved.
+
 PR #68 merged at d6b4520; all six workflows passed on 16c2d80. User selected Cloudflare Workers Free, $0 only, Google sign-in, manual GitHub Actions deployments. This increment uses a simulated OIDC identity provider, no real Google configuration or network calls. No cloud deployment, billing, real GPS, permission changes or signing.
 
 ## Local identity exchange

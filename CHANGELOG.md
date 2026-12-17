@@ -1,5 +1,9 @@
 # Changelog
 
+## Google verifier and hosted synthetic preflight (8C.11D.2C.1)
+
+- Added JOSE-based Google identity adapter, shared async credential fencing, separately gated fictional hosted candidate, immutable subject scope, persistent trial budgets and disabled manual preflight. No cloud deployment, real identity setup or paid billing.
+
 ## Local identity and device credential lifecycle (8C.11D.2B)
 
 - Added mock OIDC signature/claims verification, one-use nonce/device proof, scoped short-lived credentials and renewal, fresh reauth for replacement, and six identity tests. No live Google accounts or hosting activation.
