@@ -15,7 +15,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /** Ephemeral fictional payload keys, separate from the enrolled signing key. Never backed up. */
-internal class AndroidFictionalEncryption(private val account: String) : AutoCloseable {
+internal class AndroidFictionalEncryption(
+    private val account: String,
+    initialKey: java.security.KeyPair = KeyPairGenerator.getInstance("XDH").generateKeyPair()
+) : AutoCloseable {
     private companion object {
         const val VERSION = "family-tracker-fictional-e2e-v1"
         val flags = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
@@ -32,7 +35,7 @@ internal class AndroidFictionalEncryption(private val account: String) : AutoClo
             init(SecretKeySpec(key, "HmacSHA256")); doFinal(bytes)
         }
     }
-    private var key: java.security.KeyPair? = KeyPairGenerator.getInstance("XDH").generateKeyPair()
+    private var key: java.security.KeyPair? = initialKey
     private var closed = false
     private var pair: String? = null
     private var peer: String? = null
