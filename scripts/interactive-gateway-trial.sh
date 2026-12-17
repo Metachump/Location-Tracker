@@ -17,7 +17,7 @@ for serial in emulator-5554 emulator-5556; do
   adb -s "$serial" shell am force-stop "$pkg"
   adb -s "$serial" shell cmd location set-location-enabled false
   test "$(adb -s "$serial" shell cmd location is-location-enabled | tr -d '\r')" = false
-  adb -s "$serial" shell run-as "$pkg" rm -f cache/interactive-enrolled cache/interactive-pair-go cache/interactive-paired cache/interactive-start-go cache/interactive-mapped cache/interactive-stop-go
+  adb -s "$serial" shell run-as "$pkg" rm -f cache/interactive-enrolled cache/interactive-pair-go cache/interactive-paired cache/interactive-start-go cache/interactive-mapped cache/interactive-stop-go cache/interactive-stopped cache/interactive-unpair-go
 done
 node firebase/gateway/ci-bridge.mjs "$work" >"$work/server.log" 2>&1 &
 server=$!
@@ -62,6 +62,8 @@ await_both interactive-paired || report_failure
 release_both interactive-start-go
 await_both interactive-mapped || report_failure
 release_both interactive-stop-go
+await_both interactive-stopped || report_failure
+release_both interactive-unpair-go
 for pid in "${workers[@]}"; do wait "$pid" || report_failure; done
 workers=()
 echo "interactive_gateway=PASS both Android emulators"
