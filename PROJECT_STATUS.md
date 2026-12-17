@@ -6,6 +6,8 @@ PR #62 merged at 774c04c; all five workflows passed on 3425632. Extended the pai
 
 Verification: previous PR green; new Android exercise and gateway metrics await CI. No local build or instrumentation execution. Offline Node and emulator test counts remain 60 and 95 expected. The existing paired workflow must show gateway_offline=PASS durable Stop before force-stop, gateway_metrics, and connected_gateway=PASS both Android emulators.
 
+CI correction: all three failed Android jobs on 41a41f8 reported the same unresolved AtomicFile.exists() reference in GatewayRecoveryJournal.kt:22. Commit 756eae3 uses public readFully() and accepts missing state only when the base, backup and pending files are all confirmed absent. Unreadable or incomplete state still fails closed. Corrected Android CI remains pending; no local build.
+
 Limits: one role order, deterministic 503 before gateway execution, force-stop after committed local Stop, not real radio loss or production automatic recovery. Separate retirement and outbox files need crash-window and general reconciliation tests. No user-facing connected mode, production auth/storage, reviewed encryption, hosting choice, signing, or physical results yet. No real GPS, permissions, production rules, provider, deployment or billing changes. Next: generalize the Android synthetic coordinator and implement encryption/key verification tests; complete readiness and physical gates before requesting real-data approval.
 
 ## Integrated synthetic sharing (8C.9–8C.10)
