@@ -1,5 +1,9 @@
 # Changelog
 
+## Stop or unpair evidence
+
+- Added two Kotlin journal checks and three Firebase emulator tests for Stop races, late acknowledgments, terminal receipt revocation, cross-path batch rollback and bidirectional unpair denial. Documented pending versus confirmed revocation and remaining integration gaps. No runtime or rules changes.
+
 ## Lose connectivity evidence
 
 - Added five Kotlin policy checks and one Firebase emulator rule test for delayed and expired reports, cache/pending callbacks, elapsed deadlines and explicit recovery after interruption. Documented connectivity evidence and limitations. No runtime or rule changes.

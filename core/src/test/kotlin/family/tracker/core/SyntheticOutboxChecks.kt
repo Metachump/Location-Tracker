@@ -213,4 +213,59 @@ fun syntheticOutboxChecks(test: (String, () -> Unit) -> Unit) {
             check(SyntheticOutbox(file).pendingRevocation() == session)
         }
     }
+
+    test("stop: racing enqueue and acknowledgment cannot leave a sendable report after revocation") {
+        journal { file, box ->
+            val session = box.begin()
+            val original = checkNotNull(box.enqueue(session, 1, 1000, SyntheticCaptureClock(1, 10)))
+            val pool = Executors.newFixedThreadPool(3)
+            try {
+                val start = java.util.concurrent.CountDownLatch(1)
+                val ack = pool.submit<Boolean> {
+                    start.await()
+                    SyntheticOutbox(file).acknowledge(original.id)
+                }
+                val enqueue = pool.submit<QueuedSyntheticReport?> {
+                    start.await()
+                    SyntheticOutbox(file).enqueue(session, 2, 1001, SyntheticCaptureClock(1, 11))
+                }
+                val revoke = pool.submit<Boolean> {
+                    start.await()
+                    SyntheticOutbox(file).revoke(session)
+                }
+                start.countDown()
+                ack.get()
+                val racedReport = enqueue.get()
+                check(revoke.get())
+                val recovered = SyntheticOutbox(file)
+                check(recovered.activeSession() == null && recovered.pendingFor(session) == null)
+                check(recovered.pendingRevocation() == session)
+                check(!recovered.acknowledge(original.id))
+                if (racedReport != null) check(!recovered.acknowledge(racedReport.id))
+                check(recovered.enqueue(session, 3, 1002) == null)
+                check(runCatching { recovered.begin() }.isFailure)
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+    }
+    test("stop: late report and revocation acknowledgments cannot affect a replacement session") {
+        journal { file, box ->
+            val old = box.begin()
+            val report = checkNotNull(box.enqueue(old, 0, 1000, SyntheticCaptureClock(1, 10)))
+            check(box.revoke(old))
+            val reopened = SyntheticOutbox(file)
+            check(reopened.pendingRevocation() == old)
+            check(!reopened.acknowledge(report.id))
+            check(reopened.acknowledgeRevocation(old))
+            val fresh = reopened.begin()
+            val freshReport = checkNotNull(reopened.enqueue(fresh, 2, 1001, SyntheticCaptureClock(1, 11)))
+            check(!box.acknowledge(report.id) && !box.acknowledgeRevocation(old))
+            check(!box.revoke(old) && !box.retireClosedSession(old))
+            check(SyntheticOutbox(file).pendingFor(fresh) == freshReport)
+            check(box.revoke(fresh))
+            check(!box.acknowledgeRevocation(old))
+            check(SyntheticOutbox(file).pendingRevocation() == fresh)
+        }
+    }
 }

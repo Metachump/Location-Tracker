@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Stop or unpair evidence (8C)
+
+PR #57 (Lose connectivity evidence) merged at 49ff0594; all five workflows passed on 5225ffb. Added two Kotlin journal checks for concurrent enqueue/acknowledgment/Stop and stale acknowledgments across replacement sessions, and three Firebase emulator tests for a challenge response racing revocation, atomic cross-path rollback, and both directions of unpairing across map, receipt and proof paths. Documented existing offline and restart evidence, along with production gaps.
+
+Verification: five new checks are awaiting CI; no local execution was performed. No runtime, rules, permissions, cadence, production or billing changes. Automatic revocation-first reconnect across both paths and physical local GPS Stop remain unverified; pending receipt revocation still requires explicit retry. Physical Pixel results are pending. Next: Replace phone evidence and device-identity design after CI.
+
 ## Lose connectivity evidence (8C)
 
 PR #56 (Publish evidence) merged at 843e2fb; all five workflows passed on 3c02b72. Added four deterministic map checks for delayed first delivery, unseen expired reports, cache/pending recovery and monotonic deadlines, one consent-gate interruption check, and one Firebase rule test for expired report replay and explicit recovery. Mapped existing network-interruption and restart evidence to the connectivity requirements. No runtime, rules, cadence, permissions, provider or billing changes.
