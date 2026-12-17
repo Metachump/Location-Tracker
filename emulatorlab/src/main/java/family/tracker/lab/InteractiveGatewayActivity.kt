@@ -39,6 +39,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
     private var observedAt = 0L
     private lateinit var summary: TextView
     private lateinit var mapStatus: TextView
+    private lateinit var fingerprintStatus: TextView
+    private lateinit var verificationStatus: TextView
+    private lateinit var partnerFingerprint: EditText
     private lateinit var root: LinearLayout
     private lateinit var run: EditText
     private lateinit var role: EditText
@@ -79,8 +82,18 @@ class InteractiveGatewayActivity : ComponentActivity() {
         summary = label("Not connected")
         button("Invite partner", gatedCommand = true) { submit { it.invite() } }
         button("Accept partner invitation", gatedCommand = true) { submit { it.accept() } }
+        label("Compare the full fingerprint on both devices in person or through an independently trusted channel. Never use a code supplied only by the gateway.")
+        button("Offer encryption key", gatedCommand = true) { submit { it.offerKey() } }
+        fingerprintStatus = label("Fingerprint: unavailable")
+        verificationStatus = label("Encryption: not verified")
+        partnerFingerprint = field("Partner fingerprint (64 hex)")
+        button("Confirm partner fingerprint", gatedCommand = true) {
+            val compared = partnerFingerprint.text.toString().trim()
+            partnerFingerprint.text.clear()
+            submit { it.confirmKey(compared) }
+        }
         button("Start fictional sharing", gatedCommand = true) {
-            if (busy || !connected || sharing.value) return@button
+            if (busy || !connected || sharing.value || verificationStatus.text.toString() != "Encryption: both verified") return@button
             consent.set(true)
             submit { c -> c.start { foreground.get() && consent.get() } }
         }
@@ -165,6 +178,8 @@ class InteractiveGatewayActivity : ComponentActivity() {
             val enabled = success && c?.isSharing() == true && consent.get()
             val rows = if (success) c?.rows().orEmpty() else emptyList()
             val pending = c?.hasPendingStop() == true
+            val fingerprint = c?.fingerprint
+            val verified = success && c?.keysConfirmed == true
             val status = if (success) c?.message.orEmpty()
                 else if (pending) "Unavailable · Sharing off · Remote Stop pending"
                 else "Unavailable · Sharing off"
@@ -177,6 +192,8 @@ class InteractiveGatewayActivity : ComponentActivity() {
                 observed = rows
                 observedAt = SystemClock.elapsedRealtime()
                 summary.text = status
+                fingerprintStatus.text = "Fingerprint: " + (fingerprint ?: "unavailable")
+                verificationStatus.text = if (verified) "Encryption: both verified" else "Encryption: not verified"
                 ageDisplay()
             }
         }
@@ -248,6 +265,7 @@ class InteractiveGatewayActivity : ComponentActivity() {
     override fun onDestroy() {
         destroyed = true
         main.removeCallbacks(tick)
+        worker.execute { coordinator?.closeKeys() }
         super.onDestroy()
     }
 }
