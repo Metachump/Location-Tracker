@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Connected alpha architecture (8C.7)
+
+PR #59 (Replace phone evidence) merged at a8c20c1; all five workflows passed on 67fe95f. The six initial security transition evidence increments are merged, not production accepted. The [connected-alpha blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) defines the current-only two-phone product, proposed trusted gateway and device-bound authorization, integration boundaries, logical operation contract, durable revocation-first recovery, freshness, proposed end-to-end encryption and retention, cost review, and acceptance gates for 8C.8–8C.11.
+
+This is documentation only. No runtime, rules, permissions, cadence, provider selection, deployment, real accounts, billing or real-data changes. No new automated checks; all five existing workflows must pass on this PR. No local test execution. Proposed product defaults and hosting/privacy/recovery decisions require review; merging documentation is not consent to deploy. Device-specific backend enforcement, durable integration, physical Pixel checks and privacy acceptance are still open. Next: implement a local-only synthetic trusted gateway/device registry with wrong-key, replay, replacement and bypass denial tests.
+
 ## Replace phone evidence and design (8C)
 
 PR #58 (Stop or unpair evidence) merged at 261a9c5; all five workflows passed on fadabb1. Added two Firebase tests: an intentional account-only baseline showing that a second sign-in and old sign-in with the same UID are indistinguishable to existing rules, and denial of invitation/publisher inheritance by a different account. Added a standalone offline device-generation/consent policy and four deterministic checks. Documented a proposed trusted device-identity design and the remaining production acceptance blocker.
