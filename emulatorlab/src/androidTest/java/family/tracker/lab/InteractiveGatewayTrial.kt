@@ -90,12 +90,17 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
             }
             click("Stop fictional sharing")
         }
+        waitFor("Sharing off · Remote Stop confirmed")
+        signal("interactive-stopped")
+        barrier("interactive-unpair-go")
         // Explicit unpair is deliberately separate from Stop.
         if (role == "alice") {
-            await("retirement confirmed") { all -> all.any {
-                it.text.toString() == "Sharing off · Remote Stop confirmed"
+            click("Unpair (online confirmation required)")
+            await("unpair confirmed") { all -> all.any {
+                it.text.toString() in listOf("Pairing retired · Sharing off", "Connected · Pairing: revoked")
             } }
-        }
+        } else waitFor("Connected · Pairing: revoked")
+        waitFor("Map: local hidden · peer hidden")
         check(!location.isLocationEnabled)
         runOnMainSync { activity.finish() }
         finish(Activity.RESULT_OK, Bundle().apply { putString("interactive_gateway", "PASS $role") })
