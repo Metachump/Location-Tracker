@@ -205,3 +205,33 @@ test('pipeline: stale and expiry thresholds, disconnected map clears and duplica
   assert.deepEqual(b.map(),[]);
   f.advance(30000);assert.equal(f.op(B,'read',{pair}).report,null);assert.deepEqual(a.map(),[]);
 });
+
+test('pipeline: persisted offline unpair takes priority after phone reopen',t=>{
+  const f=fixture(t),a=f.make(A),b=f.make(B);
+  const pair=a.invite(B).pair;b.accept(pair);a.start(pair);b.start(pair);
+  f.advance(5000);a.tick('WALKING',1);b.tick('WALKING',2);
+  a.disconnect();assert.equal(a.unpair(pair),false);a.close();
+  const reopened=f.make(A);
+  assert.equal(reopened.pendingRevocation,true);
+  assert.equal(reopened.tick('DRIVING',3),null);
+  assert.equal(reopened.reconnect(),true);
+  assert.equal(reopened.pendingRevocation,false);
+  denied(()=>b.readPeer(pair));
+  assert.deepEqual(b.map(),[]);
+  denied(()=>f.op(A,'read',{pair}));
+});
+
+test('pipeline: expired queued report is discarded and never retried',t=>{
+  const f=fixture(t);let fail=false;
+  const a=f.make(A,1,r=>{if(fail&&r.operation==='publish'){fail=false;throw Error('simulated offline');}return f.call(A,r);});
+  const b=f.make(B),pair=a.invite(B).pair;b.accept(pair);a.start(pair);
+  f.advance(5000);fail=true;assert.throws(()=>a.tick('WALKING',1));
+  assert.equal(a.pendingReport,true);
+  f.advance(120000);
+  a.reconnect();
+  assert.equal(a.pendingReport,false);
+  assert.equal(a.pendingRevocation,false);
+  assert.equal(a.retry(),null);
+  assert.equal(f.counts.get('publish')??0,0);
+  assert.equal(f.op(B,'read',{pair}).report,null);
+});
