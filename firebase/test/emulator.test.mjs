@@ -93,3 +93,25 @@ test('33 revocation racing acceptance always ends revoked',async()=>{
     assert.equal(await status(guest,id),'revoked');await denied(setStatus(guest,id,'active'));
   }
 });
+ 
+test('8C.8: connected storage paths deny direct account-token reads and writes',async()=>{
+  const sameAccount=await signIn(credentials.email,credentials.password);
+  assert.equal(sameAccount.uid,owner.uid);
+  const id=randomUUID();
+  // Proposed private namespace only. The existing default-deny rule covers it.
+  // The emulator administrator seeds fictional records to test reads of existing documents.
+  const root='projects/demo-family-tracker/databases/(default)/documents';
+  const names=[`${root}/connectedDevices/${id}`,`${root}/connectedPairs/${id}`,
+    `${root}/connectedPairs/${id}/current/${owner.uid}`];
+  for(const name of names){
+    const w={update:{name,fields:{marker:str('synthetic-probe')}}};
+    await commit({token:'owner'},[w]);
+    for(const actor of [owner,sameAccount,guest,stranger,null]){
+      const url='http://127.0.0.1:8080/v1/'+name;
+      const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000),
+        headers:actor?{Authorization:'Bearer '+actor.token}:{}});
+      assert.equal(response.status,403);
+      await denied(commit(actor,[{update:{name,fields:{marker:str('changed')}}}]));
+    }
+  }
+});
