@@ -1,5 +1,9 @@
 # Changelog
 
+## Connected alpha architecture (8C.7)
+
+- Added a proposed integration blueprint for the first current-only connected alpha, including gateway/device authorization, durable lifecycle, map freshness, privacy and cost review, and implementation acceptance gates. Cross-linked the existing architecture, roadmap and backend plan. Documentation only; no new runtime or cloud activation.
+
 ## Replace phone evidence and design
 
 - Added two emulator account-identity checks and a standalone offline device-generation/consent policy with four checks. Documented the same-UID device isolation gap, proposed trusted device authorization and explicit production blockers. No existing runtime or rules changes.

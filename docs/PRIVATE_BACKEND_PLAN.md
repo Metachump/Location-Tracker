@@ -2,6 +2,8 @@
 
 **Planning only.** Keep the trial offline and the lab fictional. No provider selection, real accounts, billing, rule deployment or sharing is authorized by this plan.
 
+The [connected-alpha integration blueprint](CONNECTED_ALPHA_ARCHITECTURE.md) proposes the next implementation sequence and addresses the account-only authorization gap. The existing lab remains unchanged.
+
 ## First connected milestone
 
 Evaluate Firebase Auth and Firestore against the existing emulator tests. Start with one current report per participant and no history. Keep the lab's testShares, testOutbox and testChallenges isolated. Never switch the lab endpoint to production.

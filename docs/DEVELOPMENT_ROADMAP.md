@@ -18,3 +18,7 @@ Phase 3 pure policy component was implemented early; phases not yet accepted. Do
 ## Reliability preparation
 
 Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning](PRIVATE_BACKEND_PLAN.md). Use the measurements for 8B battery tuning. These workstreams leave the earlier acceptance gates open.
+
+### Connected alpha preparation (proposed 8C subincrements)
+
+See [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md) for detailed gates: 8C.7 blueprint; 8C.8 trusted device authorization; 8C.9 durable lifecycle integration; 8C.10 integrated synthetic source-to-map trial; 8C.11 private deployment readiness review. No real data or cloud deployment before explicit approval and security/physical gates. These do not replace earlier phase acceptance or authorize provider, billing or new product defaults.
