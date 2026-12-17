@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Local identity and device credential lifecycle (8C.11D.2B)
+
+PR #68 merged at d6b4520; all six workflows passed on 16c2d80. Added local mock-OIDC mode with runtime-generated public JWKs, signature/issuer/audience/subject/nonce/time validation, two fictional subject allowlist, one-use login proof, short-lived opaque hashed credentials scoped to device key, generation and operation, renewal and fresh authentication for enrollment/replacement. Shared engine validates scoped claims at challenge and execute; previous static lab mode remains separate. No mock-mode fallback on configuration mismatch. See [local identity lifecycle](docs/LOCAL_IDENTITY_LIFECYCLE.md).
+
+Verification: exact identity module blob 8297df6 passed isolated Node 22.16.0 smoke with minimal audience/current-device shim; not full engine or workerd. Six new Cloudflare tests, expected 13 Cloudflare, 72 offline Node and 95 Firebase emulator; all six CI workflows required. Full suite and Miniflare not executed locally; transitive lockfile pending.
+
+Limits: mock issuer only; real Google OAuth/JWKS verification, supported fresh reauth, private two-subject setup, public abuse/quota controls, eviction/revocation recovery, encrypted Android recovery and physical tests outstanding. No deployment configuration, live account credentials, Android permission changes, paid billing, real GPS or signing. Next: 8C.11D.2C preparation and production identity safety gates; hosted synthetic trial only after explicit approval.
+
 ## Local Cloudflare backend (8C.11D.2A)
 
 PR #67 merged at d9b1e10; all five existing workflows passed on bdb0d0c. User confirmed Cloudflare Workers Free, SQLite Durable Objects, $0 only, Google authentication preference, manually triggered GitHub Actions deployment; Account ID located and subdomain not configured. Local development only: no deployment, billing or real-location authorization.

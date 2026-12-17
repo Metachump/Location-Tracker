@@ -1,5 +1,7 @@
 # 8C.11D.2A — Local Cloudflare backend
 
+Update: [8C.11D.2B local identity lifecycle](LOCAL_IDENTITY_LIFECYCLE.md) adds a separate mock OIDC mode and device-bound credential lifecycle. PR #68 passed all six workflows. Real Google configuration and deployment remain unapproved.
+
 ## Confirmed decisions and scope
 
 PR #67 merged at d9b1e10; all five existing workflows passed on bdb0d0c. User selected Cloudflare Workers and SQLite Durable Objects, Workers Free, $0 only (no paid upgrades), Google sign-in as future identity provider, and manually triggered GitHub Actions for eventual deployment. Account ID located, workers.dev subdomain not yet configured. The user expressly authorized local development only, not deployment, billing or real-location transmission. No account ID, token, personal address, OAuth client or live binding needed here.
