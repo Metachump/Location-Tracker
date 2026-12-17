@@ -2,6 +2,7 @@
 
 ## Android recovery and private alpha readiness (8C.11A)
 
+- Corrected hidden AtomicFile.exists() SDK compile error; retain fail-closed journal handling. Corrected CI pending.
 - Extended the paired signed gateway trial with AndroidKeyStore device keys, durable pre-Start retirement scope, injected transport failure, local Stop and queue discard, forced process interruption and confirmed recovery. Added aggregate gateway usage counters and private alpha readiness gates. No real-data or cloud activation.
 
 ## Integrated synthetic sharing (8C.9–8C.10)
