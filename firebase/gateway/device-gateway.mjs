@@ -1,0 +1,151 @@
+// Local, synthetic, single-process gateway. No HTTP, Firebase credentials, GPS, or real accounts.
+import {createHash, createPublicKey, randomBytes, randomUUID, verify} from 'node:crypto';
+import {performance} from 'node:perf_hooks';
+
+export const GATEWAY_AUDIENCE = 'family-tracker-synthetic-gateway-v1';
+export const CHALLENGE_TTL_MS = 15_000;
+export const REAUTH_TTL_MS = 60_000;
+export const CREDENTIAL_TTL_MS = 300_000;
+const MAX_PENDING = 8; // per synthetic account
+const MAX_GENERATION = 32; // bounded experiment, not a production rotation limit
+
+class Denied extends Error {
+  constructor() { super('Gateway authorization denied'); this.code = 'DENIED'; }
+}
+const requireValid = condition => { if (!condition) throw new Denied(); };
+const hash = value => createHash('sha256').update(value).digest('base64url');
+const integer = Number.isSafeInteger;
+function bytes(value, max) {
+  requireValid(typeof value === 'string' && value.length > 0 && value.length <= max * 2 &&
+    /^[A-Za-z0-9_-]+$/.test(value));
+  const decoded = Buffer.from(value, 'base64url');
+  requireValid(decoded.length > 0 && decoded.length <= max && decoded.toString('base64url') === value);
+  return decoded;
+}
+function exactKeys(value, fields) {
+  requireValid(value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
+    Object.keys(value).sort().join(',') === fields.slice().sort().join(','));
+}
+function keyFrom(encoded) {
+  const der = bytes(encoded, 256);
+  let key;
+  try { key = createPublicKey({key:der, format:'der', type:'spki'}); }
+  catch { throw new Denied(); }
+  requireValid(key.asymmetricKeyType === 'ec' && key.asymmetricKeyDetails?.namedCurve === 'prime256v1' &&
+    key.export({format:'der',type:'spki'}).equals(der));
+  return {key, fingerprint:hash(der)};
+}
+function normalize(request) {
+  const op = request?.operation;
+  const rotation = op === 'enroll' || op === 'replace';
+  requireValid(rotation || op === 'probe-read' || op === 'probe-write');
+  exactKeys(request, rotation ? ['operation','generation','publicKey'] :
+    op === 'probe-write' ? ['operation','generation','value'] : ['operation','generation']);
+  const generation = request.generation;
+  requireValid(integer(generation) && generation >= 0 && generation <= MAX_GENERATION &&
+    (op === 'enroll' ? generation === 0 : generation > 0));
+  const value = op === 'probe-write' ? request.value : null;
+  requireValid(value === null && op !== 'probe-write' || integer(value) && value >= 0 && value <= 3);
+  const proposed = rotation ? keyFrom(request.publicKey) : null;
+  const digest = hash(JSON.stringify([op,generation,proposed?.fingerprint ?? null,value]));
+  return {op,generation,value,proposed,digest,rotation};
+}
+
+/**
+ * Trusted in-process boundary, not an HTTP server. The constructor's verifier is
+ * a SERVER adapter: it must independently verify an opaque credential and return
+ * claims, never trust caller JSON. Only the issue/execute methods are client-facing.
+ * No asynchronous work occurs between checking authorization and mutating state.
+ */
+export class SyntheticDeviceGateway {
+  #accounts; #verifyCredential; #clock; #last = -1; #instance = randomUUID();
+  #registry = new Map(); #usedKeys = new Set(); #pending = new Map();
+
+  constructor({accounts, verifyCredential, clock = () => Math.floor(performance.now())}) {
+    requireValid(Array.isArray(accounts) && accounts.length === 2 &&
+      new Set(accounts).size === 2 && accounts.every(a => typeof a === 'string' && /^lab-[a-z0-9-]{1,64}$/.test(a)) &&
+      typeof verifyCredential === 'function' && typeof clock === 'function');
+    this.#accounts = new Set(accounts);
+    this.#verifyCredential = verifyCredential;
+    this.#clock = clock;
+  }
+
+  #now() {
+    const now = this.#clock();
+    requireValid(integer(now) && now >= 0 && now >= this.#last && now <= Number.MAX_SAFE_INTEGER - CREDENTIAL_TTL_MS);
+    this.#last = now;
+    return now;
+  }
+  #principal(credential, now) {
+    requireValid(typeof credential === 'string' && credential.length >= 16 && credential.length <= 4096);
+    let claims;
+    try { claims = this.#verifyCredential(credential); } catch { throw new Denied(); }
+    requireValid(claims && this.#accounts.has(claims.account) && claims.audience === GATEWAY_AUDIENCE &&
+      integer(claims.authAt) && integer(claims.issuedAt) && integer(claims.expiresAt) &&
+      claims.authAt >= 0 && claims.authAt <= claims.issuedAt && claims.issuedAt <= now &&
+      claims.expiresAt > now && claims.expiresAt - claims.issuedAt <= CREDENTIAL_TTL_MS);
+    return {account:claims.account, authAt:claims.authAt, expiresAt:claims.expiresAt,
+      credentialHash:hash(credential)};
+  }
+  #eligible(p, r, now) {
+    const current = this.#registry.get(p.account);
+    if (r.rotation) {
+      requireValid(now - p.authAt < REAUTH_TTL_MS && !this.#usedKeys.has(r.proposed.fingerprint));
+      if (r.op === 'enroll') requireValid(!current);
+      else requireValid(current && current.generation === r.generation &&
+        current.generation < MAX_GENERATION && p.authAt > current.changedAt);
+      return r.proposed;
+    }
+    requireValid(current && current.generation === r.generation);
+    return current;
+  }
+  #purge(now) {
+    for (const [nonce,c] of this.#pending) if (now >= c.expiresAt) this.#pending.delete(nonce);
+  }
+  issueChallenge(credential, request) {
+    const now = this.#now();
+    this.#purge(now);
+    const p = this.#principal(credential,now), r = normalize(request);
+    const signer = this.#eligible(p,r,now);
+    requireValid([...this.#pending.values()].filter(c=>c.account===p.account).length < MAX_PENDING);
+    const nonce = randomBytes(32).toString('base64url');
+    const expiresAt = Math.min(now + CHALLENGE_TTL_MS,p.expiresAt);
+    // Fixed ordered JSON array, domain-separated, never ambiguous string concatenation.
+    const message = Buffer.from(JSON.stringify([GATEWAY_AUDIENCE,this.#instance,nonce,now,expiresAt,
+      p.account,p.credentialHash,r.digest,signer.fingerprint]),'utf8').toString('base64url');
+    this.#pending.set(nonce,{account:p.account,credentialHash:p.credentialHash,digest:r.digest,
+      fingerprint:signer.fingerprint,message,expiresAt});
+    return Object.freeze({nonce,message,expiresAt});
+  }
+  execute(credential, request, nonce, signature) {
+    const now = this.#now();
+    this.#purge(now);
+    requireValid(typeof nonce === 'string' && nonce.length === 43);
+    const c = this.#pending.get(nonce);
+    requireValid(c);
+    // Consume on first attempt, even invalid proof. A retry needs a fresh challenge.
+    this.#pending.delete(nonce);
+    const p = this.#principal(credential,now), r = normalize(request);
+    requireValid(c.account === p.account && c.credentialHash === p.credentialHash && c.digest === r.digest);
+    const signer = this.#eligible(p,r,now);
+    requireValid(c.fingerprint === signer.fingerprint);
+    const sig = bytes(signature,80);
+    let valid = false;
+    try { valid = verify('sha256',Buffer.from(c.message,'base64url'),signer.key,sig); }
+    catch { throw new Denied(); }
+    requireValid(valid);
+    if (r.rotation) {
+      const generation = r.generation + 1;
+      this.#usedKeys.add(signer.fingerprint);
+      this.#registry.set(p.account,{...signer,generation,changedAt:now,value:null});
+      // No outstanding old or competing challenge survives a successful rotation.
+      for (const [id,other] of this.#pending) if (other.account === p.account) this.#pending.delete(id);
+      return Object.freeze({generation});
+    }
+    const current = this.#registry.get(p.account);
+    // These are own-account, non-location probes only. No peer, pair or sharing
+    // consent semantics until 8C.9; no arbitrary callback or direct store access.
+    if (r.op === 'probe-write') current.value = r.value;
+    return Object.freeze({generation:current.generation,value:current.value});
+  }
+}
