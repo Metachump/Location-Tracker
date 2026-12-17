@@ -92,7 +92,21 @@ async function fixture(t){
   }
   async function pair(){
     const p=(await op(A,'invite-encrypted',{peer:B,revision:(await op(A,'status')).revision})).pair;
-    await denyOp(A,'accept',{pair:p});await op(B,'accept',{pair:p});await denyOp(A,'start',{pair:p,session:0});
+    // An expected denial inside blockConcurrencyWhile must neither reset the
+    // object nor discard a different device's valid outstanding proof.
+    const statusRequest={operation:'status',generation:1};
+    const bobProof=await challenge(B,statusRequest);
+    const forbidden={operation:'accept',generation:1,pair:p};
+    const aliceProof=await challenge(A,forbidden);
+    assert.equal((await execute(A,forbidden,aliceProof)).status,403,'inviter cannot accept');
+    assert.equal((await execute(A,forbidden,aliceProof)).status,403,'denied proof is consumed');
+    const preserved=await execute(B,statusRequest,bobProof);
+    assert.equal(preserved.status,200,'unrelated proof survives denial');
+    assert.equal((await preserved.json()).pair.status,'pending');
+    assert.equal((await op(A,'status')).pair.id,p,'grant and pending pair survive denial');
+    await op(B,'accept',{pair:p});
+    await denyOp(A,'start',{pair:p,session:0});
+    assert.equal((await op(B,'status')).pair.enabled,false,'denied Start preserves inactive accepted pair');
     const a=new FictionalEncryption(A,1),b=new FictionalEncryption(B,1);
     t.after(()=>{a.close();b.close();});
     const id=fingerprint(p,[{account:A,generation:1,key:a.publicKey},{account:B,generation:1,key:b.publicKey}]);
