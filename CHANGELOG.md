@@ -1,5 +1,9 @@
 # Changelog
 
+## Start transition evidence
+
+- Added five emulator rules tests: no enable or read before acceptance for either member, per-publisher opt-in, no peer control of another publisher's session, a fresh off state after re-pairing, and independence across two pairings of one account. Mapped every Start requirement in the private backend plan to its tests. No rules changes.
+
 ## Pair transition evidence
 
 - Added six emulator rules tests for replayed acceptance and creation, invitation takeover, concurrent acceptances, concurrent third-party claims and revocation racing acceptance. Mapped every Pair requirement in the private backend plan to its tests. No rules changes.

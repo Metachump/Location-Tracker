@@ -1,5 +1,17 @@
 # Project status — 2026-12-16
 
+## Start transition evidence (8C)
+
+PR #54 (Pair evidence) merged at 4012b72. The Start row of the private backend plan now has emulator evidence for each requirement. Five new rules tests cover:
+
+- Neither member can enable or read before acceptance.
+- One publisher's opt-in neither exposes nor enables the other.
+- A peer cannot pause, re-enable or advance the publisher's session.
+- Re-pairing starts off, with sequence 1, and cannot reuse the revoked session.
+- Two pairings of one account stay independent.
+
+Local runs on the demo project passed 83 of 83 emulator tests twice, plus 30 offline Firebase checks. CI runs on the PR. No rules, permissions, Android or cadence changes. The pairing ID acts as the generation. The Android stop control is covered by Paired family exchange, not these rules tests. Pixel results have not been supplied; 8A remains pending.
+
 ## Pair transition evidence (8C)
 
 The private backend plan's Pair row now has emulator evidence for each requirement. Six new rules tests cover replayed acceptance, replayed creation of an active or revoked invitation, takeover of an invitation ID by a stranger, parallel acceptances, parallel third-party claims and revocation racing acceptance. Local runs on the demo project passed 78 of 78 emulator tests across the three suites on repeated runs, plus 30 offline Firebase checks. Firebase emulator security CI runs on the PR.
