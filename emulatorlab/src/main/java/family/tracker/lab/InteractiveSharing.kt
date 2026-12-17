@@ -2,15 +2,11 @@ package family.tracker.lab
 
 import android.content.Context
 import android.os.SystemClock
-import android.provider.Settings
 import family.tracker.core.LabMap
 import family.tracker.core.LabReading
 import family.tracker.core.LabReplayCheckpoint
 import family.tracker.core.LabReportSchedule
 import family.tracker.core.SyntheticCadence
-import family.tracker.core.SyntheticCaptureClock
-import family.tracker.core.SyntheticChallenge
-import family.tracker.core.SyntheticOutbox
 import java.io.File
 import java.util.UUID
 import org.json.JSONObject
@@ -23,7 +19,14 @@ internal class InteractiveSharing(
     private val work: File
     private val gateway: InteractiveGateway
     private val journal: InteractiveRetirementJournal
-    private val outbox: SyntheticOutbox
+    private val outbox: EncryptedReportJournal
+    private var encryption: AndroidFictionalEncryption? = null
+    private var keyPairId: String? = null
+    private var sequence = 0L
+    var fingerprint: String? = null
+        private set
+    var keysConfirmed = false
+        private set
     private val checkpoint: LabReplayCheckpoint
     private val map = LabMap()
     private var scope: InteractiveRetirementScope? = null
@@ -41,21 +44,20 @@ internal class InteractiveSharing(
         work = File(app.noBackupFilesDir, "interactive-gateway-$run-$role")
         if (enroll) check(work.mkdir()) else check(work.isDirectory)
         journal = InteractiveRetirementJournal(File(work, "retirement"))
-        outbox = SyntheticOutbox(File(work, "outbox").toPath())
+        outbox = EncryptedReportJournal(File(work, "encrypted-outbox"))
+        check(!File(work,"outbox").exists()) // old plaintext lab journal requires a fresh disposable run
         checkpoint = LabReplayCheckpoint(File(work, "peer-sequence"))
         gateway = InteractiveGateway(token, "interactive-$run-$role", create = enroll)
         if (enroll) check(gateway.enroll().getLong("generation") == 1L)
         scope = journal.read()
         // An unmatched local journal is ambiguous; never silently reset it.
-        if (scope == null) check(outbox.activeSession() == null && outbox.pendingRevocation() == null)
+        if (scope == null) check(outbox.read() == null)
         stopLocal()
         refresh()
         if (scope != null) reconcile()
     }
 
     private fun now() = SystemClock.elapsedRealtime()
-    private fun clock() = SyntheticCaptureClock(
-        Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT), now())
     private fun call(op: String, vararg args: Pair<String, Any>): JSONObject =
         checkNotNull(gateway.call(op, 1, *args))
     private fun pair() = confirmed?.optJSONObject("pair")
@@ -66,13 +68,14 @@ internal class InteractiveSharing(
 
     private fun refresh() {
         confirmed = call("status")
+        if (pair()?.getString("id") != keyPairId || pairingStatus() != "active") retireKeys()
         message = "Connected · Pairing: " + pairingStatus()
     }
 
     fun invite() {
         check(!active && scope == null)
         refresh()
-        call("invite", "peer" to if (role == "alice") "lab-bob" else "lab-alice",
+        call("invite-encrypted", "peer" to if (role == "alice") "lab-bob" else "lab-alice",
             "revision" to checkNotNull(confirmed).getLong("revision"))
         refresh()
     }
@@ -81,25 +84,67 @@ internal class InteractiveSharing(
         check(!active && scope == null)
         refresh()
         val p = checkNotNull(pair())
-        check(p.getString("status") == "pending" && p.getString("inviter") != "lab-$role")
+        check(p.getString("status") == "pending" && p.optBoolean("encrypted") && p.getString("inviter") != "lab-$role")
         call("accept", "pair" to p.getString("id"))
         refresh()
+    }
+
+    private fun retireKeys() {
+        encryption?.close(); encryption=null; keyPairId=null; fingerprint=null; keysConfirmed=false
+    }
+
+    fun offerKey() {
+        check(!active && scope==null)
+        refresh()
+        val p=checkNotNull(pair())
+        check(p.getString("status")=="active" && p.optBoolean("encrypted"))
+        val id=p.getString("id")
+        val crypto=encryption ?: AndroidFictionalEncryption("lab-$role").also { encryption=it; keyPairId=id }
+        call("key-offer","pair" to id,"key" to crypto.publicKey)
+        refreshKeys()
+    }
+
+    private fun refreshKeys() {
+        val crypto=encryption ?: return
+        val id=checkNotNull(keyPairId)
+        val response=call("key-read","pair" to id)
+        if(response.isNull("keyId")) { fingerprint=null; keysConfirmed=false; return }
+        val local=crypto.fingerprint(id,response.getJSONArray("members"))
+        check(local==response.getString("keyId"))
+        fingerprint=local
+        keysConfirmed=crypto.keyId==local && response.getBoolean("confirmed")
+    }
+
+    fun confirmKey(independentlyCompared: String) {
+        check(!active && scope==null)
+        refresh()
+        val crypto=checkNotNull(encryption)
+        val id=checkNotNull(keyPairId)
+        val response=call("key-read","pair" to id)
+        val local=crypto.fingerprint(id,response.getJSONArray("members"))
+        check(local==response.getString("keyId") && local==independentlyCompared)
+        if(crypto.keyId==null) crypto.verify(id,response.getJSONArray("members"),independentlyCompared)
+        check(crypto.keyId==local)
+        call("key-confirm","pair" to id,"keyId" to local)
+        refreshKeys()
     }
 
     fun start(allowed: () -> Boolean) {
         check(!active && scope == null && allowed())
         refresh()
         val p = checkNotNull(pair())
-        check(p.getString("status") == "active" && !p.getBoolean("enabled"))
+        refreshKeys()
+        check(p.getString("status") == "active" && p.optBoolean("encrypted") && keysConfirmed && !p.getBoolean("enabled"))
         val id = p.getString("id")
         val previous = p.getLong("session")
-        val local = outbox.begin()
+        check(outbox.read()==null)
+        val local = UUID.randomUUID()
         val expected = InteractiveRetirementScope(id, 1, previous + 1, local)
         // No Start is sent before the retirement fence is durably recorded.
         journal.record(expected)
         scope = expected
         if (!allowed()) {
-            check(outbox.revoke(local) && outbox.acknowledgeRevocation(local))
+            outbox.discard()
             journal.clearConfirmed(expected)
             scope = null
             return
@@ -109,6 +154,7 @@ internal class InteractiveSharing(
         if (!allowed()) { stopLocal(); reconcile(); return }
         active = true
         slot = 0
+        sequence = 0L
         schedule = LabReportSchedule(now())
         map.clear()
         message = "Connected · Sharing fictional reports"
@@ -120,15 +166,12 @@ internal class InteractiveSharing(
         schedule = null
         map.clear()
         val s = scope ?: return
-        if (outbox.activeSession() == s.local) check(outbox.revoke(s.local))
-        check(outbox.activeSession() == null)
-        check(outbox.pendingRevocation() == s.local || outbox.pendingRevocation() == null)
+        outbox.discard()
         message = "Sharing off · Remote Stop pending"
     }
 
     private fun clearRetired(s: InteractiveRetirementScope) {
-        check(outbox.activeSession() == null)
-        if (outbox.pendingRevocation() != null) check(outbox.acknowledgeRevocation(s.local))
+        check(outbox.read()==null)
         journal.clearConfirmed(s)
         scope = null
         message = "Sharing off · Remote Stop confirmed"
@@ -196,7 +239,8 @@ internal class InteractiveSharing(
                 reconcile()
                 return
             }
-            if (p?.getString("status") == "active") {
+            if (p?.getString("status") == "active" && p.optBoolean("encrypted") && encryption!=null) refreshKeys()
+            if (p?.getString("status") == "active" && keysConfirmed) {
                 val id = p.getString("id")
                 val before = now()
                 val report = call("read", "pair" to id).optJSONObject("report")
@@ -207,10 +251,13 @@ internal class InteractiveSharing(
                     check(report.getString("pair") == id)
                     val source = id to (report.getLong("deviceGeneration").toString() + ":" + report.getLong("session"))
                     val seq = report.getLong("sequence")
-                    val prior = checkpoint.record(source, seq)
-                    map.peer(report.getLong("slot"), received, 200_000L, 80_000L + remaining,
-                        false, false, sequence = seq, motion = report.getString("motion"),
-                        source = source, priorSequence = prior)
+                    val plain=checkNotNull(encryption).open(report)
+                    if(plain!=null) {
+                        val prior = checkpoint.record(source, seq)
+                        map.peer(plain.first.toLong(), received, 200_000L, 80_000L + remaining,
+                            false, false, sequence = seq, motion = plain.second,
+                            source = source, priorSequence = prior)
+                    }
                 }
             } else map.clear()
         }
@@ -222,17 +269,19 @@ internal class InteractiveSharing(
         val ticket = call("capture", "pair" to s.pair, "session" to s.session)
         if (!allowed()) { stopLocal(); reconcile(); return }
         val capture = ticket.getString("capture")
-        val queued = checkNotNull(outbox.enqueue(s.local, slot, 1000L, clock(),
-            SyntheticChallenge(UUID.fromString(capture), "gateway")))
-        if (!allowed() || !queued.isFreshAt(clock())) { stopLocal(); reconcile(); return }
-        val response = call("publish", "pair" to s.pair, "session" to s.session,
-            "sequence" to queued.id.sequence, "capture" to capture, "slot" to queued.slot,
-            "motion" to mode.name).getJSONObject("report")
-        check(response.getString("pair") == s.pair && response.getLong("session") == s.session &&
-            response.getLong("deviceGeneration") == s.generation && response.getLong("sequence") == queued.id.sequence &&
-            response.getString("capture") == capture && response.getInt("slot") == queued.slot &&
-            response.getString("motion") == mode.name)
-        check(outbox.acknowledge(queued.id))
+        val crypto=checkNotNull(encryption)
+        val request=JSONObject().put("pair",s.pair).put("session",s.session)
+            .put("sequence",sequence+1).put("capture",capture).put("keyId",checkNotNull(crypto.keyId))
+        val associated=JSONObject(request.toString()).put("sender","lab-$role").put("deviceGeneration",s.generation)
+        val sealed=crypto.seal(associated,slot,mode.name)
+        for(k in sealed.keys()) request.put(k,sealed.get(k))
+        outbox.record(request)
+        if (!allowed() || now()-before>=ticket.getLong("remainingMs")) { stopLocal(); reconcile(); return }
+        val queued=checkNotNull(outbox.read())
+        val response=call("publish-encrypted",*queued.keys().asSequence().map { it to queued.get(it) }.toList().toTypedArray()).getJSONObject("report")
+        check(response.getString("sender")=="lab-$role" && response.getLong("deviceGeneration")==s.generation)
+        outbox.acknowledge(request,response)
+        sequence++
         if (!allowed()) { stopLocal(); reconcile(); return }
         val atAck = now()
         val remaining = minOf(response.getLong("remainingMs"), ticket.getLong("remainingMs")) - (atAck - before)
@@ -244,6 +293,8 @@ internal class InteractiveSharing(
     }
 
     /** Ambiguous response: discard rather than rebase or automatically restart. */
+    fun closeKeys() { retireKeys(); map.clear() }
+
     fun failed() {
         stopLocal()
         confirmed = null
