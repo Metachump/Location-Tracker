@@ -24,7 +24,7 @@ function bytes(value, max) {
 }
 function exactKeys(value, fields) {
   requireValid(value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
-    Object.keys(value).sort().join(',') === fields.slice().sort().join(','));
+    Object.keys(value).length === fields.length && fields.every(field => Object.hasOwn(value, field)));
 }
 function keyFrom(encoded) {
   const der = bytes(encoded, 256);
