@@ -240,10 +240,11 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
             check(outbox.pendingFor(journalSession) == null && outbox.pendingRevocation() == journalSession)
             check(recovery.read() == scope)
             check(!location.isLocationEnabled)
-            // The harness force-stops this process before restoring transport.
-            runOnMainSync { screen.finish() }
-            finish(Activity.RESULT_OK, Bundle().apply { putString("gateway_offline", "PASS alice") })
-            return
+            // Remain alive until the harness actually force-stops the process.
+            File(targetContext.cacheDir, "gateway-offline-committed").writeText("ready")
+            stage = "await force-stop"
+            SystemClock.sleep(75_000)
+            error("Expected force-stop")
         } else {
             await("remote stop") {
                 val r = checkNotNull(gateway.call("read", 1, "pair" to pair)).optJSONObject("report")
