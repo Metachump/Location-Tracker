@@ -1,5 +1,9 @@
 # Changelog
 
+## Hosting, retention and offline APK readiness (8C.11D.1)
+
+- Added Node-to-Android encryption known-answer vector and lost-key rejection, host-side expired-report/ticket cleanup with replay fences, request model and encrypted-path counters, offline APK signer/version/manifest verifier and hosting/signing readiness plan. No provider selection, real-data activation or production signing.
+
 ## Android encrypted synthetic sharing (8C.11C.2)
 
 - Added encrypted-only interactive pairing, independent fingerprint confirmation, native ephemeral X25519 and authenticated encryption, exact ciphertext journal, authenticated map projection, on-device security checks and paired encrypted UI acceptance. No real-data activation.
