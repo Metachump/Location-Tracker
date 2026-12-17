@@ -1,5 +1,9 @@
 # Changelog
 
+## Local identity and device credential lifecycle (8C.11D.2B)
+
+- Added mock OIDC signature/claims verification, one-use nonce/device proof, scoped short-lived credentials and renewal, fresh reauth for replacement, and six identity tests. No live Google accounts or hosting activation.
+
 ## Local Cloudflare backend (8C.11D.2A)
 
 - Extracted shared gateway engine, added local encrypted-only Worker and SQLite Durable Object with transactional snapshot and cleanup alarms, and seven local runtime tests in sixth CI workflow. User selected Free plan, no paid upgrades; no deployment, production identity or real-data activation.
