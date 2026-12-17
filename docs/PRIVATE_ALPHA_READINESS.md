@@ -2,6 +2,8 @@
 
 Status: implementation increment; **not approved to deploy**. PR #62 merged at 774c04c; all five workflows passed at 3425632. This increment strengthens the new signed gateway path before introducing real location data.
 
+Implementation update: [8C.11B interactive synthetic mode](INTERACTIVE_SYNTHETIC_GATEWAY.md) adds a user-facing debug-emulator screen and paired UI acceptance exercise. PR #63's corrected head passed all five workflows. The production readiness gates below remain open.
+
 ## Android recovery exercise
 
 The paired Android test now creates disposable P-256 signing keys using AndroidKeyStore rather than exportable Java software private keys. Each run uses a unique alias; the test checks that the private key cannot be exported and reloads the same alias in a fresh process. This is evidence for the emulator Keystore API, not hardware-backed attestation or a production enrollment/recovery policy.
