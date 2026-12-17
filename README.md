@@ -19,6 +19,8 @@ The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md
 | 8 | Reliability | Two Pixels, seven-day battery and latency comparison, offline/reboot/force-stop tests | In progress as independent workstreams. **8A** [physical Pixel checks](docs/PIXEL_FIELD_CHECK.md) are pending on both phones. **8B** battery tuning will use the 8A measurements. **8C** [private backend design](docs/PRIVATE_BACKEND_PLAN.md) is planning only, backed by paired emulator tests, including forced process interruption and restart. See also the [Alexandria Pixel benchmark](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
 | 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan | Not started. See [deployment notes](docs/DEPLOYMENT.md) and [cost model](docs/COST_MODEL.md). |
 
+The six initial 8C security-transition evidence increments have merged. The [connected-alpha integration blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) proposes the next increments, 8C.7–8C.11. Device-specific backend enforcement, durable integration, physical acceptance and explicit deployment approval remain open.
+
 Do not confuse the simulator, preview or emulator lab with a working location-sharing app.
 
 ## Modules
