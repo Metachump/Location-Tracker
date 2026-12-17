@@ -1,6 +1,8 @@
 // Local, synthetic, single-process gateway. No HTTP, Firebase credentials, GPS, or real accounts.
 import {createHash, createPublicKey, randomBytes, randomUUID, verify} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
+import {SyntheticSnapshot} from './snapshot.mjs';
+import {sharingFields,validateSharing,applySharing,invalidatePair} from './sharing-state.mjs';
 
 export const GATEWAY_AUDIENCE = 'family-tracker-synthetic-gateway-v1';
 export const CHALLENGE_TTL_MS = 15_000;
@@ -38,17 +40,19 @@ function keyFrom(encoded) {
 function normalize(request) {
   const op = request?.operation;
   const rotation = op === 'enroll' || op === 'replace';
-  requireValid(rotation || op === 'probe-read' || op === 'probe-write');
+  const extra = sharingFields(op);
+  requireValid(rotation || op === 'probe-read' || op === 'probe-write' || extra !== null);
   exactKeys(request, rotation ? ['operation','generation','publicKey'] :
-    op === 'probe-write' ? ['operation','generation','value'] : ['operation','generation']);
+    op === 'probe-write' ? ['operation','generation','value'] : ['operation','generation',...(extra??[])]);
   const generation = request.generation;
   requireValid(integer(generation) && generation >= 0 && generation <= MAX_GENERATION &&
     (op === 'enroll' ? generation === 0 : generation > 0));
   const value = op === 'probe-write' ? request.value : null;
   requireValid(value === null && op !== 'probe-write' || integer(value) && value >= 0 && value <= 3);
   const proposed = rotation ? keyFrom(request.publicKey) : null;
-  const digest = hash(JSON.stringify([op,generation,proposed?.fingerprint ?? null,value]));
-  return {op,generation,value,proposed,digest,rotation};
+  const args = extra ? validateSharing(op,request,requireValid) : [];
+  const digest = hash(JSON.stringify([op,generation,proposed?.fingerprint ?? null,value,args]));
+  return {op,generation,value,proposed,digest,rotation,sharing:extra!==null,request:{operation:op,...Object.fromEntries((extra??[]).map((k,i)=>[k,args[i]]))}};
 }
 
 /**
@@ -59,18 +63,41 @@ function normalize(request) {
  */
 export class SyntheticDeviceGateway {
   #accounts; #verifyCredential; #clock; #last = -1; #instance = randomUUID();
-  #registry = new Map(); #usedKeys = new Set(); #pending = new Map();
+  #state; #store; #closed=false; #failed=false; #pending = new Map();
 
-  constructor({accounts, verifyCredential, clock = () => Math.floor(performance.now())}) {
+  constructor({accounts, verifyCredential, clock, stateFile}) {
     requireValid(Array.isArray(accounts) && accounts.length === 2 &&
       new Set(accounts).size === 2 && accounts.every(a => typeof a === 'string' && /^lab-[a-z0-9-]{1,64}$/.test(a)) &&
-      typeof verifyCredential === 'function' && typeof clock === 'function');
+      typeof verifyCredential === 'function' && (clock === undefined || typeof clock === 'function') && (!stateFile || typeof clock === 'function'));
     this.#accounts = new Set(accounts);
     this.#verifyCredential = verifyCredential;
-    this.#clock = clock;
+    this.#clock = clock ?? (()=>Math.floor(performance.now()));
+    const initial={accounts:[...accounts].sort(),devices:[],usedKeys:[],revision:0,pair:null,last:-1};
+    if(stateFile) this.#store=new SyntheticSnapshot(stateFile);
+    try {
+      this.#state=this.#store?.load(initial)??initial;
+      requireValid(JSON.stringify(this.#state.accounts)===JSON.stringify(initial.accounts) &&
+        Array.isArray(this.#state.devices)&&Array.isArray(this.#state.usedKeys)&&integer(this.#state.last)&&
+        integer(this.#state.revision));
+      this.#last=this.#state.last;
+      const now=this.#now();
+      // Recover keys and generation fences, but never restore sharing or invitations.
+      for(const d of this.#state.devices) requireValid(this.#accounts.has(d.account)&&
+        keyFrom(d.publicKey).fingerprint===d.fingerprint&&this.#state.usedKeys.includes(d.fingerprint));
+      if(this.#state.pair&&this.#state.pair.status!=='revoked') {
+        const next=structuredClone(this.#state);invalidatePair(next);this.#commit(next,now);
+      }
+    } catch(e) { this.#store?.close();throw e; }
   }
+  #commit(next,now) {
+    next.last=now;
+    try { this.#store?.save(next); } catch(e) { this.#failed=true;throw e; }
+    this.#state=next;
+  }
+  close() { this.#closed=true;this.#pending.clear();this.#store?.close(); }
 
   #now() {
+    requireValid(!this.#closed&&!this.#failed);
     const now = this.#clock();
     requireValid(integer(now) && now >= 0 && now >= this.#last && now <= Number.MAX_SAFE_INTEGER - CREDENTIAL_TTL_MS);
     this.#last = now;
@@ -88,16 +115,16 @@ export class SyntheticDeviceGateway {
       credentialHash:hash(credential)};
   }
   #eligible(p, r, now) {
-    const current = this.#registry.get(p.account);
+    const current = this.#state.devices.find(d=>d.account===p.account);
     if (r.rotation) {
-      requireValid(now - p.authAt < REAUTH_TTL_MS && !this.#usedKeys.has(r.proposed.fingerprint));
+      requireValid(now - p.authAt < REAUTH_TTL_MS && !this.#state.usedKeys.includes(r.proposed.fingerprint));
       if (r.op === 'enroll') requireValid(!current);
       else requireValid(current && current.generation === r.generation &&
         current.generation < MAX_GENERATION && p.authAt > current.changedAt);
       return r.proposed;
     }
     requireValid(current && current.generation === r.generation);
-    return current;
+    return {...current,...keyFrom(current.publicKey)};
   }
   #purge(now) {
     for (const [nonce,c] of this.#pending) if (now >= c.expiresAt) this.#pending.delete(nonce);
@@ -134,18 +161,25 @@ export class SyntheticDeviceGateway {
     try { valid = verify('sha256',Buffer.from(c.message,'base64url'),signer.key,sig); }
     catch { throw new Denied(); }
     requireValid(valid);
+    const next=structuredClone(this.#state);
     if (r.rotation) {
-      const generation = r.generation + 1;
-      this.#usedKeys.add(signer.fingerprint);
-      this.#registry.set(p.account,{...signer,generation,changedAt:now,value:null});
-      // No outstanding old or competing challenge survives a successful rotation.
-      for (const [id,other] of this.#pending) if (other.account === p.account) this.#pending.delete(id);
+      const generation=r.generation+1;
+      next.usedKeys.push(signer.fingerprint);
+      next.devices=next.devices.filter(d=>d.account!==p.account);
+      next.devices.push({account:p.account,publicKey:signer.key.export({format:'der',type:'spki'}).toString('base64url'),
+        fingerprint:signer.fingerprint,generation,changedAt:now,value:null});
+      invalidatePair(next);
+      this.#commit(next,now);
+      for(const [id,other] of this.#pending) if(other.account===p.account)this.#pending.delete(id);
       return Object.freeze({generation});
     }
-    const current = this.#registry.get(p.account);
-    // These are own-account, non-location probes only. No peer, pair or sharing
-    // consent semantics until 8C.9; no arbitrary callback or direct store access.
-    if (r.op === 'probe-write') current.value = r.value;
+    if(r.sharing) {
+      const result=applySharing(next,p.account,r.request,now,requireValid,randomUUID);
+      if(r.op!=='status'&&r.op!=='read') this.#commit(next,now);
+      return structuredClone(result);
+    }
+    const current=next.devices.find(d=>d.account===p.account);
+    if(r.op==='probe-write') {current.value=r.value;this.#commit(next,now);}
     return Object.freeze({generation:current.generation,value:current.value});
   }
 }
