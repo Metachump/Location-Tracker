@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Replace phone evidence and design (8C)
+
+PR #58 (Stop or unpair evidence) merged at 261a9c5; all five workflows passed on fadabb1. Added two Firebase tests: an intentional account-only baseline showing that a second sign-in and old sign-in with the same UID are indistinguishable to existing rules, and denial of invitation/publisher inheritance by a different account. Added a standalone offline device-generation/consent policy and four deterministic checks. Documented a proposed trusted device-identity design and the remaining production acceptance blocker.
+
+Verification: six new checks await CI; no local test execution for this change. The policy is not integrated into Android or the backend. No existing runtime, rules, permissions, cadence, provider, billing or production changes. Device-bound credentials and trusted enforcement for all read/write paths, backup/recovery, real GPS Stop and physical Pixel trials remain open. Next: after CI, review backend and device-security decisions and plan the connected alpha; do not enable real data or deploy before explicit approval.
+
 ## Stop or unpair evidence (8C)
 
 PR #57 (Lose connectivity evidence) merged at 49ff0594; all five workflows passed on 5225ffb. Added two Kotlin journal checks for concurrent enqueue/acknowledgment/Stop and stale acknowledgments across replacement sessions, and three Firebase emulator tests for a challenge response racing revocation, atomic cross-path rollback, and both directions of unpairing across map, receipt and proof paths. Documented existing offline and restart evidence, along with production gaps.
