@@ -221,3 +221,63 @@ test('outbox lease expiry blocks replay but still permits explicit revocation', 
   assert.equal(await revokeReceiptSession(a, id, report.session), 'revoked');
   assert.equal((await getReceipt(a, id, a.uid)).fields.enabled.booleanValue, false);
 });
+
+test('publish: an invalid atomic answer leaves both receipt and challenge unchanged', async () => {
+  const {id, nonce, answer} = await challenged();
+  const priorReceipt = await getReceipt(a, id, a.uid);
+  const priorChallenge = await getChallenge(a, id, a.uid);
+  const [invalidReceipt, proof] = answerWrites(answer);
+  invalidReceipt.update.fields.slot.integerValue = '4';
+  await denied(commit(a, [invalidReceipt, proof]));
+  assert.deepEqual(await getReceipt(a, id, a.uid), priorReceipt);
+  assert.deepEqual(await getChallenge(a, id, a.uid), priorChallenge);
+  await denied(getReceipt(b, id, a.uid));
+  await denied(getChallenge(b, id, a.uid));
+  const [receipt, invalidProof] = answerWrites(answer);
+  invalidProof.update.fields.nonce = {stringValue:randomUUID()};
+  await denied(commit(a, [receipt, invalidProof]));
+  assert.deepEqual(await getReceipt(a, id, a.uid), priorReceipt);
+  assert.deepEqual(await getChallenge(a, id, a.uid), priorChallenge);
+  await denied(getReceipt(b, id, a.uid));
+  await denied(getChallenge(b, id, a.uid));
+  assert.equal(await sendAnswer(a, answer), 'accepted');
+  const accepted = await readAnswer(b, id, a.uid, nonce);
+  assert.equal(accepted.fields.seq.integerValue, '1');
+  assert.equal(accepted.fields.capturedWallMs.integerValue, '1000');
+  assert.ok(Date.parse(accepted.fields.updatedAt.timestampValue) > 1000);
+  const confirmedProof = await getChallenge(b, id, a.uid);
+  assert.equal(await sendAnswer(a, answer), 'already-accepted');
+  assert.deepEqual(await readAnswer(b, id, a.uid, nonce), accepted);
+  assert.deepEqual(await getChallenge(b, id, a.uid), confirmedProof);
+});
+
+test('publish: older receipt cannot overwrite a later sequence even with current version', async () => {
+  const {id, report} = await setup();
+  await sendReceipt(a, id, report);
+  await delay(5100);
+  const next = {...report, sequence:2, slot:3, capturedWallMs:2000};
+  assert.equal(await sendReceipt(a, id, next), 'accepted');
+  const latest = await getReceipt(a, id, a.uid);
+  await denied(sendReceipt(a, id, report));
+  await denied(commit(a, [receiptWrite(id, a.uid, report.session, true, 1, 2, 1000, latest.updateTime)]));
+  assert.deepEqual(await getReceipt(b, id, a.uid), latest);
+  assert.equal(await sendReceipt(a, id, next), 'already-accepted');
+  assert.deepEqual(await getReceipt(a, id, a.uid), latest);
+});
+
+test('publish: an old queued answer cannot publish into a replacement pairing or receipt session', async () => {
+  const old = await challenged();
+  await setStatus(b, old.id, 'revoked');
+  const current = await challenged();
+  await denied(sendAnswer(a, old.answer));
+  const beforeReceipt = await getReceipt(a, current.id, a.uid);
+  const beforeChallenge = await getChallenge(a, current.id, a.uid);
+  await denied(sendReceipt(a, current.id, old.answer.report));
+  await denied(commit(a, answerWrites({...current.answer, report:old.answer.report})));
+  assert.deepEqual(await getReceipt(a, current.id, a.uid), beforeReceipt);
+  assert.deepEqual(await getChallenge(a, current.id, a.uid), beforeChallenge);
+  await denied(getReceipt(b, current.id, a.uid));
+  assert.equal(await sendAnswer(a, current.answer), 'accepted');
+  assert.equal((await readAnswer(b, current.id, a.uid, current.nonce)).fields.session.stringValue, current.answer.report.session);
+  await denied(getReceipt(b, old.id, a.uid));
+});
