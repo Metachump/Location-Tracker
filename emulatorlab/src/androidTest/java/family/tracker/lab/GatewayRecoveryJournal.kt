@@ -2,6 +2,8 @@ package family.tracker.lab
 
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileNotFoundException
+import java.nio.file.Files
 import java.util.UUID
 import org.json.JSONObject
 
@@ -15,12 +17,21 @@ internal data class GatewayRetirementScope(
     }
 }
 
-internal class GatewayRecoveryJournal(file: File) {
+internal class GatewayRecoveryJournal(private val file: File) {
     private val atomic = AtomicFile(file)
 
     fun read(): GatewayRetirementScope? {
-        if (!atomic.exists()) return null
-        val raw = atomic.readFully()
+        // Read through AtomicFile so an older backup can be recovered by the platform.
+        // exists() is a hidden framework API, not part of the public Android SDK.
+        val raw = try {
+            atomic.readFully()
+        } catch (missing: FileNotFoundException) {
+            // An absent journal is allowed only when all candidate files are absent.
+            // notExists is false when absence cannot be established (e.g. I/O denial).
+            val candidates = listOf(file, File(file.path + ".bak"), File(file.path + ".new"))
+            if (candidates.all { Files.notExists(it.toPath()) }) return null
+            throw missing
+        }
         check(raw.size in 1..1024)
         val data = JSONObject(raw.toString(Charsets.UTF_8))
         check(data.length() == 4)
