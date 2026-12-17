@@ -1,5 +1,15 @@
 # Project status — 2026-12-17
 
+## Hosting, retention and offline APK readiness (8C.11D.1)
+
+PR #66 merged at 054f18a; all five workflows passed on 94b70f5. Paired run 50137277047 verified both encrypted map exchange markers. This increment completes additional 8C.11C.2 interoperability evidence by adding a shared Node/Android fictional known-answer vector based on public RFC 7748 test keys and rejection of old transcript after key loss. Added trusted host expiry sweep (30s interval in disposable bridge) preserving session/sequence fences, traffic model, aggregate encrypted-path counters and offline APK certificate/version/manifest verification in Build and test.
+
+Verification: local isolated retention and traffic model checks passed on Node 22.16.0; both files matched committed blob hashes. Node computed the fixed wire vector locally. Five added offline checks, expected 72 offline and 95 Firebase emulator; full integrated suite, Android vector/compile and real APK verification await CI. No physical device execution. See [hosting, retention and APK readiness](docs/HOSTING_RETENTION_APK_READINESS.md).
+
+Measured prior scripted recovery: 139 HTTP requests, 25,862 request body bytes, 45,663 response body bytes, 68 successful executions, 14ms maximum handler duration. New model shows 37,248 daily requests for hypothetical two full-day publishers with two hours of map viewing each vs 227,328 with continuous polling. Official provider pricing reviewed; Cloudflare evaluation proposed, Fly and Cloud Run alternatives, no selection or provisioning. Offline release signing/verification plan only, not a connected APK or generated production signing key.
+
+Limits: local snapshot removal is not physical/provider deletion assurance; cloud identity/storage/TLS/cleanup, reviewed encryption persistence and encrypted path force-stop, actual network testing, connected release variant, signing/update and both physical Pixel acceptance remain outstanding. No real GPS, new permissions, deployment, billing, rule changes or production signing. Next 8C.11D.2: provider review, production adapter development against test infrastructure, encrypted recovery gates and offline physical tests.
+
 ## Android encrypted synthetic sharing (8C.11C.2)
 
 PR #65 merged at 9fb0164; all five workflows passed on corrected head 99567e8. Upgraded the interactive emulator mode to encrypted-only pair creation and acceptance, separate ephemeral X25519 keys, independent full-fingerprint entry and signed confirmation on both endpoints, directional HKDF-SHA256 and AES-GCM ciphertext envelopes. The AtomicFile queue holds only the exact encrypted report and public scope before dispatch. Decryption authenticates the payload before the replay fence and map checkpoint advance. Stop discards queued ciphertext and retires the remote session; a reopened process cannot restore encryption consent and requires a fresh verified pair. Older scripted plaintext fictional tests remain isolated.
