@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update: [8C.11D.1 hosting, retention and offline APK readiness](HOSTING_RETENTION_APK_READINESS.md) records PR #66 green CI and the next implementation gates. Provider selection, production persistence and auth, connected APK and real-data approvals are still open.
+
 Update: [8C.11C.2 Android encrypted sharing](ANDROID_ENCRYPTED_SHARING.md) upgrades the interactive emulator path to encrypted-only operation. PR #65 corrected CI passed. Production encryption review, secure persistent recovery and physical acceptance remain open.
 
 Status: implementation increment; **not approved to deploy**. PR #62 merged at 774c04c; all five workflows passed at 3425632. This increment strengthens the new signed gateway path before introducing real location data.
