@@ -2,6 +2,8 @@
 
 Status: **proposed, ready for synthetic implementation review**. PR #59 merged at a8c20c1; all five required workflows passed on 67fe95f. The six security-transition evidence increments are merged. They do not establish production security acceptance. This document does not authorize a cloud project, paid billing, real accounts, real location transmission or a deployment.
 
+Implementation update: [8C.8 local trusted device gateway](TRUSTED_DEVICE_GATEWAY.md) implements the first synthetic device-proof boundary; pairing and durable lifecycle integration remain next. No real-data approval is implied.
+
 ## 1. First useful product
 
 Two consenting Google Pixel owners, one active device per account, one mutually accepted pairing. Each person can independently start and stop sharing. A current report from either publisher can appear in the other's family map, with capture age, accuracy, reported motion and explicit connection/authorization status. Sharing starts off after enrollment, replacement, reboot, process recreation or permission loss; never resume from a saved queue or approval. No automatic remote activation.

@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Trusted device gateway (8C.8)
+
+PR #60 (Connected alpha architecture) merged at 7a28bf3; all five workflows passed on dcdd53a. Implemented the [local synthetic trusted device gateway](docs/TRUSTED_DEVICE_GATEWAY.md): P-256 proof of possession, exact request/credential/audience binding, single-use expiring challenges, verified credential checks at execution, bounded challenge storage, and atomic in-memory device replacement. Protected own-account non-location read/write probes require the current enrolled key. Old keys, stale generations and pending old challenges are rejected after replacement. No direct storage interface is exposed. One new emulator test verifies default denial of direct reads/writes on proposed connected storage paths, including a second same-account sign-in.
+
+Verification: all 16 new standalone gateway tests passed locally on Node 22.16.0, with both tested files verified against the committed Git blob hashes. Full offline suite (expected 46), emulator suite (expected 95) and Android workflows await CI on this PR. No runtime, Android permissions, existing Firebase rules, cadence, real accounts, provider, billing, or production changes.
+
+Limits: the gateway is in-process and in-memory, uses a trusted synthetic credential verifier in tests, and has no HTTP endpoint, persistence, Android Keystore integration or peer authorization yet. Restart loses registry state; it is not production-safe. Real enrollment/recovery, device-bound credentials, secure storage, encryption and physical Pixel gates remain open. Next: 8C.9, trusted pairing/session lifecycle and durable publication/revocation behind this boundary.
+
 ## Connected alpha architecture (8C.7)
 
 PR #59 (Replace phone evidence) merged at a8c20c1; all five workflows passed on 67fe95f. The six initial security transition evidence increments are merged, not production accepted. The [connected-alpha blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) defines the current-only two-phone product, proposed trusted gateway and device-bound authorization, integration boundaries, logical operation contract, durable revocation-first recovery, freshness, proposed end-to-end encryption and retention, cost review, and acceptance gates for 8C.8–8C.11.
