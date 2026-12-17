@@ -126,6 +126,10 @@ test('bundled hosted fixture exercises Google-shaped identity and two-way opaque
   // Each login uses two requests; the previous denials used four of the twelve
   // allowed per minute. The four enroll/renew exchanges consume the remaining eight.
   await f.enroll();
+  const before=(await f.state()).budget;
+  assert.equal((await f.post('/challenge',{request:{operation:'stop',generation:1,pair:'00000000-0000-0000-0000-000000000001',session:1}},random())).status,403);
+  const after=(await f.state()).budget;
+  assert.equal(after.retire,before.retire);assert.equal(after.normal,before.normal+1);
   const e=await f.pair(),sa={pair:e.p,session:(await f.op(A,'start',{pair:e.p,session:0})).session},
     sb={pair:e.p,session:(await f.op(B,'start',{pair:e.p,session:0})).session};
   await f.advance(5000);
