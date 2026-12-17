@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Android recovery and private alpha readiness (8C.11A)
+
+PR #62 merged at 774c04c; all five workflows passed on 3425632. Extended the paired signed-gateway exercise to use non-exportable AndroidKeyStore P-256 keys and an AtomicFile retirement scope saved before Start. The harness queues a third report on Alice, injects service-side transport failure, confirms offline local Stop and queue discard, force-stops the live process, restores transport, and reopens with the same enrolled key. Recovery must confirm unchanged remote sequence, send Stop before any capture/publication, clear the durable retirement state and verify Bob loses the peer marker. Added aggregate gateway request/JSON byte/handler counters and a [private alpha readiness gate register](docs/PRIVATE_ALPHA_READINESS.md).
+
+Verification: previous PR green; new Android exercise and gateway metrics await CI. No local build or instrumentation execution. Offline Node and emulator test counts remain 60 and 95 expected. The existing paired workflow must show gateway_offline=PASS durable Stop before force-stop, gateway_metrics, and connected_gateway=PASS both Android emulators.
+
+Limits: one role order, deterministic 503 before gateway execution, force-stop after committed local Stop, not real radio loss or production automatic recovery. Separate retirement and outbox files need crash-window and general reconciliation tests. No user-facing connected mode, production auth/storage, reviewed encryption, hosting choice, signing, or physical results yet. No real GPS, permissions, production rules, provider, deployment or billing changes. Next: generalize the Android synthetic coordinator and implement encryption/key verification tests; complete readiness and physical gates before requesting real-data approval.
+
 ## Integrated synthetic sharing (8C.9–8C.10)
 
 PR #61 (Trusted device gateway) merged at dddac84; all five workflows passed on ee4db54. Added a durable single-writer snapshot, signed two-person pairing and independent consent lifecycle, scoped capture tickets and exact report retries, peer reads, terminal Stop/unpair and replacement invalidation. The host phone coordinator connects adaptive fictional inputs to durable publication/revocation and a map projection; it persists replay fences and reconciles revocation before pending publication. Restart restores device fences but never consent or an active/pending pair. Added 14 integrated Node checks.
