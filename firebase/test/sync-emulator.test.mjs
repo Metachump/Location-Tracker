@@ -103,3 +103,41 @@ test('start: sessions in two pairings of one account stay independent',async()=>
   assert.equal((await getShare(c,second,a.uid)).fields.slot.integerValue,'0');
   await denied(getShare(b,first,a.uid));await denied(getShare(b,second,a.uid));
 });
+
+// Publish transition: exercise the original map stream independently of the receipt trial.
+test('publish: concurrent map writes from one version have at most one effect',async()=>{
+  const id=await setup(),p=await getShare(a,id,a.uid);
+  const writes=[shareWrite(id,a.uid,true,2,0,p.updateTime),shareWrite(id,a.uid,true,2,3,p.updateTime)];
+  const results=await Promise.allSettled(writes.map(w=>commit(a,[w])));
+  const winners=results.map((r,i)=>r.status==='fulfilled'?i:-1).filter(i=>i>=0);
+  assert.ok(winners.length<=1);
+  for(const r of results) if(r.status==='rejected') assert.ok(['PERMISSION_DENIED','FAILED_PRECONDITION','ABORTED'].includes(r.reason.code));
+  if(winners.length===0) {
+    // Contention may abort both attempts; retry the exact prepared version, not a rebased report.
+    assert.equal((await getShare(a,id,a.uid)).updateTime,p.updateTime);
+    await commit(a,[writes[0]]);winners.push(0);
+  }
+  const first=await getShare(b,id,a.uid);
+  assert.equal(first.fields.seq.integerValue,'2');
+  assert.equal(first.fields.slot.integerValue,winners[0]===0?'0':'3');
+  await assert.rejects(commit(a,[writes[winners[0]]]),e=>['PERMISSION_DENIED','FAILED_PRECONDITION','ABORTED'].includes(e.code));
+  assert.deepEqual(await getShare(b,id,a.uid),first);
+});
+test('publish: map sequence gaps and stale prepared writes cannot cross pause and re-enable',async()=>{
+  const id=await published(),old=await getShare(a,id,a.uid);
+  await delay(5100);
+  await denied(commit(a,[shareWrite(id,a.uid,true,4,2,old.updateTime)]));
+  const queued=shareWrite(id,a.uid,true,3,2,old.updateTime);
+  await writeShare(a,id,false,-1,old);
+  await delay(5100);
+  await writeShare(a,id,true,-1,await getShare(a,id,a.uid));
+  const enabled=await getShare(a,id,a.uid);
+  await assert.rejects(commit(a,[queued]),e=>['PERMISSION_DENIED','FAILED_PRECONDITION','ABORTED'].includes(e.code));
+  await denied(commit(a,[shareWrite(id,a.uid,true,3,2,enabled.updateTime)]));
+  assert.deepEqual(await getShare(a,id,a.uid),enabled);
+  await denied(getShare(b,id,a.uid));
+  await writeShare(a,id,true,3,enabled);
+  const fresh=await getShare(b,id,a.uid);
+  assert.equal(fresh.fields.seq.integerValue,'5');
+  assert.equal(fresh.fields.slot.integerValue,'3');
+});
