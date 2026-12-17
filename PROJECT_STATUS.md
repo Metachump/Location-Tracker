@@ -1,5 +1,15 @@
 # Project status — 2026-12-17
 
+## Integrated synthetic sharing (8C.9–8C.10)
+
+PR #61 (Trusted device gateway) merged at dddac84; all five workflows passed on ee4db54. Added a durable single-writer snapshot, signed two-person pairing and independent consent lifecycle, scoped capture tickets and exact report retries, peer reads, terminal Stop/unpair and replacement invalidation. The host phone coordinator connects adaptive fictional inputs to durable publication/revocation and a map projection; it persists replay fences and reconciles revocation before pending publication. Restart restores device fences but never consent or an active/pending pair. Added 14 integrated Node checks.
+
+The new isolated Android instrumentation path signs gateway operations using Java P-256, uses SyntheticOutbox and LabMap, and renders through PairedFamilyMap in a non-exported test activity. Paired family exchange now runs the two-emulator gateway exercise, separate from the UID-only Firebase lab. The host bridge uses disposable synthetic credentials and host loopback only. See [integrated synthetic sharing](docs/INTEGRATED_SYNTHETIC_SHARING.md).
+
+Verification: no local execution or Android compile for these new changes. Expected offline Node count 60, Firebase emulator count unchanged at 95, and new paired smoke marker connected_gateway=PASS both Android emulators. All five workflows must pass on this PR. No real location, cloud, provider, billing, existing permissions, Firebase rules or offline app changes.
+
+Limits: local single-writer file persistence, no durable production identity or Android Keystore; Android smoke uses scripted consent, not real radio interruption, force-stop/reconnect recovery or a user-facing connected mode. New-path Android durability and physical reliability/latency remain open. Next: close those integration gates, then 8C.11 privacy/encryption, hosting/cost, signing and deployment readiness; no real sharing before explicit approval.
+
 ## Trusted device gateway (8C.8)
 
 PR #60 (Connected alpha architecture) merged at 7a28bf3; all five workflows passed on dcdd53a. Implemented the [local synthetic trusted device gateway](docs/TRUSTED_DEVICE_GATEWAY.md): P-256 proof of possession, exact request/credential/audience binding, single-use expiring challenges, verified credential checks at execution, bounded challenge storage, and atomic in-memory device replacement. Protected own-account non-location read/write probes require the current enrolled key. Old keys, stale generations and pending old challenges are rejected after replacement. No direct storage interface is exposed. One new emulator test verifies default denial of direct reads/writes on proposed connected storage paths, including a second same-account sign-in.
