@@ -6,6 +6,8 @@ Implementation update: [8C.8 local trusted device gateway](TRUSTED_DEVICE_GATEWA
 
 Implementation update: [8C.9–8C.10 integrated synthetic sharing](INTEGRATED_SYNTHETIC_SHARING.md) describes the durable gateway, host coordinator and new Android smoke path. Full new-path Android recovery and production acceptance remain open.
 
+Readiness update: [8C.11A Android recovery and deployment gates](PRIVATE_ALPHA_READINESS.md) records the next implementation increment and outstanding privacy, operational and physical acceptance criteria.
+
 ## 1. First useful product
 
 Two consenting Google Pixel owners, one active device per account, one mutually accepted pairing. Each person can independently start and stop sharing. A current report from either publisher can appear in the other's family map, with capture age, accuracy, reported motion and explicit connection/authorization status. Sharing starts off after enrollment, replacement, reboot, process recreation or permission loss; never resume from a saved queue or approval. No automatic remote activation.

@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import family.tracker.core.LabMap
 import family.tracker.core.PreviewMember
 import family.tracker.core.SyntheticCaptureClock
@@ -22,6 +24,9 @@ import java.net.URL
 import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.security.KeyStore
+import java.security.KeyPair
+import java.io.IOException
 import java.util.UUID
 
 private const val BASE = "http://10.0.2.2:8787"
@@ -29,10 +34,24 @@ private val B64 = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
 private fun encode(value: ByteArray) = Base64.encodeToString(value, B64)
 private fun obj(vararg fields: Pair<String, Any>) = JSONObject().apply { fields.forEach { (k, v) -> put(k, v) } }
 
-private class TrialGateway(private val token: String) {
-    private val key = KeyPairGenerator.getInstance("EC").apply {
-        initialize(ECGenParameterSpec("secp256r1"))
-    }.generateKeyPair()
+private class TrialGateway(private val token: String, private val alias: String, create: Boolean) {
+    private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    private val key: KeyPair
+    init {
+        if (create) {
+            check(!store.containsAlias(alias))
+            KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
+                initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                    .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                    .setDigests(KeyProperties.DIGEST_SHA256).build())
+            }.generateKeyPair()
+        }
+        val entry = store.getEntry(alias, null) as KeyStore.PrivateKeyEntry
+        key = KeyPair(entry.certificate.publicKey, entry.privateKey)
+        check(key.private.encoded == null)
+    }
+
+    fun deleteKey() { store.deleteEntry(alias) }
 
     private fun post(path: String, body: JSONObject): JSONObject? {
         check(path == "/challenge" || path == "/execute")
@@ -47,6 +66,7 @@ private class TrialGateway(private val token: String) {
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             if (connection.responseCode == 403) return null
+            if (connection.responseCode == 503) throw IOException("Synthetic transport unavailable")
             check(connection.responseCode == 200)
             return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         } finally { connection.disconnect() }
@@ -77,20 +97,23 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
         check(!location.isLocationEnabled)
         val token = args.getString("credential").orEmpty()
         check(token.matches(Regex("[A-Za-z0-9_-]{43}")))
-        val gateway = TrialGateway(token)
+        val run = args.getString("run").orEmpty()
+        check(run.matches(Regex("[a-f0-9]{32}")))
+        val gateway = TrialGateway(token, "gateway-$run-$role", create = true)
         check(gateway.enroll().getLong("generation") == 1L)
         val screen = startActivitySync(Intent(targetContext, GatewayMapTrialActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as GatewayMapTrialActivity
         activity = screen
         val map = LabMap()
-        val work = File(targetContext.cacheDir, "gateway-trial-" + UUID.randomUUID())
+        val work = File(targetContext.noBackupFilesDir, "gateway-trial-$run")
         check(work.mkdir())
         val outbox = SyntheticOutbox(File(work, "journal").toPath())
+        val recovery = GatewayRecoveryJournal(File(work, "retirement"))
         val boot = Settings.Global.getInt(targetContext.contentResolver, Settings.Global.BOOT_COUNT)
         fun now() = SystemClock.elapsedRealtime()
         fun await(name: String, action: () -> Boolean) {
             stage = name
-            val until = now() + 45_000
+            val until = now() + 90_000
             while (now() < until) {
                 check(!screen.stopped)
                 if (action()) return
@@ -127,8 +150,11 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
         }
         check(!checkNotNull(gateway.call("status")).getJSONObject("pair").getBoolean("enabled"))
         stage = "explicit start"
-        val session = checkNotNull(gateway.call("start", 1, "pair" to pair, "session" to 0)).getLong("session")
         val journalSession = outbox.begin()
+        val scope = GatewayRetirementScope(pair, 1, 1, journalSession)
+        recovery.record(scope)
+        val session = checkNotNull(gateway.call("start", 1, "pair" to pair, "session" to 0)).getLong("session")
+        check(session == scope.session)
         fun publish(slot: Int, motion: String, expected: Long) {
             stage = "capture and publish"
             val before = now()
@@ -191,13 +217,34 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
         File(targetContext.cacheDir, "gateway-mapped").writeText("ready")
         if (role == "alice") {
             await("partner observed") { File(targetContext.cacheDir, "gateway-proceed").exists() }
-            stage = "local stop and remote confirmation"
+            stage = "queue before transport interruption"
+            SystemClock.sleep(5200)
+            val capture = checkNotNull(gateway.call("capture", 1, "pair" to pair, "session" to session))
+                .getString("capture")
+            val queued = checkNotNull(outbox.enqueue(journalSession, 3, 1000,
+                SyntheticCaptureClock(boot, now()), SyntheticChallenge(UUID.fromString(capture), "gateway")))
+            check(queued.id.sequence == 3L)
+            File(targetContext.cacheDir, "gateway-queued").writeText("ready")
+            await("transport interrupted") { File(targetContext.cacheDir, "gateway-offline-go").exists() }
+            stage = "failed publication and offline local stop"
+            val failure = runCatching {
+                gateway.call("publish", 1, "pair" to pair, "session" to session,
+                    "sequence" to queued.id.sequence, "capture" to capture, "slot" to queued.slot,
+                    "motion" to "DRIVING")
+            }.exceptionOrNull()
+            check(failure is IOException)
+            check(outbox.pendingFor(journalSession) == queued)
             check(outbox.revoke(journalSession))
             map.clear()
             render(false)
             check(outbox.pendingFor(journalSession) == null && outbox.pendingRevocation() == journalSession)
-            check(checkNotNull(gateway.call("stop", 1, "pair" to pair, "session" to session)).getBoolean("stopped"))
-            check(outbox.acknowledgeRevocation(journalSession))
+            check(recovery.read() == scope)
+            check(!location.isLocationEnabled)
+            // Remain alive until the harness actually force-stops the process.
+            File(targetContext.cacheDir, "gateway-offline-committed").writeText("ready")
+            stage = "await force-stop"
+            SystemClock.sleep(75_000)
+            error("Expected force-stop")
         } else {
             await("remote stop") {
                 val r = checkNotNull(gateway.call("read", 1, "pair" to pair)).optJSONObject("report")
@@ -210,17 +257,73 @@ internal fun Instrumentation.connectedGatewayTrial(args: Bundle) {
             check(outbox.revoke(journalSession))
             check(checkNotNull(gateway.call("stop", 1, "pair" to pair, "session" to session)).getBoolean("stopped"))
             check(outbox.acknowledgeRevocation(journalSession))
+            recovery.clearConfirmed(scope)
         }
         map.clear()
         render(false)
         check(!location.isLocationEnabled)
-        work.deleteRecursively()
+        check(work.deleteRecursively())
+        gateway.deleteKey()
         runOnMainSync { screen.finish() }
         finish(Activity.RESULT_OK, Bundle().apply { putString("connected_gateway", "PASS $role") })
     } catch (failure: Throwable) {
         activity?.let { runOnMainSync { it.finish() } }
         finish(Activity.RESULT_CANCELED, Bundle().apply {
             putString("connected_gateway", "FAIL $role at $stage (" + failure.javaClass.simpleName + ")")
+        })
+    }
+}
+
+
+/** New process, same enrolled non-exportable key and durable retirement intent. No auto-start. */
+internal fun Instrumentation.connectedGatewayRecover(args: Bundle) {
+    var stage = "setup"
+    var activity: GatewayMapTrialActivity? = null
+    try {
+        check(args.getString("role") == "alice")
+        check(Build.HARDWARE == "ranchu" || Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("sdk_gphone"))
+        val location = targetContext.getSystemService(LocationManager::class.java)
+        check(!location.isLocationEnabled)
+        val run = args.getString("run").orEmpty()
+        val token = args.getString("credential").orEmpty()
+        check(run.matches(Regex("[a-f0-9]{32}")) && token.matches(Regex("[A-Za-z0-9_-]{43}")))
+        val work = File(targetContext.noBackupFilesDir, "gateway-trial-$run")
+        check(work.isDirectory)
+        val recovery = GatewayRecoveryJournal(File(work, "retirement"))
+        val scope = checkNotNull(recovery.read())
+        val outbox = SyntheticOutbox(File(work, "journal").toPath())
+        stage = "durable local stop"
+        check(outbox.activeSession() == null && outbox.pendingRevocation() == scope.local)
+        check(outbox.pendingFor(scope.local) == null)
+        check(runCatching { outbox.begin() }.isFailure)
+        val screen = startActivitySync(Intent(targetContext, GatewayMapTrialActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as GatewayMapTrialActivity
+        activity = screen
+        runOnMainSync { check(screen.displayedRows().isEmpty()) }
+        val gateway = TrialGateway(token, "gateway-$run-alice", create = false)
+        stage = "same key and unchanged remote sequence"
+        val remote = checkNotNull(gateway.call("status", scope.generation)).getJSONObject("pair")
+        check(remote.getString("id") == scope.pair && remote.getString("status") == "active")
+        check(remote.getBoolean("enabled") && remote.getLong("session") == scope.session && remote.getLong("sequence") == 2L)
+        stage = "revocation before retry"
+        val stop = checkNotNull(gateway.call("stop", scope.generation, "pair" to scope.pair,
+            "session" to scope.session))
+        check(stop.getBoolean("stopped") && stop.getLong("session") == scope.session)
+        val closed = checkNotNull(gateway.call("status", scope.generation)).getJSONObject("pair")
+        check(!closed.getBoolean("enabled") && closed.getLong("session") == scope.session)
+        check(gateway.call("capture", scope.generation, "pair" to scope.pair, "session" to scope.session) == null)
+        check(outbox.acknowledgeRevocation(scope.local))
+        recovery.clearConfirmed(scope)
+        check(outbox.activeSession() == null && outbox.pendingRevocation() == null)
+        check(!location.isLocationEnabled)
+        check(work.deleteRecursively())
+        gateway.deleteKey()
+        runOnMainSync { screen.finish() }
+        finish(Activity.RESULT_OK, Bundle().apply { putString("connected_gateway", "PASS alice") })
+    } catch (failure: Throwable) {
+        activity?.let { runOnMainSync { it.finish() } }
+        finish(Activity.RESULT_CANCELED, Bundle().apply {
+            putString("connected_gateway", "FAIL alice recovery at $stage (" + failure.javaClass.simpleName + ")")
         })
     }
 }

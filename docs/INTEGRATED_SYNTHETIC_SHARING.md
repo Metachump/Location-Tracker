@@ -2,6 +2,8 @@
 
 This is a synthetic integration increment, not a working real-location alpha. Existing UID-only Firebase lab paths remain unchanged. The new path uses the signed P-256 device gateway, trusted synthetic credentials and fictional slots 0–3 only. No real accounts, GPS, external endpoint, deployment or billing.
 
+Subsequent increment: [8C.11A Android recovery and private alpha readiness](PRIVATE_ALPHA_READINESS.md) extends the paired trial with AndroidKeyStore, a retirement fence, injected transport failure and force-stop recovery. The original evidence below describes PR #62.
+
 ## 8C.9 · Durable lifecycle
 
 - `gateway/snapshot.mjs` is a single-writer host snapshot with exclusive lock, checksum, file flush, atomic replacement and directory flush. Device keys (public only), generation fences, pair state, current sessions, report/receipt and revocation state are committed before response. Existing no-file gateway tests still use in-memory state. The trusted store path and clock are supplied by the host, never the client.
