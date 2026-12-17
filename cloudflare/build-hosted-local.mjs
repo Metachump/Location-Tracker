@@ -15,6 +15,7 @@ for(const [config,name,main] of [
   const cfg=JSON.parse(readFileSync(resolve(root,config),'utf8'));
   assert.equal(cfg.main,main);assert.equal(cfg.workers_dev,false);assert.equal(cfg.preview_urls,false);
   assert.deepEqual(cfg.vars,{HOSTED_SYNTHETIC_ENABLED:'0'});
+  assert.deepEqual(cfg.observability,{enabled:false});
   for(const key of ['route','routes','account_id','env','triggers','build','assets'])assert.ok(!(key in cfg),key);
   const out=join(dist,name);
   const run=spawnSync(process.execPath,[join(root,'node_modules/wrangler/bin/wrangler.js'),'deploy','--dry-run','--config',config,'--outdir',out],{
