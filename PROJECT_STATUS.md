@@ -1,5 +1,19 @@
 # Project status — 2026-12-17
 
+## PR #71 runtime correction
+
+PR #71 CI correction: run 50159006588 / job 154676533438 passed all 20 prior Cloudflare tests, disabled preflight and both Wrangler dry-run builds. Two new workerd tests failed at inviter self-accept (expected 403, actual 503). The hosted Worker allowed a DENIED exception to escape blockConcurrencyWhile; Cloudflare documents that a rejecting callback resets the Durable Object. Catch expected denials inside the callback and return 403; unexpected faults still fail closed with 503. Pairing tests now require denied proof consumption, preservation of another device's outstanding proof and credentials, and unchanged pair/consent. Corrected CI pending; no deployment.
+
+## Hosted synthetic runtime readiness (8C.11D.2C.2A)
+
+PR #70 merged at c09a209; five automatic workflows passed on 333b0cc, Paired family exchange still in progress at verification. User confirmed familytracker.workers.dev. Cloudflare Free, $0-only and manual deployment remain required; no deployment authorization.
+
+Pinned Wrangler 4.175.0; explicit local dry-run bundling of disabled hosted candidate and separate test-only fixture, with observability and public routes disabled. Added three bundled workerd tests covering disabled candidate, two-account Google-shaped identity and encrypted exchange/Stop/expiry, and restart denial of old credentials and consent. Retirement reserve now requires valid renewable grant. Existing automatic and optional manual CI resolve a reviewable lockfile if absent, use npm ci, build locally, test and preserve the lock artifact. See [hosted runtime readiness](docs/HOSTED_RUNTIME_READINESS.md).
+
+Verification: Node 22.16.0/npm 10.9.2 available locally, registry DNS EAI_AGAIN; actual dependency install, bundle, full tests and lock artifact not executed locally. Expected Cloudflare 23, offline Node 72, Firebase emulator 95. Require six automatic workflows green and review/commit resolved dependency lock before any deployment. No actual provider calls, Google accounts, real coordinates, Android changes, signing or billing.
+
+Next 8C.11D.2C.2B: review committed lock/runtime evidence; protected manual deployment configuration and verified Google client/fresh-auth setup, approved private subject mapping and provider limits/retention; separately authorize hosted fictional-only testing. Proposed endpoint family-tracker-synthetic-trial.familytracker.workers.dev is not active. Actual deployment and real data remain prohibited absent explicit approval.
+
 ## Google verifier and hosted synthetic preflight (8C.11D.2C.1)
 
 PR #69 merged at cc6bd1e; all six workflows passed on e85e713. Added separate JOSE Google identity verifier with fixed JWKS URL, RS256, nonce, strict audience/presenter and two stable subjects; shared device grant lifecycle now fences asynchronous verification completion and retains fresh auth_time requirements. Hosted synthetic candidate has no mock fallback, requires explicit expiring access gate, persists immutable identity scope and request counters (5000 normal/day, 500 retirement/day, 12 login/min), and preserves encrypted fictional-only relay, signed requests and expiry alarms. Disabled non-default Wrangler example and manual credential-free preflight, no deployment command. See [hosted synthetic preflight](docs/HOSTED_SYNTHETIC_PREFLIGHT.md).

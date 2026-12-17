@@ -7,10 +7,13 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test/local.test.mjs test/identity.test.mjs test/hosted-preflight.test.mjs"
+    "test": "node --test test/local.test.mjs test/identity.test.mjs test/hosted-preflight.test.mjs",
+    "build:hosted:local": "node build-hosted-local.mjs",
+    "test:hosted:runtime": "node --test test/hosted-runtime.test.mjs"
   },
   "devDependencies": {
-    "miniflare": "4.20260730.0"
+    "miniflare": "4.20260730.0",
+    "wrangler": "4.175.0"
   },
   "dependencies": {
     "jose": "6.3.1"

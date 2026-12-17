@@ -15,10 +15,28 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Install pinned local runtime
-        run: npm install --no-audit --no-fund --package-lock=false
+      - name: Resolve or reuse lockfile
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          npm ci --no-audit --no-fund
       - name: Run local Worker and SQLite Durable Object tests
         run: npm test
 
       - name: Verify hosted candidate is disabled by default
         run: node preflight.mjs
+
+      - name: Bundle disabled candidate and private test fixture locally
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm run build:hosted:local
+      - name: Exercise bundled candidate in local workerd
+        run: npm run test:hosted:runtime
+      - name: Preserve resolved dependency lock for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-dependency-lock
+          path: cloudflare/package-lock.json
+          retention-days: 7
+          if-no-files-found: error
