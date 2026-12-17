@@ -1,5 +1,7 @@
 # 8C.11D.2C.1 — Google verifier and hosted synthetic preflight
 
+Update: [8C.11D.2C.2A hosted runtime readiness](HOSTED_RUNTIME_READINESS.md) adds local bundling and runtime test coverage, records confirmed subdomain and lockfile review path. Actual runtime checks await CI; no deployment authorization.
+
 PR #69 merged at cc6bd1e; all six workflows passed on e85e713. User selected Cloudflare Workers Free, $0 only, Google sign-in, and manual GitHub Actions deployment. This increment prepares a separate hosted candidate; **no deployment, public endpoint, cloud resource, real identity configuration, billing or real-location authorization**.
 
 ## Google identity adapter
