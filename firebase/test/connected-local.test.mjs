@@ -1,0 +1,237 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,randomBytes,sign} from 'node:crypto';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {SyntheticDeviceGateway,GATEWAY_AUDIENCE} from '../gateway/device-gateway.mjs';
+import {SyntheticPhone} from '../gateway/synthetic-phone.mjs';
+
+const A='lab-alice',B='lab-bob';
+const key=()=>{const k=generateKeyPairSync('ec',{namedCurve:'prime256v1'});return {
+  ...k,encoded:k.publicKey.export({type:'spki',format:'der'}).toString('base64url')};};
+const denied=f=>assert.throws(f,e=>e.code==='DENIED');
+function fixture(t){
+  const dir=mkdtempSync(join(tmpdir(),'connected-synthetic-'));
+  let now=1000;
+  const tokens=new Map(),devices={[A]:key(),[B]:key()};
+  const options={accounts:[A,B],verifyCredential:c=>tokens.get(c),clock:()=>now,stateFile:join(dir,'gateway')};
+  let gateway=new SyntheticDeviceGateway(options);
+  const phones=new Set(),counts=new Map();
+  const issue=account=>{
+    const token=randomBytes(32).toString('base64url');
+    tokens.set(token,{account,audience:GATEWAY_AUDIENCE,authAt:now,issuedAt:now,expiresAt:now+300000});
+    return token;
+  };
+  const call=(account,request,device=devices[account])=>{
+    const credential=issue(account);
+    const challenge=gateway.issueChallenge(credential,request);
+    const signature=sign('sha256',Buffer.from(challenge.message,'base64url'),device.privateKey).toString('base64url');
+    counts.set(request.operation,(counts.get(request.operation)??0)+1);
+    return gateway.execute(credential,request,challenge.nonce,signature);
+  };
+  const op=(account,operation,fields={},generation=1,device)=>call(account,{operation,generation,...fields},device);
+  for(const account of [A,B])op(account,'enroll',{publicKey:devices[account].encoded},0);
+  const make=(account,generation=1,transport=r=>call(account,r),boot=1)=>{
+    const phone=new SyntheticPhone({journalFile:join(dir,account),send:transport,clock:()=>now,boot,generation});
+    phones.add(phone);return phone;
+  };
+  const pair=()=>{const result=op(A,'invite',{peer:B,revision:op(A,'status').revision});op(B,'accept',{pair:result.pair});return result.pair;};
+  const scope=(account,p)=>({pair:p,session:op(account,'start',{pair:p,session:0}).session});
+  const sample=(account,s,slot=0,sequence=1)=>{
+    now+=5000;const {capture}=op(account,'capture',s);
+    const payload={...s,sequence,capture,slot,motion:'WALKING'};
+    return {payload,result:op(account,'publish',payload)};
+  };
+  t.after(()=>{for(const p of phones)p.close();gateway.close();rmSync(dir,{recursive:true,force:true});});
+  return {dir,devices,op,call,make,pair,scope,sample,counts,advance:ms=>now+=ms,now:()=>now,
+    restart:()=>{gateway.close();gateway=new SyntheticDeviceGateway(options);},options,
+    rotate:account=>{now++;const old=devices[account],next=key();const generation=op(account,'replace',{publicKey:next.encoded},1,next).generation;
+      devices[account]=next;return {old,generation};}};
+}
+test('integrated: invitation requires explicit named partner acceptance; both initially off',t=>{
+  const f=fixture(t);
+  const {pair}=f.op(A,'invite',{peer:B,revision:0});
+  denied(()=>f.op(A,'accept',{pair}));
+  denied(()=>f.op(A,'start',{pair,session:0}));
+  denied(()=>f.op(B,'read',{pair}));
+  f.op(B,'accept',{pair});
+  denied(()=>f.op(B,'accept',{pair}));
+  assert.equal(f.op(A,'status').pair.enabled,false);
+  assert.equal(f.op(B,'status').pair.enabled,false);
+  assert.equal(f.op(B,'read',{pair}).report,null);
+});
+test('integrated: expired invitation and old revision cannot be accepted or reused',t=>{
+  const f=fixture(t),{pair}=f.op(A,'invite',{peer:B,revision:0});
+  f.advance(900000);
+  denied(()=>f.op(B,'accept',{pair}));
+  denied(()=>f.op(A,'invite',{peer:B,revision:0}));
+  const next=f.op(A,'invite',{peer:B,revision:1});
+  assert.notEqual(next.pair,pair);
+  denied(()=>f.op(B,'accept',{pair}));
+  f.op(B,'accept',{pair:next.pair});
+});
+test('integrated: independent consent, exact retry, and sequence and payload integrity',t=>{
+  const f=fixture(t),pair=f.pair(),s=f.scope(A,pair);
+  assert.equal(f.op(B,'read',{pair}).report,null);
+  assert.equal(f.op(B,'status').pair.enabled,false);
+  denied(()=>f.op(A,'capture',s));
+  const {payload,result}=f.sample(A,s,2);
+  assert.equal(result.duplicate,false);
+  f.advance(1000);
+  const again=f.op(A,'publish',payload);
+  assert.equal(again.duplicate,true);
+  assert.equal(again.report.acceptedAt,result.report.acceptedAt);
+  assert.equal(again.report.capturedFrom,result.report.capturedFrom);
+  assert.equal(again.report.remainingMs,result.report.remainingMs-1000);
+  denied(()=>f.op(A,'publish',{...payload,slot:3}));
+  denied(()=>f.op(A,'publish',{...payload,sequence:3}));
+  denied(()=>f.op(B,'publish',payload));
+  assert.equal(f.op(B,'read',{pair}).report.slot,2);
+});
+test('integrated: delayed capture does not extend expiry and old session cannot revive',t=>{
+  const f=fixture(t),pair=f.pair(),s=f.scope(A,pair);
+  f.advance(5000);const {capture}=f.op(A,'capture',s);
+  f.advance(90000);
+  const p={...s,capture,sequence:1,slot:0,motion:'STILL'};
+  const r=f.op(A,'publish',p).report;
+  assert.equal(r.ageMs,90000);assert.equal(r.remainingMs,30000);
+  f.advance(30000);
+  assert.equal(f.op(B,'read',{pair}).report,null);
+  denied(()=>f.op(A,'publish',p));
+  const fresh=f.op(A,'start',{pair,session:s.session});
+  assert.equal(fresh.session,2);
+  denied(()=>f.op(A,'publish',p));
+});
+test('integrated: stop is terminal per session; unpair removes both directions',t=>{
+  const f=fixture(t),pair=f.pair(),a=f.scope(A,pair),b=f.scope(B,pair);
+  const one=f.sample(A,a,1),two=f.sample(B,b,3);
+  f.op(A,'stop',a);f.op(A,'stop',a);
+  denied(()=>f.op(A,'publish',one.payload));
+  assert.equal(f.op(B,'read',{pair}).report,null);
+  assert.equal(f.op(A,'read',{pair}).report.slot,3);
+  f.op(B,'unpair',{pair});f.op(B,'unpair',{pair});
+  for(const account of [A,B])denied(()=>f.op(account,'read',{pair}));
+  denied(()=>f.op(B,'publish',two.payload));
+});
+test('integrated: replacement invalidates pairing, old key and both sessions',t=>{
+  const f=fixture(t),pair=f.pair(),a=f.scope(A,pair);
+  const {payload}=f.sample(A,a,1),{old,generation}=f.rotate(A);
+  assert.equal(generation,2);
+  denied(()=>f.op(A,'read',{pair},1,old));
+  denied(()=>f.op(A,'status',{},2,old));
+  denied(()=>f.op(B,'read',{pair}));
+  denied(()=>f.op(A,'publish',payload,2));
+  const fresh=f.op(A,'invite',{peer:B,revision:f.op(A,'status',{},2).revision},2).pair;
+  denied(()=>f.op(A,'start',{pair:fresh,session:0},2));
+  f.op(B,'accept',{pair:fresh});
+  assert.equal(f.op(B,'read',{pair:fresh}).report,null);
+});
+test('integrated: durable gateway restart preserves device fences and closes pairing',t=>{
+  const f=fixture(t),pair=f.pair(),a=f.scope(A,pair);
+  f.sample(A,a,1);const {old}=f.rotate(A);
+  f.restart();
+  denied(()=>f.op(A,'status',{},1,old));
+  assert.equal(f.op(A,'status',{},2).pair.status,'revoked');
+  denied(()=>f.op(B,'read',{pair}));
+  const next=f.op(A,'invite',{peer:B,revision:f.op(A,'status',{},2).revision},2).pair;
+  f.op(B,'accept',{pair:next});
+  f.restart();
+  assert.equal(f.op(B,'status').pair.status,'revoked');
+  denied(()=>f.op(B,'read',{pair:next}));
+});
+test('integrated: second writer denied; corrupted snapshot cannot silently reset device registry',t=>{
+  const f=fixture(t);
+  assert.throws(()=>new SyntheticDeviceGateway(f.options),e=>e.code==='EEXIST');
+  // Separate disposable file to avoid mutating an open trusted store.
+  const invalid=join(f.dir,'invalid');
+  writeFileSync(invalid,'damaged');
+  assert.throws(()=>new SyntheticDeviceGateway({...f.options,stateFile:invalid}));
+});
+test('pipeline: two phones independently publish, read and project map with adaptive cadence',t=>{
+  const f=fixture(t),a=f.make(A),b=f.make(B);
+  const pair=a.invite(B).pair;b.accept(pair);a.start(pair);b.start(pair);
+  f.advance(4999);assert.equal(a.tick('WALKING',1),null);
+  f.advance(1);a.tick('WALKING',1);b.tick('DRIVING',2);
+  a.readPeer(pair);b.readPeer(pair);
+  assert.deepEqual(a.map().map(x=>[x.member,x.slot]),[['local',1],['peer',2]]);
+  assert.deepEqual(b.map().map(x=>[x.member,x.slot]),[['local',2],['peer',1]]);
+  f.advance(5000);a.tick('STILL',1);
+  f.advance(59999);assert.equal(a.tick('STILL',1),null);
+  f.advance(1);a.tick('STILL',1);
+  f.advance(74999);assert.equal(a.tick('STILL',1),null);
+  f.advance(1);a.tick('STILL',1);
+  f.advance(5000);a.tick('WALKING',3);b.readPeer(pair);
+  assert.equal(b.map().find(x=>x.member==='peer').slot,3);
+  assert.equal(f.counts.get('publish'),6);
+});
+test('pipeline: response lost after commit retries same report; offline Stop wins before retry',t=>{
+  const f=fixture(t);let lose=false;
+  const a=f.make(A,1,r=>{const answer=f.call(A,r);if(lose&&r.operation==='publish'){lose=false;throw Error('simulated response loss');}return answer;});
+  const b=f.make(B),pair=a.invite(B).pair;b.accept(pair);a.start(pair);
+  f.advance(5000);lose=true;assert.throws(()=>a.tick('WALKING',1));
+  assert.equal(a.pendingReport,true);assert.deepEqual(a.map(),[]);
+  a.reconnect();const retry=a.retry();assert.equal(retry.duplicate,true);
+  b.readPeer(pair);assert.equal(b.map()[0].slot,1);
+  f.advance(5000);lose=true;assert.throws(()=>a.tick('DRIVING',2));
+  const before=f.counts.get('publish');
+  assert.equal(a.stop(),false);assert.equal(a.pendingReport,false);assert.equal(a.pendingRevocation,true);
+  a.reconnect();assert.equal(a.pendingRevocation,false);assert.equal(a.retry(),null);
+  assert.equal(f.counts.get('publish'),before);
+  b.readPeer(pair);assert.deepEqual(b.map(),[]);
+});
+test('pipeline: restart retires queued session, peer checkpoint prevents old marker returning',t=>{
+  const f=fixture(t),a=f.make(A),b=f.make(B);
+  const pair=a.invite(B).pair;b.accept(pair);a.start(pair);
+  f.advance(5000);a.tick('WALKING',1);b.readPeer(pair);b.close();
+  const reopenedViewer=f.make(B);
+  assert.equal(reopenedViewer.readPeer(pair),null);assert.deepEqual(reopenedViewer.map(),[]);
+  f.advance(5000);a.tick('WALKING',2);reopenedViewer.readPeer(pair);
+  assert.equal(reopenedViewer.map()[0].slot,2);
+  a.close();const restarted=f.make(A,1,undefined,2);
+  assert.equal(restarted.pendingRevocation,true);assert.equal(restarted.tick('WALKING',3),null);
+  restarted.reconnect();assert.equal(restarted.pendingRevocation,false);
+  reopenedViewer.readPeer(pair);assert.deepEqual(reopenedViewer.map(),[]);
+  assert.equal(restarted.tick('WALKING',3),null);
+  restarted.start(pair);f.advance(5000);restarted.tick('WALKING',3);
+  reopenedViewer.readPeer(pair);assert.equal(reopenedViewer.map()[0].slot,3);
+});
+test('pipeline: stale and expiry thresholds, disconnected map clears and duplicate cannot return',t=>{
+  const f=fixture(t),a=f.make(A),b=f.make(B);
+  const pair=a.invite(B).pair;b.accept(pair);a.start(pair);
+  f.advance(5000);a.tick('STILL',1);b.readPeer(pair);
+  f.advance(90000);assert.equal(b.map()[0].stale,true);assert.equal(b.map()[0].canFollow,false);
+  b.disconnect();assert.deepEqual(b.map(),[]);b.reconnect();assert.equal(b.readPeer(pair),null);
+  assert.deepEqual(b.map(),[]);
+  f.advance(30000);assert.equal(f.op(B,'read',{pair}).report,null);assert.deepEqual(a.map(),[]);
+});
+
+test('pipeline: persisted offline unpair takes priority after phone reopen',t=>{
+  const f=fixture(t),a=f.make(A),b=f.make(B);
+  const pair=a.invite(B).pair;b.accept(pair);a.start(pair);b.start(pair);
+  f.advance(5000);a.tick('WALKING',1);b.tick('WALKING',2);
+  a.disconnect();assert.equal(a.unpair(pair),false);a.close();
+  const reopened=f.make(A);
+  assert.equal(reopened.pendingRevocation,true);
+  assert.equal(reopened.tick('DRIVING',3),null);
+  assert.equal(reopened.reconnect(),true);
+  assert.equal(reopened.pendingRevocation,false);
+  denied(()=>b.readPeer(pair));
+  assert.deepEqual(b.map(),[]);
+  denied(()=>f.op(A,'read',{pair}));
+});
+
+test('pipeline: expired queued report is discarded and never retried',t=>{
+  const f=fixture(t);let fail=false;
+  const a=f.make(A,1,r=>{if(fail&&r.operation==='publish'){fail=false;throw Error('simulated offline');}return f.call(A,r);});
+  const b=f.make(B),pair=a.invite(B).pair;b.accept(pair);a.start(pair);
+  f.advance(5000);fail=true;assert.throws(()=>a.tick('WALKING',1));
+  assert.equal(a.pendingReport,true);
+  f.advance(120000);
+  a.reconnect();
+  assert.equal(a.pendingReport,false);
+  assert.equal(a.pendingRevocation,false);
+  assert.equal(a.retry(),null);
+  assert.equal(f.counts.get('publish')??0,0);
+  assert.equal(f.op(B,'read',{pair}).report,null);
+});

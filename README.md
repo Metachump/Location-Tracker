@@ -21,6 +21,8 @@ The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md
 
 The six initial 8C security-transition evidence increments have merged. The [connected-alpha integration blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) proposes the next increments, 8C.7–8C.11. Device-specific backend enforcement, durable integration, physical acceptance and explicit deployment approval remain open.
 
+The [integrated synthetic sharing increment](docs/INTEGRATED_SYNTHETIC_SHARING.md) adds a durable signed gateway lifecycle, host-side source-to-map prototype and a separate two-emulator Android smoke exercise. New-path Android recovery, physical acceptance, privacy and deployment remain open.
+
 Do not confuse the simulator, preview or emulator lab with a working location-sharing app.
 
 ## Modules

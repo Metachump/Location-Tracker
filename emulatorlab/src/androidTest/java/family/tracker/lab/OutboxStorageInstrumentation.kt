@@ -23,6 +23,10 @@ class OutboxStorageInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val phase = args.getString("phase").orEmpty()
+        if (phase == "connected-gateway") {
+            connectedGatewayTrial(args)
+            return
+        }
         if (phase == "paired-family") {
             pairedFamilyTrial(args.getString("role").orEmpty())
             return

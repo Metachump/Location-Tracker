@@ -2,6 +2,8 @@
 
 **Implementation evidence, not production acceptance.** This increment implements a local, synchronous, in-process authorization boundary in `firebase/gateway/device-gateway.mjs`. No HTTP listener, Android integration, Firebase Admin SDK, real identity provider, cloud service or location data. The existing offline app, debug emulator lab and rules remain unchanged.
 
+Implementation update: [8C.9–8C.10](INTEGRATED_SYNTHETIC_SHARING.md) extends the gateway with optional durable state and signed pairing/publication operations. The original 8C.8 description below remains historical evidence for its scope and tests.
+
 ## Boundary and operation contract
 
 `SyntheticDeviceGateway` is constructed by trusted service code with exactly two synthetic account names and a server-side credential verifier. The verifier must independently validate opaque credentials and supply authenticated claims, including account, audience, authentication time, issue time and expiry, on the same elapsed clock. The test fixture issues random opaque tokens and holds claims privately. It is not a production account verifier, an enrollment endpoint, or a source of real tokens. Never expose the constructor/verifier to an untrusted client. A real service must verify the identity provider's credentials, map trusted time to a bounded local elapsed deadline, and implement revocation and persistent storage.
