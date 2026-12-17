@@ -26,7 +26,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
     private val foreground = AtomicBoolean(false)
     private val consent = AtomicBoolean(false)
     private val epoch = AtomicLong(0)
+    private val gated = mutableListOf<Button>()
     private var busy = false
+        set(value) { field = value; gated.forEach { it.isEnabled = !value } }
     private var destroyed = false
     private var coordinator: InteractiveSharing? = null // worker only
     private var connected = false // UI only
@@ -72,12 +74,12 @@ class InteractiveGatewayActivity : ComponentActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         }
-        button("Enroll new synthetic device") { connect(true) }
-        button("Reconnect enrolled device") { connect(false) }
+        button("Enroll new synthetic device", gatedCommand = true) { connect(true) }
+        button("Reconnect enrolled device", gatedCommand = true) { connect(false) }
         summary = label("Not connected")
-        button("Invite partner") { submit { it.invite() } }
-        button("Accept partner invitation") { submit { it.accept() } }
-        button("Start fictional sharing") {
+        button("Invite partner", gatedCommand = true) { submit { it.invite() } }
+        button("Accept partner invitation", gatedCommand = true) { submit { it.accept() } }
+        button("Start fictional sharing", gatedCommand = true) {
             if (busy || !connected || sharing.value) return@button
             consent.set(true)
             submit { c -> c.start { foreground.get() && consent.get() } }
@@ -110,8 +112,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         root.addView(this)
     }
-    private fun button(title: String, click: () -> Unit) = Button(this).apply {
+    private fun button(title: String, gatedCommand: Boolean = false, click: () -> Unit) = Button(this).apply {
         text = title; setOnClickListener { click() }; root.addView(this)
+        if (gatedCommand) gated.add(this)
     }
 
     private fun connect(enroll: Boolean) {
@@ -128,7 +131,10 @@ class InteractiveGatewayActivity : ComponentActivity() {
         busy = true
         val revision = epoch.get()
         worker.execute {
-            val result = runCatching { InteractiveSharing(applicationContext, id, name, token, enroll) }
+            val result = runCatching {
+                check(foreground.get() && epoch.get() == revision)
+                InteractiveSharing(applicationContext, id, name, token, enroll)
+            }
             val c = result.getOrNull()
             coordinator = c
             main.post {
@@ -149,7 +155,9 @@ class InteractiveGatewayActivity : ComponentActivity() {
         val revision = epoch.get()
         worker.execute {
             val c = coordinator
-            val success = runCatching { checkNotNull(c); action(c) }.isSuccess
+            val success = runCatching {
+                if (foreground.get() && epoch.get() == revision) action(checkNotNull(c))
+            }.isSuccess
             if (!success) {
                 consent.set(false)
                 runCatching { c?.failed() }
