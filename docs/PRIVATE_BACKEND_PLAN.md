@@ -96,6 +96,22 @@ Local Stop and remote revocation are distinct. The receipt journal atomically di
 The new tests are core and emulator-rule checks, not a new physical or radio-interruption run. Production must stop actual GPS collection immediately, serialize dispatch with Stop, persist group-level unpair intent, prioritize remote revocation on reconnect, and distinguish pending from confirmed. The existing receipt trial requires an explicit retry of pending revocation; automatic revocation-first recovery across both streams is not implemented or established by these tests. No remote deletion guarantee is inferred from denied reads; retention and deletion are separate requirements.
 
 
+
+### Replace phone evidence and deployment blocker
+
+The current emulator rules authenticate a Firebase account UID, not an individual phone. A fresh sign-in with the same account can use the same pairing and publisher paths as the old sign-in. Revoking a pairing blocks both sign-ins on that pairing but does not prevent the old phone using a new pairing for the same UID. The new account-only baseline regression intentionally demonstrates this limitation; it is **not** evidence of device-level isolation. A separate test confirms that a different account cannot inherit an invitation.
+
+An offline `DeviceReplacementPolicy` models one current device per account, a monotonic authorization generation, compare-and-set replacement, and fresh, single-use consent bound to a confirmed pairing. Four deterministic checks cover fresh reauthentication, competing replacements, invalidation of queued publication and pending consent, and restored older generations. It accepts already-verified device identity and pairing as inputs; it does not implement authentication, a trusted registry, token issuance, cryptographic proof, persistence or transport.
+
+Proposed design for review (not approved):
+- A trusted service enrolls one device per account after recent reauthentication and an explicit replacement action; use a device-held non-exportable key and a server challenge to prove possession, not a client-supplied installation identifier. Decide recovery and whether partner confirmation is necessary before activating a replacement.
+- The service atomically rotates the authorized device generation, disables the old sharing session, and invalidates old device credentials and pending invitations. The old generation must be rejected on every read, publication, challenge, and retry, even with an unexpired account token. Do not trust a generation asserted in an ordinary client request; verify a device-bound credential or proof, and protect every data path against bypass. Account-wide custom claims or token refresh/revocation alone are not device proof.
+- Bind new pairing or reauthorization and explicit publisher consent to the current device generation. Never resume from restored consent, a queue, a cached marker, or an old invitation. Use app-private no-backup storage for sensitive state, and verify Android backup/restore, key loss, reinstall and lost-phone recovery.
+- Keep old and new devices off until the replacement is confirmed. Remote cleanup and invalidation need atomic or fail-closed semantics; already-disclosed data cannot be recalled. Test simultaneous replacement, offline old-device retries, stale credentials, cached authorization, in-flight transactions, partner access, expiry and denial of all direct backend bypasses.
+
+Device-specific server enforcement, credential design, recovery approval, real Android key/storage integration and physical tests remain outstanding. The six-transition synthetic evidence sequence can be reviewed after CI, but the Replace phone production acceptance gate must remain open. No rule or existing app runtime changes, real account use, provider selection, deployment or billing.
+
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness
