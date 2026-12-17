@@ -52,7 +52,7 @@ export function applySharing(state,account,r,now,check,randomId) {
   const active=pair?.status==='active'&&current();
   const view=()=>({revision:state.revision,pair:pair&&index>=0?{
     id:pair.id,status:pair.status==='pending'&&!pending?'expired':pair.status,
-    encrypted:pair.encrypted===true,inviter:pair.members[0].account,session:pair.sessions[index].session,
+    ...(pair.encrypted?{encrypted:true}:{}),inviter:pair.members[0].account,session:pair.sessions[index].session,
     enabled:!!active&&pair.sessions[index].enabled&&now<pair.sessions[index].leaseUntil,
     sequence:pair.sessions[index].sequence
   }:null});
