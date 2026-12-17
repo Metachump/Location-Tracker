@@ -6,6 +6,7 @@ assert.equal(config.name,'family-tracker-synthetic-trial');
 assert.equal(config.main,'hosted-synthetic-worker.mjs');
 assert.equal(config.workers_dev,false);
 assert.equal(config.preview_urls,false);
+assert.deepEqual(config.observability,{enabled:false});
 assert.ok(!('routes'in config)&&!('route'in config)&&!('account_id'in config)&&!('env'in config)&&!('triggers'in config)&&!('previews'in config));
 assert.deepEqual(config.vars,{HOSTED_SYNTHETIC_ENABLED:'0'});
 assert.deepEqual(config.durable_objects.bindings,[{name:'TRIAL_FAMILY',class_name:'HostedFamilyObject'}]);
