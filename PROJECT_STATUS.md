@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Reviewed lock and closed deployment preparation (8C.11D.2C.2B)
+
+PR #71 merged at b39acf8; all six workflows passed on e6e6679. Cloudflare run 50159944225 passed 20 existing plus three bundled runtime tests, both local bundles and disabled preflight. Retrieved artifact 17166367154, verified ZIP digest and exact lock SHA-256 371d1b174382f099dfc8fa2cedeb650a78a2337cc321daa693b072611ece3298; reviewed registry URLs, integrity fields, direct pins and install-script metadata. CI now uses this exact lock (temporary cross-run artifact retrieval if absent), no fresh resolution. Commit extracted lock to cloudflare/package-lock.json before merge; direct local-file upload through connector unavailable. Artifact expires Dec 24.
+
+Added closed-only manual deployment workflow with original repository/main/event restriction, exact SHA approval, committed lock verification, Free-plan attestation, exact disabled configuration, tests and local builds before token exposure. No public routes, activation or actual provider calls. Local Node guard smoke passed on matching blobs a3a5670/a0e909e1; two new tests, expected Cloudflare 25, offline 72, emulator 95. Full CI pending. GitHub environment controls and actual provider plan/account require user verification; no paid plan approval. Do not dispatch or configure token/approval until separate authorization. See [closed deployment readiness](docs/CLOSED_DEPLOYMENT_READINESS.md). Google identity, trial activation, provider retention/quota/recovery and connected APK remain outstanding. No real GPS, billing or deployment.
+
 ## PR #71 runtime correction
 
 PR #71 CI correction: run 50159006588 / job 154676533438 passed all 20 prior Cloudflare tests, disabled preflight and both Wrangler dry-run builds. Two new workerd tests failed at inviter self-accept (expected 403, actual 503). The hosted Worker allowed a DENIED exception to escape blockConcurrencyWhile; Cloudflare documents that a rejecting callback resets the Durable Object. Catch expected denials inside the callback and return 403; unexpected faults still fail closed with 503. Pairing tests now require denied proof consumption, preservation of another device's outstanding proof and credentials, and unchanged pair/consent. Corrected CI pending; no deployment.
