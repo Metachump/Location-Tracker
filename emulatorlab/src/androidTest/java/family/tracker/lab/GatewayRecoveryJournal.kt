@@ -1,0 +1,52 @@
+package family.tracker.lab
+
+import android.util.AtomicFile
+import java.io.File
+import java.util.UUID
+import org.json.JSONObject
+
+/** Synthetic-only retirement fence. Saved before Start, never interpreted as consent. */
+internal data class GatewayRetirementScope(
+    val pair: String, val generation: Long, val session: Long, val local: UUID
+) {
+    init {
+        require(UUID.fromString(pair).toString() == pair)
+        require(generation > 0 && session > 0)
+    }
+}
+
+internal class GatewayRecoveryJournal(file: File) {
+    private val atomic = AtomicFile(file)
+
+    fun read(): GatewayRetirementScope? {
+        if (!atomic.exists()) return null
+        val raw = atomic.readFully()
+        check(raw.size in 1..1024)
+        val data = JSONObject(raw.toString(Charsets.UTF_8))
+        check(data.length() == 4)
+        return GatewayRetirementScope(data.getString("pair"), data.getLong("generation"),
+            data.getLong("session"), UUID.fromString(data.getString("local")))
+    }
+
+    fun record(scope: GatewayRetirementScope) {
+        check(read() == null)
+        val stream = atomic.startWrite()
+        try {
+            stream.write(JSONObject().put("pair", scope.pair).put("generation", scope.generation)
+                .put("session", scope.session).put("local", scope.local.toString())
+                .toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(stream)
+        } catch (failure: Throwable) {
+            atomic.failWrite(stream)
+            throw failure
+        }
+        check(read() == scope)
+    }
+
+    /** Caller must have a matching, confirmed server Stop and retired local outbox. */
+    fun clearConfirmed(scope: GatewayRetirementScope) {
+        check(read() == scope)
+        atomic.delete()
+        check(read() == null)
+    }
+}
