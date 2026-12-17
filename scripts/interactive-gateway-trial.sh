@@ -78,5 +78,9 @@ await_both interactive-stopped || report_failure
 release_both interactive-unpair-go
 for pid in "${workers[@]}"; do wait "$pid" || report_failure; done
 workers=()
+kill "$server"
+wait "$server"
+server=
+node -e 'const m=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));if(m.requests<1||m.successfulExecutions<1)process.exit(1);console.log("encrypted_gateway_metrics="+JSON.stringify(m))' "$work/metrics.json"
 echo "interactive_gateway=PASS both Android emulators"
 echo "encrypted_gateway=PASS both Android emulators"
