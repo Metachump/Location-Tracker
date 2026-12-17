@@ -1,5 +1,9 @@
 # Changelog
 
+## Android recovery and private alpha readiness (8C.11A)
+
+- Extended the paired signed gateway trial with AndroidKeyStore device keys, durable pre-Start retirement scope, injected transport failure, local Stop and queue discard, forced process interruption and confirmed recovery. Added aggregate gateway usage counters and private alpha readiness gates. No real-data or cloud activation.
+
 ## Integrated synthetic sharing (8C.9–8C.10)
 
 - Added durable device/pair/session state, signed capture and idempotent publication, peer reads, Stop/unpair, revocation-first host coordinator, adaptive fictional inputs and map projection. Added 14 offline integrated tests and a two-emulator signed gateway smoke exercise through the existing Android map and outbox. No real-data or cloud activation.
