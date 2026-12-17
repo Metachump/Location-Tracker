@@ -17,7 +17,7 @@ for serial in emulator-5554 emulator-5556; do
   adb -s "$serial" shell am force-stop "$pkg"
   adb -s "$serial" shell cmd location set-location-enabled false
   test "$(adb -s "$serial" shell cmd location is-location-enabled | tr -d '\r')" = false
-  adb -s "$serial" shell run-as "$pkg" rm -f cache/interactive-enrolled cache/interactive-pair-go cache/interactive-paired cache/interactive-start-go cache/interactive-mapped cache/interactive-stop-go cache/interactive-stopped cache/interactive-unpair-go
+  adb -s "$serial" shell run-as "$pkg" rm -f cache/interactive-enrolled cache/interactive-pair-go cache/interactive-paired cache/interactive-start-go cache/interactive-mapped cache/interactive-stop-go cache/interactive-stopped cache/interactive-unpair-go cache/interactive-fingerprint cache/interactive-partner-fingerprint cache/interactive-verify-go cache/interactive-verified cache/interactive-share-go
 done
 node firebase/gateway/ci-bridge.mjs "$work" >"$work/server.log" 2>&1 &
 server=$!
@@ -60,10 +60,23 @@ await_both interactive-enrolled || report_failure
 release_both interactive-pair-go
 await_both interactive-paired || report_failure
 release_both interactive-start-go
+await_both interactive-fingerprint || report_failure
+alice_fp=$(adb -s emulator-5554 shell run-as "$pkg" cat cache/interactive-fingerprint | tr -d '\r')
+bob_fp=$(adb -s emulator-5556 shell run-as "$pkg" cat cache/interactive-fingerprint | tr -d '\r')
+[[ "$alice_fp" =~ ^[a-f0-9]{64}$ && "$bob_fp" =~ ^[a-f0-9]{64}$ && "$alice_fp" == "$bob_fp" ]] || report_failure
+adb -s emulator-5554 shell run-as "$pkg" sh -c "'printf %s $bob_fp > cache/interactive-partner-fingerprint'"
+adb -s emulator-5556 shell run-as "$pkg" sh -c "'printf %s $alice_fp > cache/interactive-partner-fingerprint'"
+release_both interactive-verify-go
+await_both interactive-verified || report_failure
+release_both interactive-share-go
 await_both interactive-mapped || report_failure
+# The server has only fictional ciphertext and public scope, not slot or motion fields.
+node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const state=JSON.parse(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).payload); assert.equal(state.pair.encrypted,true); for(const session of state.pair.sessions){const r=session.report; assert.ok(r && r.ciphertext && r.nonce && r.tag); assert.ok(!("slot" in r)&&!("motion" in r));}' "$work/gateway"
+echo "encrypted_gateway=PASS opaque current reports"
 release_both interactive-stop-go
 await_both interactive-stopped || report_failure
 release_both interactive-unpair-go
 for pid in "${workers[@]}"; do wait "$pid" || report_failure; done
 workers=()
 echo "interactive_gateway=PASS both Android emulators"
+echo "encrypted_gateway=PASS both Android emulators"

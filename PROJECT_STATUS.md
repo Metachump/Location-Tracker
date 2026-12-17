@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Android encrypted synthetic sharing (8C.11C.2)
+
+PR #65 merged at 9fb0164; all five workflows passed on corrected head 99567e8. Upgraded the interactive emulator mode to encrypted-only pair creation and acceptance, separate ephemeral X25519 keys, independent full-fingerprint entry and signed confirmation on both endpoints, directional HKDF-SHA256 and AES-GCM ciphertext envelopes. The AtomicFile queue holds only the exact encrypted report and public scope before dispatch. Decryption authenticates the payload before the replay fence and map checkpoint advance. Stop discards queued ciphertext and retires the remote session; a reopened process cannot restore encryption consent and requires a fresh verified pair. Older scripted plaintext fictional tests remain isolated.
+
+Verification: new on-device checks cover incorrect fingerprint, tag tamper, replay, reflection, ciphertext journal reopen and mismatched receipt; paired UI test compares independently calculated fingerprints across endpoints, checks decrypted maps and ciphertext-only server snapshot, and retains Stop/unpair. All five CI workflows required, including encrypted_gateway=PASS opaque current reports and encrypted_gateway=PASS both Android emulators. No local Android compile or instrumentation. Expected offline Node 67 and Firebase emulator 95 unchanged. See [Android encrypted sharing](docs/ANDROID_ENCRYPTED_SHARING.md).
+
+Limits: ephemeral payload keys (no persistent recovery), independent human verification still requires actual comparison, no real-data protocol review, cross-language payload vectors, encrypted-path force-stop/radio-outage tests, hardware-backed encryption key storage, production identity, hosting, retention, signing or physical acceptance. No real GPS, new permissions, deployment or billing. Next: 8C.11D readiness work, with outstanding security and physical gates tracked; no approval to activate real sharing.
+
 ## Encrypted synthetic sharing proof (8C.11C)
 
 PR #64 merged at f85618c; all five workflows passed on 372f8d8. Added host-side client-only X25519 key agreement, transcript verification, HKDF-SHA256 directional keys and AES-256-GCM fictional payload protection. The signed gateway supports an explicit immutable encrypted pair mode, signed public key offers/confirmations, opaque encrypted current reports and exact retry semantics. Both peers must confirm the same transcript before Start; plaintext publication is denied for encrypted pairs. Seven added offline tests cover ciphertext-only stored report fields, bidirectional exchange, altered envelopes and scope, replay, key substitution, lifecycle and device replacement.

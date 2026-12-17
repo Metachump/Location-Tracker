@@ -1,5 +1,9 @@
 # Changelog
 
+## Android encrypted synthetic sharing (8C.11C.2)
+
+- Added encrypted-only interactive pairing, independent fingerprint confirmation, native ephemeral X25519 and authenticated encryption, exact ciphertext journal, authenticated map projection, on-device security checks and paired encrypted UI acceptance. No real-data activation.
+
 ## Encrypted synthetic sharing proof (8C.11C)
 
 - Corrected the encryption client's relative import after both Firebase jobs failed to load the connected suite. No changes to encryption or authorization behavior; corrected CI pending.

@@ -25,6 +25,9 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
         val run = args.getString("run").orEmpty()
         val token = args.getString("credential").orEmpty()
         check(run.matches(Regex("[a-f0-9]{32}")) && token.matches(Regex("[A-Za-z0-9_-]{43}")))
+        stage = "local encrypted client checks"
+        encryptedClientChecks(targetContext.noBackupFilesDir)
+        stage = "setup interactive screen"
         val activity = startActivitySync(Intent(targetContext, InteractiveGatewayActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as InteractiveGatewayActivity
         screen = activity
@@ -73,6 +76,26 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
         waitFor("Map: local hidden · peer hidden")
         signal("interactive-paired")
         barrier("interactive-start-go")
+        // No Start before both independently compared fingerprints are confirmed.
+        click("Start fictional sharing")
+        waitFor("Map: local hidden · peer hidden")
+        click("Offer encryption key")
+        var fingerprint = ""
+        await("local fingerprint available") { all ->
+            val value=all.firstOrNull { Regex("Fingerprint: [a-f0-9]{64}").matches(it.text) }
+            if(value!=null) fingerprint=value.text.toString().removePrefix("Fingerprint: ")
+            fingerprint.isNotEmpty()
+        }
+        File(targetContext.cacheDir,"interactive-fingerprint").writeText(fingerprint)
+        barrier("interactive-verify-go")
+        // Host transfers the OTHER endpoint's displayed fingerprint, not a gateway value.
+        val compared=File(targetContext.cacheDir,"interactive-partner-fingerprint").readText().trim()
+        check(compared==fingerprint)
+        enter("Partner fingerprint (64 hex)",compared)
+        click("Confirm partner fingerprint")
+        waitFor("Encryption: both verified")
+        signal("interactive-verified")
+        barrier("interactive-share-go")
         click("Start fictional sharing")
         await("both confirmed markers") { all ->
             all.any { Regex("Map: local point [1-4] · peer point [1-4]").matches(it.text) }

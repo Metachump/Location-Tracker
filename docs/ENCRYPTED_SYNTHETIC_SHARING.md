@@ -1,5 +1,7 @@
 # 8C.11C · Encrypted synthetic sharing proof
 
+Update: [8C.11C.2 Android encrypted sharing](ANDROID_ENCRYPTED_SHARING.md) integrates the encrypted protocol into the interactive emulator mode. The historical host-side proof below describes PR #65; production review and recovery remain open.
+
 Status: implemented host-side proof; **not production security acceptance**. PR #64 merged at f85618c, and all five workflows passed on 372f8d8. No real GPS, coordinates, account credentials, production infrastructure or billing are introduced.
 
 ## What is implemented
