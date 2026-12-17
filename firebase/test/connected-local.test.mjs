@@ -1,13 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,randomBytes,sign} from 'node:crypto';
+import {generateKeyPairSync,randomBytes,sign,createPrivateKey,createPublicKey,diffieHellman,createHash,hkdfSync,createCipheriv} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SyntheticDeviceGateway,GATEWAY_AUDIENCE} from '../gateway/device-gateway.mjs';
 import {SyntheticPhone} from '../gateway/synthetic-phone.mjs';
 import {FictionalEncryption} from '../client/fictional-encryption.mjs';
-import {fingerprint} from '../gateway/encrypted-protocol.mjs';
+import {fingerprint,transcript,aad,E2E_VERSION} from '../gateway/encrypted-protocol.mjs';
 import {readFileSync} from 'node:fs';
 
 const A='lab-alice',B='lab-bob';
@@ -416,4 +416,25 @@ test('retention: idle sweep retires expired ticket without deleting fresh peer r
   denied(()=>f.op(A,'sweepExpired',{}));
   f.op(B,'unpair',{pair:f.pair});
   assert.deepEqual(f.sweep(),{reports:0,tickets:0,sessions:0});
+});
+
+
+test('encrypted wire vector: Node encrypts RFC 7748 fictional test keys to Android fixture bytes',()=>{
+  // Public RFC 7748 example private keys, not generated or operational credentials.
+  const privateKey=hex=>createPrivateKey({key:Buffer.from('302e020100300506032b656e04220420'+hex,'hex'),type:'pkcs8',format:'der'});
+  const a=privateKey('77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a');
+  const b=privateKey('5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb');
+  const pub=k=>createPublicKey(k).export({type:'spki',format:'der'}).toString('base64url');
+  const members=[{account:A,generation:1,key:pub(a)},{account:B,generation:1,key:pub(b)}];
+  const pair='00000000-0000-0000-0000-000000000001',capture='00000000-0000-0000-0000-000000000002';
+  const keyId=fingerprint(pair,members);
+  assert.equal(keyId,'e72d500fe9d9dfbf8852ce232052a1ec1ad3d5f98e9711c30e9515c82e750c87');
+  const shared=diffieHellman({privateKey:a,publicKey:createPublicKey(b)});
+  const key=hkdfSync('sha256',shared,createHash('sha256').update(transcript(pair,members)).digest(),
+    Buffer.from(JSON.stringify([E2E_VERSION,'sender',A])),32);
+  const nonce=Buffer.from('AAECAwQFBgcICQoL','base64url');
+  const cipher=createCipheriv('aes-256-gcm',key,nonce);
+  cipher.setAAD(aad({pair,sender:A,deviceGeneration:1,session:1,sequence:1,capture,keyId}));
+  assert.equal(Buffer.concat([cipher.update(Buffer.from([2,2])),cipher.final()]).toString('base64url'),'qI0');
+  assert.equal(cipher.getAuthTag().toString('base64url'),'zGsngu9VHsU5FUSWrHB0aQ');
 });
