@@ -25,6 +25,9 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
         val run = args.getString("run").orEmpty()
         val token = args.getString("credential").orEmpty()
         check(run.matches(Regex("[a-f0-9]{32}")) && token.matches(Regex("[A-Za-z0-9_-]{43}")))
+        stage = "local encrypted client checks"
+        encryptedClientChecks(targetContext.noBackupFilesDir)
+        stage = "setup interactive screen"
         val activity = startActivitySync(Intent(targetContext, InteractiveGatewayActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as InteractiveGatewayActivity
         screen = activity
