@@ -141,3 +141,27 @@ test('publish: map sequence gaps and stale prepared writes cannot cross pause an
   assert.equal(fresh.fields.seq.integerValue,'5');
   assert.equal(fresh.fields.slot.integerValue,'3');
 });
+
+test('connectivity: expired map report cannot be renewed by replay after recovery',async()=>{
+  const id=await active();
+  // Emulator-admin fixture represents a report whose original server lease has already expired.
+  const expired=shareWrite(id,a.uid,true,2,1);
+  delete expired.updateTransforms;
+  expired.update.fields.updatedAt={timestampValue:'2020-01-01T00:00:00Z'};
+  await commit({token:'owner'},[expired]);
+  const before=await getShare(a,id,a.uid);
+  await denied(getShare(b,id,a.uid));
+  await denied(commit(a,[shareWrite(id,a.uid,true,2,1,before.updateTime)]));
+  await denied(writeShare(a,id,true,2,before));
+  assert.equal((await getShare(a,id,a.uid)).updateTime,before.updateTime);
+  await writeShare(a,id,true,-1,before);
+  const enabled=await getShare(a,id,a.uid);
+  assert.equal(enabled.fields.seq.integerValue,'3');
+  await denied(getShare(b,id,a.uid));
+  await denied(commit(a,[shareWrite(id,a.uid,true,2,1,enabled.updateTime)]));
+  await writeShare(a,id,true,3,enabled);
+  const current=await getShare(b,id,a.uid);
+  assert.equal(current.fields.seq.integerValue,'4');
+  assert.equal(current.fields.slot.integerValue,'3');
+  assert.notDeepEqual(current.fields.updatedAt,before.fields.updatedAt);
+});
