@@ -42,7 +42,11 @@ export class HostedFamilyObject {
         !operations.has(body.request?.operation)||!token(request)))return denied();
     if(!admitted(this.#config,request,this.#clock()))return denied();
     try{
-      const kind=login?'login':['stop','unpair'].includes(body.request.operation)?'retire':'normal';
+      // Do not let a caller with only the supplemental trial key exhaust the
+      // retirement reserve. Invalid/expired grants may consume normal capacity.
+      const retirement=!login&&['stop','unpair'].includes(body.request.operation);
+      const grant=retirement?this.#identity.claims(token(request)):null;
+      const kind=login?'login':retirement&&grant?.purpose==='renew'?'retire':'normal';
       if(!this.#budget.take(kind,this.#clock()))return reply(429,{error:'trial limit'});
       if(login){
         // Network JWKS resolution is NOT inside blockConcurrencyWhile.
