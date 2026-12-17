@@ -11,7 +11,7 @@ import family.tracker.core.LabReading
 class GatewayMapTrialActivity : ComponentActivity() {
     private val rows = mutableStateOf(emptyList<LabReading>())
     private val sharing = mutableStateOf(false)
-    internal var stopped = false
+    @Volatile internal var stopped = false
         private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
