@@ -1,5 +1,9 @@
 # Changelog
 
+## Hosted synthetic runtime readiness (8C.11D.2C.2A)
+
+- Added pinned Wrangler local dry-run bundles, separate workerd fixture and three runtime checks; disabled observability, restricted retirement reserve, and CI lockfile review artifact. Recorded confirmed workers.dev subdomain and staged account setup. No deployment or live identities.
+
 ## Google verifier and hosted synthetic preflight (8C.11D.2C.1)
 
 - Added JOSE-based Google identity adapter, shared async credential fencing, separately gated fictional hosted candidate, immutable subject scope, persistent trial budgets and disabled manual preflight. No cloud deployment, real identity setup or paid billing.
