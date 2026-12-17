@@ -1,4 +1,10 @@
-# Project status — 2026-12-16
+# Project status — 2026-12-17
+
+## Publish transition evidence (8C)
+
+PR #55 (Start evidence) merged at 33c3e81. Added five synthetic emulator tests covering competing map writes from the same version, sequence gaps and stale writes across pause/re-enable, atomic rollback of receipt/challenge batches, old receipt sequences with fresh versions, and stale answers across replacement pairings and sessions. The plan maps Publish requirements to new and existing evidence, including the offline journal and Android process-stop exercises.
+
+Verification: new tests are awaiting GitHub Actions; no local Firebase or Android execution was performed for this change. The previously merged Start PR had all five workflows pass. No rules, permissions, Android runtime, cadence, provider or billing changes. The legacy map and receipt outbox remain separate; the production publisher must integrate durable state, capture age and explicit session generations. Pixel field results remain pending. Next: review CI and proceed to Lose connectivity evidence once green.
 
 ## Start transition evidence (8C)
 

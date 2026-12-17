@@ -1,5 +1,9 @@
 # Changelog
 
+## Publish transition evidence
+
+- Added five synthetic emulator tests for concurrent writes, sequence gaps and stale map writes, atomic receipt/challenge rollback and retry, reordered receipts, and old sessions across replacement pairings. Documented existing durable outbox evidence and remaining production publisher integration gaps. No rules changes.
+
 ## Start transition evidence
 
 - Added five emulator rules tests: no enable or read before acceptance for either member, per-publisher opt-in, no peer control of another publisher's session, a fresh off state after re-pairing, and independence across two pairings of one account. Mapped every Start requirement in the private backend plan to its tests. No rules changes.
