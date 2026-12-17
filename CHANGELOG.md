@@ -1,5 +1,9 @@
 # Changelog
 
+## Encrypted synthetic sharing proof (8C.11C)
+
+- Added separate client encryption keys, independently compared transcript fingerprint, directional HKDF keys and authenticated fictional ciphertext. Added encrypted-only signed pairing and publication path and seven host tests; Android lab remains unchanged. No real-data activation.
+
 ## Interactive connected synthetic mode (8C.11B)
 
 - Added an interactive emulator-only signed gateway screen with synthetic enrollment, pairing, independent Start/Stop, adaptive fictional reporting, map age, revocation reconciliation and online unpair. Added paired UI smoke coverage. No real-data or cloud activation.
