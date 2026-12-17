@@ -18,7 +18,7 @@ for(const role of ['alice','bob']){
 }
 const gateway=new SyntheticDeviceGateway({accounts:['lab-alice','lab-bob'],
   verifyCredential:c=>credentials.get(c),clock,stateFile:join(directory,'gateway')});
-const metrics={requests:0,requestBodyBytes:0,responseBodyBytes:0,successfulExecutions:0,unavailable:0,maxHandlerMs:0};
+const metrics={purgedReports:0,purgedTickets:0,requests:0,requestBodyBytes:0,responseBodyBytes:0,successfulExecutions:0,unavailable:0,maxHandlerMs:0};
 const server=createServer({requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
   const started=clock();metrics.requests++;
   const reply=(status,value)=>{
@@ -47,5 +47,10 @@ const server=createServer({requestTimeout:10000,headersTimeout:5000},async(req,r
 });
 server.maxConnections=8;
 server.listen(8787,'127.0.0.1',()=>writeFileSync(join(directory,'ready'),'ready',{flag:'wx'}));
-function stop(){server.close(()=>{gateway.close();writeFileSync(join(directory,'metrics.json'),JSON.stringify(metrics),{mode:0o600});process.exit(0);});server.closeAllConnections();}
+// Local disposable service only. No client-triggered cleanup endpoint.
+const sweep=setInterval(()=>{
+  try { const result=gateway.sweepExpired();metrics.purgedReports+=result.reports;metrics.purgedTickets+=result.tickets; }
+  catch { clearInterval(sweep);server.closeAllConnections();server.close(()=>{gateway.close();process.exit(1);}); }
+},30_000);
+function stop(){clearInterval(sweep);server.close(()=>{gateway.close();writeFileSync(join(directory,'metrics.json'),JSON.stringify(metrics),{mode:0o600});process.exit(0);});server.closeAllConnections();}
 process.on('SIGTERM',stop);process.on('SIGINT',stop);
