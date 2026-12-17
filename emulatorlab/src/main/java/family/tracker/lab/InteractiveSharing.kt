@@ -165,7 +165,7 @@ internal class InteractiveSharing(
         active = false
         schedule = null
         map.clear()
-        val s = scope ?: return
+        scope ?: return
         outbox.discard()
         message = "Sharing off · Remote Stop pending"
     }
@@ -216,6 +216,7 @@ internal class InteractiveSharing(
         refresh()
         check(pair()?.optString("status") in listOf("revoked", "expired"))
         scope?.let { clearRetired(it) }
+        retireKeys()
         map.clear()
         message = "Pairing retired · Sharing off"
     }
