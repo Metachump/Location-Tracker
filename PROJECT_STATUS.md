@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Encrypted synthetic sharing proof (8C.11C)
+
+PR #64 merged at f85618c; all five workflows passed on 372f8d8. Added host-side client-only X25519 key agreement, transcript verification, HKDF-SHA256 directional keys and AES-256-GCM fictional payload protection. The signed gateway supports an explicit immutable encrypted pair mode, signed public key offers/confirmations, opaque encrypted current reports and exact retry semantics. Both peers must confirm the same transcript before Start; plaintext publication is denied for encrypted pairs. Seven added offline tests cover ciphertext-only stored report fields, bidirectional exchange, altered envelopes and scope, replay, key substitution, lifecycle and device replacement.
+
+Verification: new committed tests not run locally; expected 67 offline Node and 95 Firebase emulator checks; all five CI workflows required. See [encrypted synthetic sharing proof](docs/ENCRYPTED_SYNTHETIC_SHARING.md).
+
+Limits: host-side proof, not independently reviewed production protocol. Android interactive lab still uses plaintext fictional samples; no real GPS, real credentials, new permissions, production services or billing. Independent peer-key confirmation UX, encrypted Android queue/map integration, persistent secure keys and replay fences, rotation/recovery and encrypted emulator acceptance remain open. Next: implement those encrypted Android gates before hosting/retention/private APK preparation and physical acceptance.
+
 ## Interactive connected synthetic mode (8C.11B)
 
 PR #63 merged at 1e5857e; all five workflows passed on corrected head ec9cc59. Added a non-exported, emulator-only interactive gateway screen reachable from the Synthetic Lab. Disposable credential entry, AndroidKeyStore enrollment/reconnect, invitation/acceptance, independent Start/Stop, motion cadence, foreground signed exchange, map freshness, pending Stop reconciliation and confirmed online unpair are wired to the local gateway. The worker reuses the existing outbox, replay checkpoint, scheduling and map components. A paired UI smoke script drives both screens with a fresh disposable loopback bridge.
