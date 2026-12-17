@@ -23,7 +23,8 @@ async function main(){
     const server=createServer(async(req,res)=>{
       const send=(status,body)=>{res.writeHead(status,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'"});res.end(body);};
       if(req.method!=='GET'||req.headers.host!=='127.0.0.1:8765'||!req.url?.startsWith('/'))return send(404,'Unavailable');
-      const u=new URL(req.url,origin);
+      let u;
+      try{u=new URL(req.url,origin);}catch{return send(400,'Invalid request');}
       if(u.origin!==origin)return send(404,'Unavailable');
       if(u.pathname==='/start'&&!u.search&&!started&&!used){
         started=true;res.writeHead(302,{Location:s.url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});return res.end();
