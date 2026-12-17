@@ -103,6 +103,11 @@ export class SyntheticDeviceEngine {
     if(Object.values(removed).some(Boolean)) this.#commit(next,now);
     return Object.freeze(removed);
   }
+  /** Trusted identity adapter only: return public device metadata, never client-facing. */
+  currentDevice(account) {
+    const d=this.#state.devices.find(d=>d.account===account);
+    return d?{generation:d.generation,fingerprint:d.fingerprint,changedAt:d.changedAt}:null;
+  }
   close() { this.#closed=true;this.#pending.clear();this.#store?.close(); }
 
   #now() {
@@ -120,11 +125,22 @@ export class SyntheticDeviceEngine {
       integer(claims.authAt) && integer(claims.issuedAt) && integer(claims.expiresAt) &&
       claims.authAt >= 0 && claims.authAt <= claims.issuedAt && claims.issuedAt <= now &&
       claims.expiresAt > now && claims.expiresAt - claims.issuedAt <= CREDENTIAL_TTL_MS);
+    // Legacy local fixtures have no scoped grant. If any scope is present, require all.
+    const scoped=['boundFingerprint','boundGeneration','purpose'].some(k=>Object.hasOwn(claims,k));
+    if(scoped) requireValid(typeof claims.boundFingerprint==='string'&&/^[A-Za-z0-9_-]{43}$/.test(claims.boundFingerprint)&&
+      integer(claims.boundGeneration)&&claims.boundGeneration>=0&&claims.boundGeneration<=MAX_GENERATION&&
+      ['enroll','replace','renew'].includes(claims.purpose));
     return {account:claims.account, authAt:claims.authAt, expiresAt:claims.expiresAt,
-      credentialHash:hash(credential)};
+      credentialHash:hash(credential),...(scoped?{boundFingerprint:claims.boundFingerprint,
+        boundGeneration:claims.boundGeneration,purpose:claims.purpose}:{})};
   }
   #eligible(p, r, now) {
     const current = this.#state.devices.find(d=>d.account===p.account);
+    if(p.purpose) {
+      requireValid(p.boundGeneration===r.generation&&
+        (p.purpose==='renew'?!r.rotation:r.op===p.purpose)&&
+        p.boundFingerprint===(r.rotation?r.proposed.fingerprint:current?.fingerprint));
+    }
     if (r.rotation) {
       requireValid(now - p.authAt < REAUTH_TTL_MS && !this.#state.usedKeys.includes(r.proposed.fingerprint));
       if (r.op === 'enroll') requireValid(!current);
