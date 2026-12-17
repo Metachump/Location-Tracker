@@ -2,6 +2,7 @@
 
 ## Encrypted synthetic sharing proof (8C.11C)
 
+- Corrected the encryption client's relative import after both Firebase jobs failed to load the connected suite. No changes to encryption or authorization behavior; corrected CI pending.
 - Added separate client encryption keys, independently compared transcript fingerprint, directional HKDF keys and authenticated fictional ciphertext. Added encrypted-only signed pairing and publication path and seven host tests; Android lab remains unchanged. No real-data activation.
 
 ## Interactive connected synthetic mode (8C.11B)

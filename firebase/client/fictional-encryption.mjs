@@ -1,6 +1,6 @@
 // Client-side synthetic crypto only. Never import this module into the gateway.
 import {createCipheriv,createDecipheriv,createHash,diffieHellman,generateKeyPairSync,hkdfSync,randomBytes,timingSafeEqual} from 'node:crypto';
-import {aad,decode,E2E_VERSION,fingerprint,MOTIONS,publicKey,transcript,validateEnvelope} from './encrypted-protocol.mjs';
+import {aad,decode,E2E_VERSION,fingerprint,MOTIONS,publicKey,transcript,validateEnvelope} from '../gateway/encrypted-protocol.mjs';
 export class FictionalEncryption {
   #key=generateKeyPairSync('x25519'); #account; #generation; #pair; #peer; #id; #send; #receive;
   #lastSent=null; #lastReceived=null; #closed=false;

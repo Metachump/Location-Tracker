@@ -6,6 +6,8 @@ PR #64 merged at f85618c; all five workflows passed on 372f8d8. Added host-side 
 
 Verification: new committed tests not run locally; expected 67 offline Node and 95 Firebase emulator checks; all five CI workflows required. See [encrypted synthetic sharing proof](docs/ENCRYPTED_SYNTHETIC_SHARING.md).
 
+CI correction: both Firebase security jobs on b410f82 failed to load connected-local.test.mjs with ERR_MODULE_NOT_FOUND. Corrected the client import to ../gateway/encrypted-protocol.mjs. The 46 previously loaded tests passed; the 21 connected tests were not executed. Corrected CI pending; no local execution of the committed suite.
+
 Limits: host-side proof, not independently reviewed production protocol. Android interactive lab still uses plaintext fictional samples; no real GPS, real credentials, new permissions, production services or billing. Independent peer-key confirmation UX, encrypted Android queue/map integration, persistent secure keys and replay fences, rotation/recovery and encrypted emulator acceptance remain open. Next: implement those encrypted Android gates before hosting/retention/private APK preparation and physical acceptance.
 
 ## Interactive connected synthetic mode (8C.11B)
