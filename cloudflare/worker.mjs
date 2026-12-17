@@ -14,6 +14,7 @@ const denied=()=>reply(403,{error:'denied'});
 const unavailable=()=>reply(503,{error:'unavailable'});
 function identityMode(env){return env.LOCAL_SYNTHETIC_ONLY==='1'&&env.LOCAL_IDENTITY_MODE==='mock-oidc'&&typeof env.MOCK_JWKS==='string'&&env.MOCK_JWKS.length<=8192;}
 function config(env){
+  if(env.LOCAL_IDENTITY_MODE!==undefined)return null; // never fall back after mock identity misconfiguration
   const tokens=[env.LAB_ALICE_TOKEN,env.LAB_BOB_TOKEN],issued=Number(env.LAB_ISSUED_AT);
   if(env.LOCAL_SYNTHETIC_ONLY!=='1'||!tokens.every(t=>typeof t==='string'&&tokenPattern.test(t))||
       tokens[0]===tokens[1]||!Number.isSafeInteger(issued)||issued<=0)return null;
