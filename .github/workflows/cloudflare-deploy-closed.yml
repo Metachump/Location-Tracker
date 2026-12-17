@@ -1,0 +1,58 @@
+name: Cloudflare deploy CLOSED synthetic Worker (manual only)
+"on":
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact reviewed main commit SHA
+        required: true
+        type: string
+      confirmation:
+        description: Type DEPLOY CLOSED SYNTHETIC WORKER after separate authorization
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-closed-synthetic-deployment
+  cancel-in-progress: false
+jobs:
+  deploy-closed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cloudflare-synthetic-trial
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      REQUESTED_SHA: ${{ inputs.reviewed_sha }}
+      APPROVED_SHA: ${{ vars.CLOUDFLARE_CLOSED_DEPLOY_APPROVAL }}
+      DEPLOY_CONFIRMATION: ${{ inputs.confirmation }}
+      CLOUDFLARE_PLAN: ${{ vars.CLOUDFLARE_PLAN }}
+      TARGET_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify explicit approval and committed lock before install
+        run: CLOUDFLARE_ACCOUNT_ID="$TARGET_ACCOUNT_ID" node verify-closed-deployment.mjs
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run tests and closed local builds without cloud credentials
+        run: |
+          npm test
+          node preflight.mjs
+          npm run build:hosted:local
+          npm run test:hosted:runtime
+      - name: Deploy disabled Worker only after explicit manual approval
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node verify-closed-deployment.mjs
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node node_modules/wrangler/bin/wrangler.js deploy --config wrangler.hosted.example.json
