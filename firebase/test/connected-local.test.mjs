@@ -48,7 +48,7 @@ function fixture(t){
   };
   t.after(()=>{for(const p of phones)p.close();gateway.close();rmSync(dir,{recursive:true,force:true});});
   return {dir,devices,op,call,make,pair,scope,sample,counts,advance:ms=>now+=ms,now:()=>now,
-    restart:()=>{gateway.close();gateway=new SyntheticDeviceGateway(options);},options,
+    sweep:()=>gateway.sweepExpired(),restart:()=>{gateway.close();gateway=new SyntheticDeviceGateway(options);},options,
     rotate:account=>{now++;const old=devices[account],next=key();const generation=op(account,'replace',{publicKey:next.encoded},1,next).generation;
       devices[account]=next;return {old,generation};}};
 }
@@ -377,4 +377,43 @@ test('encrypted: device replacement requires new pair transcript and fresh peer 
   f.op(A,'key-confirm',{pair:fresh,keyId:id},2);f.op(B,'key-confirm',{pair:fresh,keyId:id});
   assert.equal(f.op(A,'start',{pair:fresh,session:0},2).session,1);
   f.a.close();assert.throws(()=>f.a.seal(p.scope,2,'WALKING'));
+});
+
+
+test('retention: expired encrypted body denied before sweep, removed at deadline with replay fence intact',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const s=f.scope(A,f.pair),p=f.prepare(A,f.a,s);
+  f.op(A,'publish-encrypted',p.request);
+  f.advance(119999);
+  assert.deepEqual(f.sweep(),{reports:0,tickets:0,sessions:0});
+  assert.ok(f.op(B,'read',{pair:f.pair}).report);
+  f.advance(1);
+  assert.equal(f.op(B,'read',{pair:f.pair}).report,null);
+  assert.deepEqual(f.sweep(),{reports:1,tickets:0,sessions:1});
+  const stored=JSON.parse(JSON.parse(readFileSync(f.options.stateFile,'utf8')).payload);
+  assert.equal(stored.pair.sessions[0].report,null);
+  assert.equal(stored.pair.sessions[0].sequence,1);
+  assert.equal(stored.pair.sessions[0].session,s.session);
+  denied(()=>f.op(A,'publish-encrypted',p.request));
+  assert.deepEqual(f.sweep(),{reports:0,tickets:0,sessions:0});
+  f.op(A,'stop',s);
+  const next=f.op(A,'start',{pair:f.pair,session:s.session});
+  assert.equal(next.session,s.session+1);
+  denied(()=>f.op(A,'publish-encrypted',p.request));
+});
+
+test('retention: idle sweep retires expired ticket without deleting fresh peer report',t=>{
+  const f=encryptedFixture(t);f.offer();f.confirm();
+  const a=f.scope(A,f.pair), b=f.scope(B,f.pair);
+  f.advance(5000);f.op(A,'capture',a);
+  f.advance(70000);
+  const p=f.prepare(B,f.b,b);
+  f.op(B,'publish-encrypted',p.request);
+  f.advance(40000);
+  assert.deepEqual(f.sweep(),{reports:0,tickets:1,sessions:1});
+  assert.ok(f.op(A,'read',{pair:f.pair}).report);
+  denied(()=>f.op(A,'capture',a));
+  denied(()=>f.op(A,'sweepExpired',{}));
+  f.op(B,'unpair',{pair:f.pair});
+  assert.deepEqual(f.sweep(),{reports:0,tickets:0,sessions:0});
 });
