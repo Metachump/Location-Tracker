@@ -32,7 +32,7 @@ internal class AndroidFictionalEncryption(private val account: String) : AutoClo
             init(SecretKeySpec(key, "HmacSHA256")); doFinal(bytes)
         }
     }
-    private var key = KeyPairGenerator.getInstance("XDH").generateKeyPair()
+    private var key: java.security.KeyPair? = KeyPairGenerator.getInstance("XDH").generateKeyPair()
     private var closed = false
     private var pair: String? = null
     private var peer: String? = null
@@ -44,7 +44,7 @@ internal class AndroidFictionalEncryption(private val account: String) : AutoClo
     private var lastSent = 0L to 0L
     private var lastReceived = 0L to 0L
     val publicKey: String
-        get() { check(!closed); return encode(key.public.encoded).also { decode(it, 44) } }
+        get() { check(!closed); return encode(checkNotNull(key).public.encoded).also { decode(it, 44) } }
 
     private data class Member(val account: String, val generation: Long, val key: String)
     private fun members(data: JSONArray): List<Member> {
@@ -80,7 +80,7 @@ internal class AndroidFictionalEncryption(private val account: String) : AutoClo
         val prefix = byteArrayOf(0x30,0x2a,0x30,0x05,0x06,0x03,0x2b,0x65,0x6e,0x03,0x21,0x00)
         require(der.copyOfRange(0,12).contentEquals(prefix))
         val remote = KeyFactory.getInstance("XDH").generatePublic(X509EncodedKeySpec(der))
-        val secret = KeyAgreement.getInstance("XDH").run { init(key.private); doPhase(remote,true); generateSecret() }
+        val secret = KeyAgreement.getInstance("XDH").run { init(checkNotNull(key).private); doPhase(remote,true); generateSecret() }
         try {
             require(secret.size == 32 && secret.any { it != 0.toByte() })
             val prk = hmac(hash(transcript(id, ordered)), secret)
@@ -141,6 +141,6 @@ internal class AndroidFictionalEncryption(private val account: String) : AutoClo
     override fun close() {
         closed=true; sendKey?.fill(0); receiveKey?.fill(0); sendKey=null; receiveKey=null
         // The provider key is ephemeral; dropping references is not guaranteed secure erasure.
-        keyId=null
+        key=null; keyId=null
     }
 }
