@@ -1,5 +1,7 @@
 # 8C.11C.2 — Android encrypted synthetic sharing
 
+Update: PR #66 passed all five workflows. [8C.11D.1](HOSTING_RETENTION_APK_READINESS.md) adds a Node-to-Android known-answer vector and lost-key rejection; persistent encryption recovery and actual encrypted-path crash/transport acceptance remain open.
+
 PR #65 merged at 9fb0164; all five required workflows passed on corrected head 99567e8. This increment upgrades the interactive debug emulator mode to encrypted-only fictional pairing. The older scripted plaintext lab exercises remain isolated, unchanged and fictional. No actual location schema, real accounts, GPS access, cloud deployment or billing.
 
 ## Interactive flow
