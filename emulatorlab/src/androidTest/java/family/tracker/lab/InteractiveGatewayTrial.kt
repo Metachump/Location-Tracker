@@ -65,8 +65,10 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
         signal("interactive-enrolled")
         barrier("interactive-pair-go")
         if (role == "alice") click("Invite partner")
-        waitFor("Connected · Pairing: pending")
-        if (role == "bob") click("Accept partner invitation")
+        else {
+            waitFor("Connected · Pairing: pending")
+            click("Accept partner invitation")
+        }
         waitFor("Connected · Pairing: active")
         waitFor("Map: local hidden · peer hidden")
         signal("interactive-paired")
@@ -91,8 +93,7 @@ internal fun Instrumentation.interactiveGatewayTrial(args: Bundle) {
         // Explicit unpair is deliberately separate from Stop.
         if (role == "alice") {
             await("retirement confirmed") { all -> all.any {
-                it.text.toString() == "Sharing off · Remote Stop confirmed" ||
-                it.text.toString() == "Connected · Pairing: active"
+                it.text.toString() == "Sharing off · Remote Stop confirmed"
             } }
         }
         check(!location.isLocationEnabled)
