@@ -1,5 +1,7 @@
 # 8C.11D.1 — Hosting, retention and offline APK readiness
 
+Update: Cloudflare Workers Free and SQLite Durable Objects are user-selected, with $0-only budget and manual GitHub Actions preference. [8C.11D.2A](CLOUDFLARE_LOCAL_BACKEND.md) implements local runtime tests. No provisioned service or billing.
+
 PR #66 merged at 054f18a; all five workflows passed on 94b70f5. Paired run 50137277047 job 154600086851 included both encrypted_gateway PASS markers and the earlier force-stop recovery marker. This is readiness work, not a hosting deployment or connected release.
 
 ## Remaining Android encryption evidence
