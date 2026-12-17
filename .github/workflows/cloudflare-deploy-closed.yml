@@ -17,6 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy-closed:
+    if: github.repository == 'Metachump/Location-Tracker' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: cloudflare-synthetic-trial
