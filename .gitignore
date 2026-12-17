@@ -27,3 +27,6 @@ location-exports/
 **/.mf/
 **/.dev.vars
 **/.dev.vars.*
+
+# Local-only hosted bundle and disposable configs
+cloudflare/.hosted-build/
