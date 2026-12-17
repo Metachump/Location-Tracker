@@ -1,5 +1,9 @@
 # Changelog
 
+## Interactive connected synthetic mode (8C.11B)
+
+- Added an interactive emulator-only signed gateway screen with synthetic enrollment, pairing, independent Start/Stop, adaptive fictional reporting, map age, revocation reconciliation and online unpair. Added paired UI smoke coverage. No real-data or cloud activation.
+
 ## Android recovery and private alpha readiness (8C.11A)
 
 - Corrected hidden AtomicFile.exists() SDK compile error; retain fail-closed journal handling. Corrected CI pending.
