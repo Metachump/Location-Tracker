@@ -1,5 +1,15 @@
 # Project status — 2026-12-17
 
+## Local Cloudflare backend (8C.11D.2A)
+
+PR #67 merged at d9b1e10; all five existing workflows passed on bdb0d0c. User confirmed Cloudflare Workers Free, SQLite Durable Objects, $0 only, Google authentication preference, manually triggered GitHub Actions deployment; Account ID located and subdomain not configured. Local development only: no deployment, billing or real-location authorization.
+
+Extracted shared signed gateway engine with compatible filesystem wrapper; implemented local Worker with encrypted-only fictional operations, disposable two-account credential bindings, bounded JSON HTTP boundary, single SQLite Durable Object, atomic bounded snapshot row and alarm-based expiration. Existing session/replay and revocation controls retained; restart deliberately invalidates prior pairing/consent and outstanding challenges. Seven new local Miniflare integration checks and sixth workflow Cloudflare local backend; no cloud credentials or deployment command. See [local backend architecture and setup](docs/CLOUDFLARE_LOCAL_BACKEND.md).
+
+Verification: local SQLite adapter smoke passed on Node 22.16.0 using DatabaseSync shim, exact committed adapter blob b61d2b3; not full workerd verification. Registry DNS unavailable locally; Miniflare installation and runtime suite await CI. Direct dependency pinned; transitive lockfile pending. Existing expected offline 72 and Firebase emulator 95 unchanged; require six green workflows.
+
+Limits: no production identity, token renewal, eviction-continuity recovery, deployed storage, public abuse controls, measured provider quota or physical device testing. SQLite point-in-time recovery can retain previous contents for 30 days; logical expiry is not proof of 24h physical erasure. Resolve provider privacy policy before real data. No new Android permissions, signing, real GPS, cloud provisioning or paid activation. Next 8C.11D.2B: locally tested Google identity and credential lifecycle; 8C.11D.2C controlled hosted synthetic trial only after explicit approval; 8C.11D.3 connected APK after security gates.
+
 ## Hosting, retention and offline APK readiness (8C.11D.1)
 
 PR #66 merged at 054f18a; all five workflows passed on 94b70f5. Paired run 50137277047 verified both encrypted map exchange markers. This increment completes additional 8C.11C.2 interoperability evidence by adding a shared Node/Android fictional known-answer vector based on public RFC 7748 test keys and rejection of old transcript after key loss. Added trusted host expiry sweep (30s interval in disposable bridge) preserving session/sequence fences, traffic model, aggregate encrypted-path counters and offline APK certificate/version/manifest verification in Build and test.
