@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update: [8C.11D.2C.2A hosted runtime readiness](HOSTED_RUNTIME_READINESS.md) adds local bundle/workerd checks and lockfile review artifact. Hosted deployment, actual Google login, privacy/retention and connected APK/physical acceptance remain pending.
+
 Update: [8C.11D.2C.1 hosted synthetic preflight](HOSTED_SYNTHETIC_PREFLIGHT.md) adds a closed-by-default hosted candidate, identity verifier and trial quotas. Real Google/Cloudflare account setup, bundled workerd verification, provider privacy/recovery and actual deployment are pending.
 
 Update: [8C.11D.2B local identity lifecycle](LOCAL_IDENTITY_LIFECYCLE.md) implements mock identity/device grants; real Google verification and fresh reauthentication, abuse controls and hosted synthetic trial remain outstanding.
