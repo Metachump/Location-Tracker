@@ -1,5 +1,9 @@
 # Changelog
 
+## Local Cloudflare backend (8C.11D.2A)
+
+- Extracted shared gateway engine, added local encrypted-only Worker and SQLite Durable Object with transactional snapshot and cleanup alarms, and seven local runtime tests in sixth CI workflow. User selected Free plan, no paid upgrades; no deployment, production identity or real-data activation.
+
 ## Hosting, retention and offline APK readiness (8C.11D.1)
 
 - Added Node-to-Android encryption known-answer vector and lost-key rejection, host-side expired-report/ticket cleanup with replay fences, request model and encrypted-path counters, offline APK signer/version/manifest verifier and hosting/signing readiness plan. No provider selection, real-data activation or production signing.
