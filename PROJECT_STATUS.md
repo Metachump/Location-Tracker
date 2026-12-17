@@ -1,5 +1,13 @@
 # Project status — 2026-12-17
 
+## Interactive connected synthetic mode (8C.11B)
+
+PR #63 merged at 1e5857e; all five workflows passed on corrected head ec9cc59. Added a non-exported, emulator-only interactive gateway screen reachable from the Synthetic Lab. Disposable credential entry, AndroidKeyStore enrollment/reconnect, invitation/acceptance, independent Start/Stop, motion cadence, foreground signed exchange, map freshness, pending Stop reconciliation and confirmed online unpair are wired to the local gateway. The worker reuses the existing outbox, replay checkpoint, scheduling and map components. A paired UI smoke script drives both screens with a fresh disposable loopback bridge.
+
+Verification: new Android compilation and instrumentation not executed locally (no Android SDK/Gradle toolchain). All five CI workflows required, including interactive_gateway=PASS both Android emulators. Offline Node and Firebase emulator counts remain 60 and 95 expected. See [interactive setup and acceptance](docs/INTERACTIVE_SYNTHETIC_GATEWAY.md).
+
+Limits: synthetic emulator only, no real credentials or location data. Foreground polling, separate retirement/outbox files, ambiguous Start recovery, both-role interruptions, durable independent offline unpair, production identity recovery and encryption remain open. Unconfirmed Stop never enables sharing again. No existing app permissions, production storage, rules, hosting, deployment, billing or signing changes. Next: 8C.11C encryption proof and peer-key verification, then hosting, retention, private APK preparation and physical acceptance.
+
 ## Android recovery and private alpha readiness (8C.11A)
 
 PR #62 merged at 774c04c; all five workflows passed on 3425632. Extended the paired signed-gateway exercise to use non-exportable AndroidKeyStore P-256 keys and an AtomicFile retirement scope saved before Start. The harness queues a third report on Alice, injects service-side transport failure, confirms offline local Stop and queue discard, force-stops the live process, restores transport, and reopens with the same enrolled key. Recovery must confirm unchanged remote sequence, send Stop before any capture/publication, clear the durable retirement state and verify Bob loses the peer marker. Added aggregate gateway request/JSON byte/handler counters and a [private alpha readiness gate register](docs/PRIVATE_ALPHA_READINESS.md).
