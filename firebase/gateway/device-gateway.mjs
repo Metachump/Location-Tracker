@@ -1,6 +1,7 @@
 // Local, synthetic, single-process gateway. No HTTP, Firebase credentials, GPS, or real accounts.
 import {createHash, createPublicKey, randomBytes, randomUUID, verify} from 'node:crypto';
 import {performance} from 'node:perf_hooks';
+import {purgeExpiredReports} from './retention.mjs';
 import {SyntheticSnapshot} from './snapshot.mjs';
 import {sharingFields,validateSharing,applySharing,invalidatePair} from './sharing-state.mjs';
 
@@ -93,6 +94,15 @@ export class SyntheticDeviceGateway {
     next.last=now;
     try { this.#store?.save(next); } catch(e) { this.#failed=true;throw e; }
     this.#state=next;
+  }
+  /** Trusted host maintenance only; not accepted by normalize or HTTP bridge. */
+  sweepExpired() {
+    const now=this.#now();
+    this.#purge(now);
+    const next=structuredClone(this.#state);
+    const removed=purgeExpiredReports(next,now);
+    if(Object.values(removed).some(Boolean)) this.#commit(next,now);
+    return Object.freeze(removed);
   }
   close() { this.#closed=true;this.#pending.clear();this.#store?.close(); }
 
