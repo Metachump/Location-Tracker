@@ -59,7 +59,7 @@ class InteractiveGatewayActivity : ComponentActivity() {
         }
     }
 
-    private fun safeDevice() = (Build.HARDWARE == "ranchu" ||
+    private fun safeDevice() = Build.VERSION.SDK_INT >= 33 && (Build.HARDWARE == "ranchu" ||
         Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("sdk_gphone")) &&
         !getSystemService(LocationManager::class.java).isLocationEnabled
 
@@ -70,7 +70,7 @@ class InteractiveGatewayActivity : ComponentActivity() {
         label("Connected synthetic gateway", 22f)
         label("Emulator only. Fictional locations; no GPS. Use disposable host credentials only. Keep Location off. Leaving this screen stops sharing.")
         supported = safeDevice()
-        if (!supported) { label("Unavailable: requires Android emulator with Location off."); return }
+        if (!supported) { label("Unavailable: requires Android 13+ emulator with Location off."); return }
         role = field("Role: alice or bob")
         run = field("Host run ID (32 hex)")
         credential = field("Disposable gateway credential").apply {
@@ -226,6 +226,8 @@ class InteractiveGatewayActivity : ComponentActivity() {
                 busy = false
                 if (!destroyed && foreground.get()) {
                     hide()
+                    verificationStatus.text = "Encryption: not verified"
+                    fingerprintStatus.text = "Fingerprint: unavailable"
                     summary.text = status
                 }
             }
