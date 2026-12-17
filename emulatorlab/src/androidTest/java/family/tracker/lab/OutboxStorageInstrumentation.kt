@@ -23,6 +23,10 @@ class OutboxStorageInstrumentation : Instrumentation() {
 
     override fun onStart() {
         val phase = args.getString("phase").orEmpty()
+        if (phase == "interactive-gateway") {
+            interactiveGatewayTrial(args)
+            return
+        }
         if (phase == "connected-gateway-recover") {
             connectedGatewayRecover(args)
             return
