@@ -46,6 +46,23 @@ The Start tests live in `firebase/test/sync-emulator.test.mjs`. A pairing's ID s
 
 The visible stop control is an Android responsibility. Paired family exchange covers it, including pause after a forced process stop. These rules tests do not.
 
+
+### Publish evidence in the emulator and offline trials
+
+The legacy map stream (`testShares`) and durable receipt trial (`testOutbox`, `testChallenges`) remain separate. The legacy stream uses an increasing sequence and document version within a pairing; it has no explicit per-enable session ID or sensor capture timestamp. The receipt trial uses a session UUID and capture wall time, and its terminal revocation requires a fresh pairing. Neither is the production publisher.
+
+| Requirement | Existing and new synthetic evidence |
+|---|---|
+| Serialize events and persist queued report with sequence atomically | [Durable outbox](SYNTHETIC_DURABLE_OUTBOX.md), [Android receipt trial](ANDROID_SYNTHETIC_RECEIPTS.md), four offline storage phases across forced stops |
+| Duplicate retries have one effect | Existing outbox exact retry, concurrent identical attempts, and atomic answer tests; new concurrent map write and atomic answer rollback tests verify unchanged versions and timestamps on retry |
+| Reject reordered reports | Existing skipped/replayed sequence tests; new map gap and stale prepared write test, and older receipt test using current document version |
+| Reject old generations | Start evidence, existing wrong-session and revoked-pairing tests; new pause/re-enable stale write and replacement pairing/receipt session tests |
+| Keep capture time distinct from server receipt time | Existing receipt schema and elapsed-time freshness checks; atomic rollback test verifies separate fictional capture wall time and server timestamp |
+| Atomic receipt and challenge confirmation | Existing forged nonce/standalone answer tests; new invalid-receipt and invalid-proof batch checks assert neither document changes |
+
+The new tests run in the existing emulator suites; no rule or runtime changes. CI must validate them. Do not infer production durability from these tests: the Android journal is single-process, the forced-stop tests interrupt between committed operations, and storage loss or interruption during replacement is not covered. The legacy map is not wired to the durable receipt outbox. Production must integrate a serialized publisher with immutable queued identity, elapsed-time expiry, explicit session generation and authorized retries; a stale legacy write must not be rebased to a new sequence. Physical GPS, reboot, real network latency and production integration remain open.
+
+
 Before live testing, decide whether the service may read coordinates or needs end-to-end encryption. Document key storage, recovery, rotation, deletion and device loss. Define server expiry, actual deletion timing and cache cleanup separately. Exclude sensitive payloads from logs, analytics and backups. Review access rules and deletion tests before requesting deployment approval.
 
 ## Usage and freshness
