@@ -108,6 +108,10 @@ class LabActivity : ComponentActivity() {
         label("Family Tracker — SYNTHETIC LAB",22f)
         label("Development Android emulator only. Never enter real credentials. No GPS access or real location data. Two-minute server lease; pause is confirmed only when acknowledged. SDK auth refreshes tokens; four-hour test session cap. Synthetic credentials only.")
         if(!supported) { label("Unsupported device: use an Android emulator. No connection attempted."); return }
+        action("Open connected synthetic gateway") {
+            requestPause()
+            startActivity(Intent(this, InteractiveGatewayActivity::class.java))
+        }
         for (archive in listOf(null) + RegionalArchive.entries) {
             Button(this).apply {
                 setText(archive?.button ?: R.string.street_open)
