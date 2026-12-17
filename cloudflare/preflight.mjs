@@ -1,0 +1,14 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import hosted from './hosted-synthetic-worker.mjs';
+const config=JSON.parse(readFileSync(new URL('./wrangler.hosted.example.json',import.meta.url),'utf8'));
+assert.equal(config.name,'family-tracker-synthetic-trial');
+assert.equal(config.main,'hosted-synthetic-worker.mjs');
+assert.equal(config.workers_dev,false);
+assert.equal(config.preview_urls,false);
+assert.ok(!('routes'in config)&&!('route'in config)&&!('account_id'in config)&&!('env'in config)&&!('triggers'in config)&&!('previews'in config));
+assert.deepEqual(config.vars,{HOSTED_SYNTHETIC_ENABLED:'0'});
+assert.deepEqual(config.durable_objects.bindings,[{name:'TRIAL_FAMILY',class_name:'HostedFamilyObject'}]);
+assert.deepEqual(config.migrations,[{tag:'v1',new_sqlite_classes:['HostedFamilyObject']}]);
+assert.equal((await hosted.fetch(new Request('https://example.invalid/challenge',{method:'POST'}),config.vars)).status,403);
+console.log('hosted_preflight=PASS disabled example, no public routes, no credentials');
