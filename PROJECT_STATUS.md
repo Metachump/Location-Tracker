@@ -1,5 +1,11 @@
 # Project status — 2026-12-17
 
+## Single-Pixel-first physical testing (8A)
+
+PR #75 merged at 65ab2a5; all six required workflows passed on fdcccef. User confirmed one physical Pixel is available and approved one-device-first testing for independent behavior. The verified isolated Pixel Trial artifact from successful Build and test run 50193527622, artifact 17179384612, package family.tracker.app.pixeltrial, versionCode 5, no INTERNET or background location permission; APK SHA-256 from packaging log: 1f2b4dcb9c9c73a8a2ccaaad67b80305dea9336aae6c597fb03bd82d006fbca8. Artifact expires 2026-12-31 ET. This is not a connected APK. User can begin A immediately using this build and the [field check](docs/PIXEL_FIELD_CHECK.md).
+
+A can satisfy initial independent local consent/Stop/permissions, screen-off motion/cadence, lifecycle, settings and A-specific battery/performance checks. B only repeats essential installation/consent/Stop/own-key compatibility checks before joining and hardware-specific issues or measurement claims. Mutual two-phone consent, key verification, actual bidirectional delivery/latency, peer map and cross-device revocation/reconnect remain two-physical-device gates. Existing two-emulator CI unchanged. No physical tracking test has been executed or reported yet; do not infer B behavior from A. No changes to code, permissions, cloud config, deployment or real-location transmission. This documentation-only update runs no new local automated tests; require CI before merge. Independent approval issuance, replacement/recovery and local bundled integration remain separate development work.
+
 ## Independent initial enrollment contract (8C.11D.2C.2D.2)
 
 PR #74 merged at 10ec4c7; all six automatic workflows passed. User reported both private Google identity probes signature/issuer/audience/nonce PASS; both authTimePresent=false and freshAuthentication=false. User approved independent enrollment design. Distinct subject/same audience comparison not explicitly reported; confirm before provisioning. No real subjects or tokens collected here.
