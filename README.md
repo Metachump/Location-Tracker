@@ -8,7 +8,7 @@ The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md
 
 | Phase | Scope | Acceptance gate | Current state |
 |---|---|---|---|
-| 0 | Requirements and repository | User reviews defaults; private repo synced | Private repository in use. See [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md). |
+| 0 | Requirements and repository | User reviews defaults; source repo synced | Public source repository; private operation required. See [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md). |
 | 1 | Build and offline demo | Core checks, Android assemble/lint and a Pixel demo pass | CI builds, lints and runs the standalone core checks on every change. Pixel demo acceptance is open. |
 | 2 | Local Android location adapters | Consent and permissions, notification, start/stop, activity/geofence events, stale data tests | Local-only tracking with explicit consent, a foreground notification and motion recognition ([Phase 2](docs/PHASE_2_LOCAL_TRACKING.md)). A separate [Pixel local trial](docs/PIXEL_LOCAL_TRIAL.md) APK is built in CI. Physical results are pending. |
 | 3 | Adaptive integration | Screen-off, movement, traffic, quiet hours and low battery tests; core integrated | Confidence-aware motion fusion, saved cadence, quiet hours and local boost ([Phase 3](docs/PHASE_3_ADAPTIVE_TRACKING.md), [tracking engine](docs/TRACKING_ENGINE.md)). Walking and driving target five seconds. Stationary uses 60/75 seconds, with a five-second minimum. Physical tests are pending. |
@@ -46,7 +46,7 @@ Six GitHub Actions workflows must pass on the exact commit before merging:
 
 ## Start on another computer
 
-1. Clone the private GitHub repository. Read `PROJECT_STATUS.md` and `AGENTS.md`.
+1. Clone the GitHub source repository. Read `PROJECT_STATUS.md` and `AGENTS.md`.
 2. Install Android Studio supporting AGP 8.9, Android SDK 35 and JDK 17. Open this directory, not the app subdirectory. The build is pinned to Gradle 8.11.1 and no wrapper binary is included. Install Gradle 8.11.1, or generate the wrapper with `gradle wrapper --gradle-version 8.11.1` and commit it after checking. Do not blindly upgrade versions.
 3. Run `gradle :core:check :app:assembleDebug :app:lintDebug`, or `.\gradlew.bat` on Windows if you generated the wrapper.
 4. Install the debug APK on a consenting Pixel only after build and lint succeed. The simulator uses synthetic data, and local tracking requires consent and runtime permissions.
@@ -56,4 +56,4 @@ The standalone core checks run with `bash scripts/test-core.sh` or `powershell -
 
 ## Repository safety
 
-Keep the repo private. Do not upload personal GPS, account credentials, signing keys or service account keys. Do not create a production Firebase project, deploy rules or enable billing until security rules, emulator tests and explicit approval are in place. See [docs/SECURITY.md](docs/SECURITY.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
+Public source and fictional CI are user-approved; application operation and provisioning remain private. Keep private operational configuration, real identity records and all secrets outside Git and CI. Review outside contributions and workflow permissions; audit history, artifacts and secret protections before live activation. Do not upload personal GPS, account credentials, signing keys or service account keys. Do not create a production Firebase project, deploy rules or enable billing until security rules, emulator tests and explicit approval are in place. See [docs/SECURITY.md](docs/SECURITY.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
