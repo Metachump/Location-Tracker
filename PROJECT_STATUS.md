@@ -1,4 +1,8 @@
-# Project status — 2026-12-17
+# Project status — 2026-12-18
+
+## Secure operator issuance (8C.11D.2C.2D.2B)
+
+PR #76 merged at 806a5c8; six automatic workflows passed. User reports physical Pixel A testing underway; no results accepted yet. Added local-only operator approval tooling with distinct private subject/audience checks, passphrase-encrypted P-256 administrator profile, signed identity-scope pin, independent fingerprint/role review and exact expiring initial-enrollment permit generation. No real keys created, hosted runtime wiring, deployment or billing. Local Node 22.16.0: four new offline contract tests passed, with exact committed core/test/verifier/scope blob hashes verified. Exact CLI blob passed a fictional Linux pseudo-terminal smoke (distinct accounts, masked passphrase, private file creation, issuance, no overwrite, repository path denial). Initial CLI check rejected the CI=true environment as intended; reran only disposable fictional smoke outside that environment. Full Node 24 suite, Windows terminal/ACL behavior and all six CI workflows remain unverified for this change (expected 37 contracts + 3 bundled runtime tests). Do not initialize actual profile before Android presenter/request design is reviewed. Replacement/recovery remains denied. See [operator approval](docs/OPERATOR_APPROVAL.md).
 
 ## Single-Pixel-first physical testing (8A)
 

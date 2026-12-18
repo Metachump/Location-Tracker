@@ -1,5 +1,9 @@
 # Changelog
 
+## Secure local operator approval
+
+- Added local-only protected administrator profile and reviewed initial enrollment permit issuance, four passing local offline tests and a passing fictional Linux CLI smoke, and private setup guide. No hosted activation, real credentials, location data or billing.
+
 ## Single-Pixel-first physical acceptance
 
 - Verified PR #75 merged with all six checks passing; recorded the existing verified offline trial artifact. User approved A-first independent field testing without waiting for B; retain B-specific consent/compatibility and genuinely paired physical gates. Updated field guide, worksheet, roadmap and readiness docs. No application/runtime changes, new physical results, deployment, billing or location transmission.
