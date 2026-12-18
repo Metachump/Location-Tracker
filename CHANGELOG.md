@@ -1,5 +1,9 @@
 # Changelog
 
+## Emergency retirement
+
+- Added explicitly opt-in local denial-only retirement contract, atomic tombstone and revocation, retired credential rejection, eight new synthetic tests and public-source/private-operation policy. CI pending; no hosted endpoint, deployment or recovery.
+
 ## Local replacement safeguards and CI deduplication
 
 - Added opt-in synthetic replacement proof contract and six lifecycle/engine tests; initial-only default unchanged, missing old device denied, no deployment. Restricted four redundant feature-branch push triggers to main, preserving six PR workflows and existing manual/scheduled triggers. Isolated verifier smoke and four operator regression tests passed; new integrated tests await CI.

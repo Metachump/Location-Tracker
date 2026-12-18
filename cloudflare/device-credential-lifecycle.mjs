@@ -77,6 +77,7 @@ export class DeviceCredentialLifecycle {
       identity.authAt>=0&&identity.authAt<=now&&Number.isSafeInteger(identity.expiresAt)&&identity.expiresAt>now&&
       now<p.expiresAt&&p.order>(this.#latest.get(identity.account)??0));
     const current=this.#current(identity.account);
+    check(!current?.retired);
     let approval;
     if(p.purpose==='renew')check(current&&current.generation===p.generation&&current.fingerprint===p.fingerprint);
     else if(this.#enrollmentApproval){
@@ -111,6 +112,7 @@ export class DeviceCredentialLifecycle {
     this.#now();
     if(typeof token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(token))return null;
     const c=this.#grants.get(digest(token));
+    if(c&&this.#current(c.account)?.retired){this.#grants.delete(digest(token));return null;}
     return c?{...c}:null;
   }
   close(){this.#closed=true;this.#pending.clear();this.#grants.clear();this.#latest.clear();}
