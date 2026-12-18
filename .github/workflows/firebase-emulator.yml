@@ -1,6 +1,7 @@
 name: Firebase emulator security
 "on":
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:
