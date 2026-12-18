@@ -1,27 +1,30 @@
-# Roadmap and acceptance gates
-| Phase | Scope | Gate |
+# Development roadmap and acceptance gates
+
+Use sequential major phases and descriptive PR titles. Historical nested identifiers in old commits and documents remain traceable but are not used for new work. Implementation of a synthetic feature is not physical or production acceptance.
+
+| Phase | Milestone | Status and remaining gates |
 |---|---|---|
-| 0 | Requirements + repo | User reviews defaults; public source repo synced, private operation |
-| 1 | Build + offline demo | Core checks + Android assemble/lint + Pixel demo pass |
-| 2 | Local Android location adapters | Consent/permissions, notification, start/stop, activity/geofence events, stale data tests |
-| 3 | Adaptive integration | Screen-off/movement/traffic/quiet/low battery tests; core integrated |
-| 4 | Secure backend | Emulator rules denial tests, pairing, revocation, atomic offline retry; no real data until approved |
-| 5 | Live map | Both opt-in, freshness/accuracy, peer status, no stale-as-live display |
-| 6 | Geofence alerts | Arrival/departure deduplication and late/missed event behavior |
-| 7 | History | Query/pagination, trip summaries, retention/delete, privacy tests |
-| 8 | Reliability | One Pixel first for independent controls, seven-day battery and offline/reboot/force-stop; both physical Pixels for bidirectional latency and peer acceptance |
-| 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan |
+| 1 | Project foundation and architecture | Implemented; public source approved, private operation required |
+| 2 | Native Android application | Offline implementation exists; physical preview checks open |
+| 3 | Adaptive location tracking | Policy and local Android implementation exist; physical cadence and battery evidence open |
+| 4 | Family interface and map prototype | Offline and synthetic maps implemented; actual peer map acceptance open |
+| 5 | Geofence and location history prototypes | Fictional interfaces and policy implemented; no persistent real history or OS geofences |
+| 6 | Secure backend and encrypted communication | Synthetic gateway and encrypted relay implemented; no live data |
+| 7 | Identity, device authorization and retirement contracts | Implemented through PR #80, six PR and four post-merge checks passed |
+| 8 | Backend integration and security | Current: replacement/retirement bundled workerd and SQLite tests; then operator approval tooling, Android provisioning, rollback/recovery review |
+| 9 | Physical device testing and battery optimization | Parallel: Pixel A first; independent permission, Stop, cadence, reboot and matched seven-day battery evidence |
+| 10 | Cloud hosting and security validation | Upcoming: public-repo review, free-tier configuration, access and quota gates, explicit deployment approval and hosted fictional test |
+| 11 | Connected Android application | Upcoming: identity, enrollment, keys, encrypted communication and revocation-first reconnect; synthetic APK |
+| 12 | Two-device acceptance | Upcoming: B essential compatibility and own consent; both-device verification, delivery, latency, Stop/unpair and reconnect; explicit separate approval before real data |
+| 13 | Private production release | Upcoming: signing, private installation/update/rollback, security/privacy acceptance and verified cost |
+| 14 | Advanced features and optimization | Proposed after initial working release: actual geofences, persistent history/trips, battery and UI refinements; review retention and user preferences first |
 
-Phase 3 pure policy component was implemented early; phases not yet accepted. Do not confuse simulator with a functioning location app.
+## Acceptance and sequencing
 
+Phase 8 and 9 can proceed in parallel. A's independent test results do not establish B's hardware performance. B completes essential installation, permission, consent, Stop and own-key checks, then both phones perform genuinely paired tests. See [physical checks](PIXEL_FIELD_CHECK.md) and [local trial](PIXEL_LOCAL_TRIAL.md). Preserve all six PR suites.
 
-## Reliability preparation
+Phase 8 next increments: bundled runtime integration (proposed PR #81), operator approval tooling, Android identity and device provisioning design, security/recovery validation. PR numbers after #81 are not reservations. Historical Phase 8C documents, including [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md), [replacement](DEVICE_REPLACEMENT.md) and [retirement](EMERGENCY_RETIREMENT.md), retain technical detail. See [runtime integration](DEVICE_RUNTIME_INTEGRATION.md).
 
-Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning](PRIVATE_BACKEND_PLAN.md). Use A's measurements for 8B battery tuning without waiting for B. A's success is not a measurement of B. B independently completes essential compatibility, permission, consent and enrollment controls before participation; two actual phones remain required for physical paired acceptance. These workstreams leave the earlier acceptance gates open.
+Phase 10 must verify secret scanning/push protection, dependency alerts, outside-contributor workflow approval, least-privilege permissions, action pinning, history/artifact audit and temporary deployment credential cleanup. Public source and fictional CI accepted 2026-12-18; private provisioning and operation mandatory. Settings and cleanup not yet verified. No provider deployment, paid billing or real location transmission without explicit authorization. A previously uploaded disabled Worker version does not establish hosted activation.
 
-### Connected alpha preparation (proposed 8C subincrements)
-
-See [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md) for detailed gates: 8C.7 blueprint; 8C.8 trusted device authorization; 8C.9 durable lifecycle integration; 8C.10 integrated synthetic source-to-map trial; 8C.11 private deployment readiness review. No real data or cloud deployment before explicit approval and security/physical gates. These do not replace earlier phase acceptance or authorize provider, billing or new product defaults.
-
-
-Public source development and fictional CI accepted 2026-12-18. Before hosted activation, verify secret scanning/push protection, dependency alerts, outside-contributor workflow approval, least-privilege workflow permissions, action pinning, history/artifact audit and temporary deployment credential cleanup. Settings and cleanup not yet verified.
+Do not confuse the simulator or emulator lab with a functioning two-phone location application. Do not erase or roll back registry to recover access. Real lost-device recovery requires a separately reviewed design; retirement is denial-only. Current report lease, consent and privacy guarantees remain mandatory.
