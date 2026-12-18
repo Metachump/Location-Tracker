@@ -1,7 +1,7 @@
 # Roadmap and acceptance gates
 | Phase | Scope | Gate |
 |---|---|---|
-| 0 | Requirements + repo | User reviews defaults; private repo synced |
+| 0 | Requirements + repo | User reviews defaults; public source repo synced, private operation |
 | 1 | Build + offline demo | Core checks + Android assemble/lint + Pixel demo pass |
 | 2 | Local Android location adapters | Consent/permissions, notification, start/stop, activity/geofence events, stale data tests |
 | 3 | Adaptive integration | Screen-off/movement/traffic/quiet/low battery tests; core integrated |
@@ -22,3 +22,6 @@ Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning]
 ### Connected alpha preparation (proposed 8C subincrements)
 
 See [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md) for detailed gates: 8C.7 blueprint; 8C.8 trusted device authorization; 8C.9 durable lifecycle integration; 8C.10 integrated synthetic source-to-map trial; 8C.11 private deployment readiness review. No real data or cloud deployment before explicit approval and security/physical gates. These do not replace earlier phase acceptance or authorize provider, billing or new product defaults.
+
+
+Public source development and fictional CI accepted 2026-12-18. Before hosted activation, verify secret scanning/push protection, dependency alerts, outside-contributor workflow approval, least-privilege workflow permissions, action pinning, history/artifact audit and temporary deployment credential cleanup. Settings and cleanup not yet verified.
