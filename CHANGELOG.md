@@ -1,5 +1,9 @@
 # Changelog
 
+## Google identity feasibility
+
+- Recorded successful closed Cloudflare deployment. Added private loopback Google identity probe, four offline tests and independent device authorization proposal; existing enrollment security unchanged. No activation or real data.
+
 ## Reviewed lock and closed deployment preparation
 
 - Verified PR #71 runtime success and exact lock artifact; added pinned lock validation, temporary artifact reuse, closed-only manual deployment guard and two tests. Lock commit and CI pending. No deployment.

@@ -1,5 +1,7 @@
 # 8C.11D.2C.2B — Reviewed lock and closed deployment preparation
 
+Update: successful closed deployment run 50173972554 verified; lock committed through PR #73. See [Google identity feasibility](GOOGLE_IDENTITY_FEASIBILITY.md) for post-deployment verification and next gates.
+
 PR #71 merged at b39acf8. Corrected head e6e6679 passed all six automatic workflows. Cloudflare run 50159944225 passed 20 existing tests, both Wrangler bundles, disabled preflight and all three bundled runtime tests. The authorization denial correction is verified.
 
 User-confirmed subdomain familytracker.workers.dev, Workers Free, $0-only budget, Google sign-in, and manual GitHub Actions deployment. No actual deployment or activation authorized in this increment.
