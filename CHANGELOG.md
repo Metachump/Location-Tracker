@@ -1,5 +1,9 @@
 # Changelog
 
+## Independent enrollment bundled runtime
+
+- Added private fixture-only independent enrollment integration using actual fictional operator permits and three workerd acceptance checks. No runtime bindings for hosted independent mode, public access, billing, or real data. CI pending.
+
 ## Secure local operator approval
 
 - Added local-only protected administrator profile and reviewed initial enrollment permit issuance, four passing local offline tests and a passing fictional Linux CLI smoke, and private setup guide. No hosted activation, real credentials, location data or billing.
