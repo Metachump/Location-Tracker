@@ -1,5 +1,9 @@
 # Project status — 2026-12-18
 
+## Emergency retirement (8C.11D.2C.2D.2E)
+
+PR #79 verified merged at e9a835b; all six PR and four main push checks passed. User explicitly accepted public source/fictional CI while retaining private operation. Added opt-in distinct retirement scope, short-lived signed denial-only permit, terminal durable tombstone and atomic pair/session invalidation; retired role cannot obtain grants, renew, enroll, replace or pair. Eight new synthetic contract tests authored; not executed on branch locally (Node 22 and local GitHub DNS unavailable); all six CI checks required. No deployment, actual identity inputs, Android changes or physical acceptance. Next: bundled workerd/SQLite replacement and retirement, then operator/provisioning design. Public-source security settings/history/artifact audit and temporary credential cleanup remain unverified. See [emergency retirement](docs/EMERGENCY_RETIREMENT.md).
+
 ## Local replacement safeguards and CI deduplication (8C.11D.2C.2D.2D)
 
 PR #78 merged at a018307; all six PR workflows passed. Added explicitly opt-in local replacement contract requiring current-device signature, independent admin permit, verified identity and new key proof. Atomic registry rotation revokes pair, sessions, tickets and reports; persistent generation and approval fences, lost-device recovery still denied. Exact new verifier passed isolated Node 22.16.0 smoke (valid proof, seven denial cases, distinct scope); four existing operator tests passed. Six new fictional lifecycle/engine tests authored but not yet executed (expected 43 contract + 6 bundled); CI required. Existing bundled fixture remains initial-only. Restrict four duplicate push workflows to main, retain all six PR checks, manual triggers and Firebase schedule. No operator/Android replacement flow, hosted activation, billing or real location. See [replacement safeguards](docs/DEVICE_REPLACEMENT.md).
