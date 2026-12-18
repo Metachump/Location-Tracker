@@ -74,6 +74,6 @@ The user confirmed the Pixel 11 Pro XL repeat ran zoom 14 first, then zoom 15.
 | Zoom 14 | 20,000 µAh | 289,510 KiB (282.7 MiB) |
 | Zoom 15 | 20,000 µAh | 297,715 KiB (290.7 MiB) |
 
-Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. The whole-device charge counter may mask small differences. These measurements cover offline rendering only. Repeat both orders on a second Pixel before selecting an archive.
+Both Alexandria archives reported 20,000 µAh per run in both pairs. Zoom 15 used 6.1 MiB less process memory in the first pair and 8.0 MiB more in the second. Neither archive has a consistent advantage. The whole-device charge counter may mask small differences. These measurements cover offline rendering only. Under the user-approved [single-Pixel-first policy](PIXEL_FIELD_CHECK.md), A's repeated results can inform provisional archive selection without waiting for B. Here neither archive has a measured consistent advantage. Repeat on B only for B-specific compatibility/performance evidence or to investigate model-dependent differences.
 
 CI builds, lints and uploads the debug benchmark independently of the emulator lab APK. It checks the packaged benchmark manifest for Internet and location permissions.

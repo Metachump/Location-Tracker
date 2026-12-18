@@ -1,5 +1,7 @@
 # Phase 3 — Adaptive tracking refinement
 
+Current physical acceptance: [single-Pixel-first field checks](PIXEL_FIELD_CHECK.md) supersede the historical both-devices-first wording below. A can satisfy initial independent functional checks; B must separately consent and pass its essential compatibility checks before joining. Historical cadence values below describe this earlier phase; use the current app's displayed targets.
+
 ## Scope and safety
 Local-only prototype for two consenting Pixel users, tested independently. Same visible foreground service and permission requirements as Phase 2. No direct application network permission, external sharing, background location permission, persistent coordinates, auto-start, or changes to CI. Only preferences are stored in private SharedPreferences; the app requires consent every session. The existing synthetic simulator remains separate. No remote boost. Stop clears diagnostics, accepted fix and policy state.
 

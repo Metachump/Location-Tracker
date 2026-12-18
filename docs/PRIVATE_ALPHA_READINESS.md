@@ -1,5 +1,7 @@
 # 8C.11A · Android recovery and private alpha readiness
 
+Update after PR #75: user has one physical Pixel available and approved [single-device-first acceptance](PIXEL_FIELD_CHECK.md). Independent local functional and performance checks need not wait for B. Both phones are still required for actual peer acceptance; neither phone's results establish the other's hardware-specific performance. No physical tracking results yet.
+
 Update: [8C.11D.2C.2A hosted runtime readiness](HOSTED_RUNTIME_READINESS.md) adds local bundle/workerd checks and lockfile review artifact. Hosted deployment, actual Google login, privacy/retention and connected APK/physical acceptance remain pending.
 
 Update: [8C.11D.2C.1 hosted synthetic preflight](HOSTED_SYNTHETIC_PREFLIGHT.md) adds a closed-by-default hosted candidate, identity verifier and trial quotas. Real Google/Cloudflare account setup, bundled workerd verification, provider privacy/recovery and actual deployment are pending.
@@ -45,7 +47,7 @@ The disposable loopback bridge records only aggregate request count, request/res
 | Production identity and storage | Verified real identity provider, secure credential lifecycle, persistent transactional generation and revocation fences, deny direct storage access | Not implemented |
 | Provider and budget | Compare hosting, quota, region, availability, security, compute/storage/egress costs; measured traffic; tested revocation capacity on quota failure | No provider selected or billing authorized |
 | Private build and rollback | Permanent app ID, release-only configuration, offline signing key backup, reproducible build, signed update and rollback exercise; no secrets in repo | Not complete |
-| Physical 8A | Both Pixels pass consent, Stop, no automatic restart and fresh screen-off local tracking | Pending user field trial |
+| Physical 8A | A passes consent, Stop, no automatic restart and fresh screen-off local tracking; B essential independent compatibility and consent checks before joining | A available; results pending |
 | 8B / connected reliability | Seven-day matched battery windows, actual latency, real radio interruption, reboot, force-stop and permission loss | Pending authorized connected build |
 | Deployment approval | Review all security and privacy gates; explicit approval for production infrastructure/billing if required and each user's real sharing consent | Not granted |
 
@@ -56,7 +58,7 @@ Proposed defaults from 8C.7 stay proposals: two users, one device and pair per a
 1. Generalize Android recovery into a serialized, user-facing synthetic coordinator. Cover ambiguous Start, process death while active, lost key/backup recovery and both device roles. Do not expose real location or reuse demo credentials in a connected release.
 2. Implement and review an encryption proof-of-concept with standard vetted primitives, key verification, rotation, tampering and replay tests, and no plaintext fallback. Resolve privacy and recovery choices before real-data use.
 3. Evaluate hosting and quotas with measured request patterns, harden transactional persistence, implement deletion/retention, and review security. Prepare signed private build and rollback procedures, independent of deployment.
-4. Complete both physical local field tests and request explicit approval before any authorized connected alpha.
+4. Complete A local field tests first, without waiting for B. Require B's own essential controls and both-phone peer checks before shared use; request explicit approval before any authorized connected alpha.
 
 ## Verification
 

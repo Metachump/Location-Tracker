@@ -9,7 +9,7 @@
 | 5 | Live map | Both opt-in, freshness/accuracy, peer status, no stale-as-live display |
 | 6 | Geofence alerts | Arrival/departure deduplication and late/missed event behavior |
 | 7 | History | Query/pagination, trip summaries, retention/delete, privacy tests |
-| 8 | Reliability | Two Pixels, seven-day battery and latency comparison, offline/reboot/force-stop tests |
+| 8 | Reliability | One Pixel first for independent controls, seven-day battery and offline/reboot/force-stop; both physical Pixels for bidirectional latency and peer acceptance |
 | 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan |
 
 Phase 3 pure policy component was implemented early; phases not yet accepted. Do not confuse simulator with a functioning location app.
@@ -17,7 +17,7 @@ Phase 3 pure policy component was implemented early; phases not yet accepted. Do
 
 ## Reliability preparation
 
-Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning](PRIVATE_BACKEND_PLAN.md). Use the measurements for 8B battery tuning. These workstreams leave the earlier acceptance gates open.
+Start [8A physical checks](PIXEL_FIELD_CHECK.md) alongside [8C backend planning](PRIVATE_BACKEND_PLAN.md). Use A's measurements for 8B battery tuning without waiting for B. A's success is not a measurement of B. B independently completes essential compatibility, permission, consent and enrollment controls before participation; two actual phones remain required for physical paired acceptance. These workstreams leave the earlier acceptance gates open.
 
 ### Connected alpha preparation (proposed 8C subincrements)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Single-Pixel-first physical acceptance
+
+- Verified PR #75 merged with all six checks passing; recorded the existing verified offline trial artifact. User approved A-first independent field testing without waiting for B; retain B-specific consent/compatibility and genuinely paired physical gates. Updated field guide, worksheet, roadmap and readiness docs. No application/runtime changes, new physical results, deployment, billing or location transmission.
+
 ## Independent initial enrollment contract
 
 - Verified PR #74 green and recorded both live Google identity probes as successful except missing auth_time. Added opt-in locally tested signed, key/role/scope-bound, expiring single-use enrollment permits with atomic durable consumption and pinned scope, with all independent-mode replacement/recovery denied. Seven new tests: 33 local contract plus three existing bundled runtime tests passed, both dry-run builds and disabled preflight passed. No hosted wiring, admin signing tool, billing, deployment or real data.
