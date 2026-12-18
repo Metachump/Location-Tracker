@@ -1,5 +1,9 @@
 # Project status — 2026-12-18
 
+## Local replacement safeguards and CI deduplication (8C.11D.2C.2D.2D)
+
+PR #78 merged at a018307; all six PR workflows passed. Added explicitly opt-in local replacement contract requiring current-device signature, independent admin permit, verified identity and new key proof. Atomic registry rotation revokes pair, sessions, tickets and reports; persistent generation and approval fences, lost-device recovery still denied. Exact new verifier passed isolated Node 22.16.0 smoke (valid proof, seven denial cases, distinct scope); four existing operator tests passed. Six new fictional lifecycle/engine tests authored but not yet executed (expected 43 contract + 6 bundled); CI required. Existing bundled fixture remains initial-only. Restrict four duplicate push workflows to main, retain all six PR checks, manual triggers and Firebase schedule. No operator/Android replacement flow, hosted activation, billing or real location. See [replacement safeguards](docs/DEVICE_REPLACEMENT.md).
+
 ## Independent enrollment bundled runtime (8C.11D.2C.2D.2C)
 
 PR #77 merged at f57c5eb; all six automatic workflows passed. User away from private subject files, read-only check deferred; no real inputs required. Added trusted constructor-only independent verifier injection to local hosted fixture, actual fictional operator permits, three bundled tests for enrollment/renewal and bidirectional ciphertext, expiry before execution, restart fences and denied replacement. Hosted configuration and deployment guard unchanged; no real account enrollment or provider action. Expected 37 contract + 6 bundled tests; full CI required, new runtime tests not run locally (Node 22.16.0 available; npm registry DNS EAI_AGAIN, locked Miniflare/JOSE unavailable). See [independent runtime](docs/INDEPENDENT_RUNTIME.md).

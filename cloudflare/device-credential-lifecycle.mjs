@@ -49,23 +49,29 @@ export class DeviceCredentialLifecycle {
   exchange(request){
     const now=this.#now();
     const independentlyApproved=Object.hasOwn(request??{},'enrollmentApproval');
-    exact(request,['nonce','idToken','signature',...(independentlyApproved?['enrollmentApproval']:[])]);
+    const oldProof=Object.hasOwn(request??{},'oldPublicKey')||Object.hasOwn(request??{},'oldSignature');
+    exact(request,['nonce','idToken','signature',...(independentlyApproved?['enrollmentApproval']:[]),...(oldProof?['oldPublicKey','oldSignature']:[])]);
     const p=this.#pending.get(request.nonce);check(p);
     this.#pending.delete(request.nonce);
     check(typeof request.idToken==='string'&&request.idToken.length<=6000);
     const permit=independentlyApproved?request.enrollmentApproval:undefined;
-    if(independentlyApproved)check(this.#enrollmentApproval&&p.purpose==='enroll'&&typeof permit==='string'&&permit.length<=2048);
-    const proof=Buffer.from(JSON.stringify([p.message,digest(request.idToken),...(independentlyApproved?[digest(permit)]:[])]));
+    const replacement=independentlyApproved&&p.purpose==='replace';
+    if(independentlyApproved)check(this.#enrollmentApproval&&(p.purpose==='enroll'||replacement&&this.#enrollmentApproval.allowReplacement)&&typeof permit==='string'&&permit.length<=2048);
+    check(oldProof===replacement);
+    const prior=oldProof?{oldPublicKey:request.oldPublicKey,oldSignature:request.oldSignature}:undefined;
+    if(prior){bytes(prior.oldPublicKey,256);bytes(prior.oldSignature,80);}
+    const proof=Buffer.from(JSON.stringify([p.message,digest(request.idToken),...(independentlyApproved?[digest(permit)]:[]),
+      ...(prior?[digest(prior.oldPublicKey),digest(prior.oldSignature)]:[])]));
     check(verify('sha256',proof,p.key,bytes(request.signature,80)));
     check(this.#inflight<4);
     const identity=this.#verifyIdentity(request.idToken,request.nonce,now);
     if(identity&&typeof identity.then==='function'){
       this.#inflight++;
-      return Promise.resolve(identity).then(i=>this.#finish(p,i,permit)).finally(()=>this.#inflight--);
+      return Promise.resolve(identity).then(i=>this.#finish(p,i,permit,prior)).finally(()=>this.#inflight--);
     }
-    return this.#finish(p,identity,permit);
+    return this.#finish(p,identity,permit,prior);
   }
-  #finish(p,identity,permit){
+  #finish(p,identity,permit,prior){
     const now=this.#now();
     check(identity&&['lab-alice','lab-bob'].includes(identity.account)&&Number.isSafeInteger(identity.authAt)&&
       identity.authAt>=0&&identity.authAt<=now&&Number.isSafeInteger(identity.expiresAt)&&identity.expiresAt>now&&
@@ -74,11 +80,16 @@ export class DeviceCredentialLifecycle {
     let approval;
     if(p.purpose==='renew')check(current&&current.generation===p.generation&&current.fingerprint===p.fingerprint);
     else if(this.#enrollmentApproval){
-      // Independent registry requires a separate permit for initial enrollment.
-      // All replacement/recovery is deliberately blocked until old-device proof is implemented.
-      check(p.purpose==='enroll'&&!current&&permit!==undefined);
-      approval=this.#enrollmentApproval.verify(permit,{account:identity.account,fingerprint:p.fingerprint,
-        purpose:p.purpose,generation:p.generation,now});
+      check(permit!==undefined);
+      const context={account:identity.account,fingerprint:p.fingerprint,purpose:p.purpose,generation:p.generation,now};
+      if(p.purpose==='enroll'){
+        check(!current&&!prior);
+        approval=this.#enrollmentApproval.verify(permit,context);
+      }else{
+        check(this.#enrollmentApproval.allowReplacement&&p.purpose==='replace'&&prior&&current&&
+          current.generation===p.generation&&p.generation<32&&current.fingerprint!==p.fingerprint);
+        approval=this.#enrollmentApproval.verifyReplacement(permit,{...context,currentFingerprint:current.fingerprint},prior);
+      }
     } else {
       check(identity.authAt>0&&now-identity.authAt<60000);
       if(p.purpose==='enroll')check(!current);
@@ -91,7 +102,8 @@ export class DeviceCredentialLifecycle {
     for(const [id,g] of this.#grants)if(g.account===identity.account)this.#grants.delete(id);
     this.#grants.set(digest(token),{account:identity.account,audience:GATEWAY_AUDIENCE,
       authAt:identity.authAt,issuedAt:now,expiresAt,boundFingerprint:p.fingerprint,
-      boundGeneration:p.generation,purpose:p.purpose,...(approval?{enrollmentApproval:permit}:{})});
+      boundGeneration:p.generation,purpose:p.purpose,...(approval?{enrollmentApproval:permit}:{}),
+      ...(prior?{replacementProof:Object.freeze({...prior})}:{})});
     return {credential:token,expiresAt};
   }
 

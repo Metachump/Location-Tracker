@@ -72,7 +72,8 @@ export class SyntheticDeviceEngine {
     this.#accounts = new Set(accounts);
     this.#verifyCredential = verifyCredential;
     requireValid(enrollmentApproval===undefined||(store&&typeof enrollmentApproval?.verify==='function'&&
-      typeof enrollmentApproval.scope==='string'&&/^[A-Za-z0-9_-]{43}$/.test(enrollmentApproval.scope)));
+      typeof enrollmentApproval.scope==='string'&&/^[A-Za-z0-9_-]{43}$/.test(enrollmentApproval.scope)&&
+      (!enrollmentApproval.allowReplacement||typeof enrollmentApproval.verifyReplacement==='function')));
     this.#enrollmentApproval=enrollmentApproval;
     this.#clock = clock ?? (()=>Math.floor(performance.now()));
     const initial={accounts:[...accounts].sort(),devices:[],usedKeys:[],revision:0,pair:null,last:-1};
@@ -88,7 +89,11 @@ export class SyntheticDeviceEngine {
       // Never silently migrate an existing enrolled registry or reopen it in legacy mode.
       if(Object.hasOwn(this.#state,'enrollmentApprovalScope')){
         requireValid(enrollmentApproval&&this.#state.enrollmentApprovalScope===enrollmentApproval.scope&&
-          Array.isArray(this.#state.usedEnrollmentApprovals)&&this.#state.usedEnrollmentApprovals.length<=2&&this.#state.usedEnrollmentApprovals.length===this.#state.devices.length&&
+          this.#state.devices.length<=2&&new Set(this.#state.devices.map(d=>d.account)).size===this.#state.devices.length&&
+          this.#state.devices.every(d=>integer(d.generation)&&d.generation>=1&&d.generation<=(enrollmentApproval.allowReplacement?MAX_GENERATION:1))&&
+          Array.isArray(this.#state.usedEnrollmentApprovals)&&this.#state.usedEnrollmentApprovals.length<=2*MAX_GENERATION&&
+          this.#state.usedEnrollmentApprovals.length===this.#state.devices.reduce((n,d)=>n+d.generation,0)&&
+          this.#state.usedKeys.length===this.#state.usedEnrollmentApprovals.length&&new Set(this.#state.usedKeys).size===this.#state.usedKeys.length&&
           new Set(this.#state.usedEnrollmentApprovals).size===this.#state.usedEnrollmentApprovals.length&&
           this.#state.usedEnrollmentApprovals.every(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(id)));
       }else{
@@ -149,10 +154,18 @@ export class SyntheticDeviceEngine {
       ['enroll','replace','renew'].includes(claims.purpose));
     if(this.#enrollmentApproval)requireValid(scoped);
     const independent=Object.hasOwn(claims,'enrollmentApproval');
-    if(independent)requireValid(this.#enrollmentApproval&&scoped&&claims.purpose==='enroll'&&
+    const replacement=Object.hasOwn(claims,'replacementProof');
+    if(independent)requireValid(this.#enrollmentApproval&&scoped&&(claims.purpose==='enroll'||
+      this.#enrollmentApproval.allowReplacement&&claims.purpose==='replace'&&replacement)&&
       typeof claims.enrollmentApproval==='string'&&claims.enrollmentApproval.length<=2048);
+    if(replacement){
+      requireValid(independent&&claims.purpose==='replace'&&this.#enrollmentApproval.allowReplacement);
+      exactKeys(claims.replacementProof,['oldPublicKey','oldSignature']);
+      bytes(claims.replacementProof.oldPublicKey,256);bytes(claims.replacementProof.oldSignature,80);
+    }
     return {account:claims.account, authAt:claims.authAt, expiresAt:claims.expiresAt,
       ...(independent?{enrollmentApproval:claims.enrollmentApproval}:{}),
+      ...(replacement?{replacementProof:{...claims.replacementProof}}:{}),
       credentialHash:hash(credential),...(scoped?{boundFingerprint:claims.boundFingerprint,
         boundGeneration:claims.boundGeneration,purpose:claims.purpose}:{})};
   }
@@ -167,15 +180,22 @@ export class SyntheticDeviceEngine {
       requireValid(!this.#state.usedKeys.includes(r.proposed.fingerprint));
       let approval;
       if(this.#enrollmentApproval){
-        requireValid(r.op==='enroll'&&p.purpose==='enroll'&&p.enrollmentApproval);
-        approval=this.#enrollmentApproval.verify(p.enrollmentApproval,{account:p.account,fingerprint:r.proposed.fingerprint,
-          purpose:r.op,generation:r.generation,now});
+        requireValid(p.purpose===r.op&&p.enrollmentApproval);
+        const context={account:p.account,fingerprint:r.proposed.fingerprint,purpose:r.op,generation:r.generation,now};
+        if(r.op==='enroll'){
+          requireValid(!current&&!p.replacementProof);
+          approval=this.#enrollmentApproval.verify(p.enrollmentApproval,context);
+        }else{
+          requireValid(this.#enrollmentApproval.allowReplacement&&current&&current.generation===r.generation&&
+            r.generation<MAX_GENERATION&&p.replacementProof&&p.replacementProof.oldPublicKey===current.publicKey);
+          approval=this.#enrollmentApproval.verifyReplacement(p.enrollmentApproval,{...context,currentFingerprint:current.fingerprint},p.replacementProof);
+        }
         requireValid(typeof approval?.id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(approval.id)&&
           !this.#state.usedEnrollmentApprovals.includes(approval.id));
       }else requireValid(now - p.authAt < REAUTH_TTL_MS);
       if (r.op === 'enroll') requireValid(!current);
       else requireValid(current && current.generation === r.generation &&
-        current.generation < MAX_GENERATION && p.authAt > current.changedAt);
+        current.generation < MAX_GENERATION && (this.#enrollmentApproval?Boolean(approval):p.authAt > current.changedAt));
       return {...r.proposed,...(approval?{approvalId:approval.id}:{})};
     }
     requireValid(current && current.generation === r.generation);

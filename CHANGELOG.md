@@ -1,5 +1,9 @@
 # Changelog
 
+## Local replacement safeguards and CI deduplication
+
+- Added opt-in synthetic replacement proof contract and six lifecycle/engine tests; initial-only default unchanged, missing old device denied, no deployment. Restricted four redundant feature-branch push triggers to main, preserving six PR workflows and existing manual/scheduled triggers. Isolated verifier smoke and four operator regression tests passed; new integrated tests await CI.
+
 ## Independent enrollment bundled runtime
 
 - Added private fixture-only independent enrollment integration using actual fictional operator permits and three workerd acceptance checks. No runtime bindings for hosted independent mode, public access, billing, or real data. CI pending.
