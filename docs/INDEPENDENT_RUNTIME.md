@@ -13,7 +13,7 @@ Three added bundled runtime checks:
 - Expired permit denied at exchange; expiration after challenge denies execution; neither device nor approval consumption committed until valid fresh permit and proof.
 - Restart retains pinned scope, device registry and consumed approval IDs, denies old grant/challenge and revokes consent; signed renewal works, replacement denied even with fresh auth_time.
 
-Existing three bundled runtime tests remain unchanged in intent, with legacy fixture defaults preserved; no production fallback added. Expected 37 existing Cloudflare contracts + six bundled workerd tests = 43. Require all six CI workflows and both dry-run bundles. New runtime tests not yet executed in this environment; no claim of live provider or Android acceptance.
+Existing three bundled runtime tests remain unchanged in intent, with legacy fixture defaults preserved; no production fallback added. Expected 37 existing Cloudflare contracts + six bundled workerd tests = 43. Require all six CI workflows and both dry-run bundles. Node 22.16.0 available locally; npm registry DNS lookup failed with EAI_AGAIN and locked Miniflare/JOSE are unavailable. New runtime tests not yet executed in this environment; no claim of live provider or Android acceptance.
 
 ## Next
 

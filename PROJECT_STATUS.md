@@ -2,7 +2,7 @@
 
 ## Independent enrollment bundled runtime (8C.11D.2C.2D.2C)
 
-PR #77 merged at f57c5eb; all six automatic workflows passed. User away from private subject files, read-only check deferred; no real inputs required. Added trusted constructor-only independent verifier injection to local hosted fixture, actual fictional operator permits, three bundled tests for enrollment/renewal and bidirectional ciphertext, expiry before execution, restart fences and denied replacement. Hosted configuration and deployment guard unchanged; no real account enrollment or provider action. Expected 37 contract + 6 bundled tests; full CI required, new runtime tests not run locally. See [independent runtime](docs/INDEPENDENT_RUNTIME.md).
+PR #77 merged at f57c5eb; all six automatic workflows passed. User away from private subject files, read-only check deferred; no real inputs required. Added trusted constructor-only independent verifier injection to local hosted fixture, actual fictional operator permits, three bundled tests for enrollment/renewal and bidirectional ciphertext, expiry before execution, restart fences and denied replacement. Hosted configuration and deployment guard unchanged; no real account enrollment or provider action. Expected 37 contract + 6 bundled tests; full CI required, new runtime tests not run locally (Node 22.16.0 available; npm registry DNS EAI_AGAIN, locked Miniflare/JOSE unavailable). See [independent runtime](docs/INDEPENDENT_RUNTIME.md).
 
 ## Secure operator issuance (8C.11D.2C.2D.2B)
 

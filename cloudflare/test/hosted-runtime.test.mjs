@@ -191,7 +191,7 @@ test('bundled independent mode requires the offline operator permit and exchange
   const f=await fixture(t,{independent:true});
   // Two denied login exchanges and four valid ones fit the 12/minute budget.
   assert.equal((await f.login(A,'enroll',0,{auth_time:Math.floor(Date.now()/1000)})).status,403,'fresh Google alone is insufficient');
-  assert.equal((await f.login(A,'enroll',0,{},f.permit(B))).status,403,'wrong role and key permit denied');
+  assert.equal((await f.login(A,'enroll',0)).status,403,'missing auth_time and missing approval denied');
   await f.enroll();
   const saved=(await f.state()).state;
   assert.equal(saved.devices.length,2);
@@ -213,6 +213,7 @@ test('bundled independent mode requires the offline operator permit and exchange
 });
 test('bundled independent mode denies expired permits and expiration after challenge before execution',async t=>{
   const f=await fixture(t,{independent:true}),request={operation:'enroll',generation:0,publicKey:f.devices[A].encoded};
+  assert.equal((await f.login(A,'enroll',0,{},f.permit(B))).status,403,'wrong role and key permit denied');
   assert.equal((await f.login(A,'enroll',0,{},f.permit(A,Date.now()-121000))).status,403);
   const permit=f.permit(A,Date.now()-110000);
   const initial=await f.grant(A,'enroll',0,permit);
