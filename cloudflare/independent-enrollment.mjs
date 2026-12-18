@@ -15,14 +15,14 @@ function bytes(v,max){
  * adminPublicKey is a canonical DER SPKI P-256 public key. No private key here.
  * A permit is base64url(canonical JSON array) + '.' + base64url(DER ECDSA signature).
  */
-export function independentEnrollment({identityScope,adminPublicKey,allowReplacement=false}){
-  check(typeof allowReplacement==='boolean');
+export function independentEnrollment({identityScope,adminPublicKey,allowReplacement=false,allowRetirement=false}){
+  check(typeof allowReplacement==='boolean'&&typeof allowRetirement==='boolean'&&(!allowRetirement||allowReplacement));
   check(typeof identityScope==='string'&&/^[a-f0-9]{64}$/.test(identityScope));
   const der=bytes(adminPublicKey,256);let key;
   try{key=createPublicKey({key:der,format:'der',type:'spki'});}catch{check(false);}
   check(key.asymmetricKeyType==='ec'&&key.asymmetricKeyDetails?.namedCurve==='prime256v1'&&key.export({format:'der',type:'spki'}).equals(der));
   // A replacement-enabled registry is explicitly distinct; no migration or fallback.
-  const scope=hash(JSON.stringify([DOMAIN,identityScope,hash(der),...(allowReplacement?['old-device-proof-v1']:[])]));
+  const scope=hash(JSON.stringify([DOMAIN,identityScope,hash(der),...(allowReplacement?['old-device-proof-v1']:[]),...(allowRetirement?['emergency-retirement-v1']:[])]));
   function verifyPermit(permit,{account,fingerprint,purpose,generation,now}){
     check(typeof permit==='string'&&permit.length<=2048&&((purpose==='enroll'&&generation===0)||
       (allowReplacement&&purpose==='replace'&&Number.isSafeInteger(generation)&&generation>=1&&generation<32))&&
@@ -54,5 +54,24 @@ export function independentEnrollment({identityScope,adminPublicKey,allowReplace
     try{valid=verify('sha256',message,oldKey,bytes(oldSignature,80));}catch{check(false);}
     check(valid);return approval;
   }
-  return Object.freeze({scope,identityScope,allowReplacement,verify:verifyPermit,verifyReplacement});
+  // Separate denial-only domain. The trusted engine supplies current registry metadata.
+  function verifyRetirement(permit,{account,fingerprint,purpose,generation,now}={}){
+    const canonicalId=v=>id(v)&&Buffer.from(v,'base64url').toString('base64url')===v;
+    check(allowRetirement&&purpose==='retire'&&['lab-alice','lab-bob'].includes(account)&&canonicalId(fingerprint)&&
+      Number.isSafeInteger(generation)&&generation>=1&&generation<=32&&Number.isSafeInteger(now)&&now>=0&&
+      typeof permit==='string'&&permit.length<=2048);
+    const parts=permit.split('.');check(parts.length===2);
+    const body=bytes(parts[0],1024),signature=bytes(parts[1],80);let values;
+    try{values=JSON.parse(body.toString('utf8'));}catch{check(false);}
+    check(Array.isArray(values)&&values.length===9&&Buffer.from(JSON.stringify(values)).equals(body));
+    const [domain,approvedScope,approvalId,role,device,operation,expectedGeneration,issuedAt,expiresAt]=values;
+    check(domain==='family-tracker-emergency-retirement-v1'&&approvedScope===scope&&canonicalId(approvalId)&&
+      role===account&&device===fingerprint&&operation===purpose&&expectedGeneration===generation&&
+      Number.isSafeInteger(issuedAt)&&Number.isSafeInteger(expiresAt)&&issuedAt>=0&&issuedAt<=now&&
+      expiresAt>now&&expiresAt-issuedAt<=APPROVAL_TTL_MS);
+    let valid=false;
+    try{valid=verify('sha256',body,key,signature);}catch{check(false);}
+    check(valid);return Object.freeze({id:approvalId,expiresAt});
+  }
+  return Object.freeze({scope,identityScope,allowReplacement,allowRetirement,verify:verifyPermit,verifyReplacement,verifyRetirement});
 }
