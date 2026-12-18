@@ -16,7 +16,7 @@ The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md
 | 5 | Live map | Both opt in; freshness/accuracy, peer status, no stale-as-live display | Offline family map preview ([5.1](docs/PHASE_5_1_FAMILY_MAP.md)), geographic overview ([5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md)), paired synthetic map in the emulator lab ([5.3](docs/PHASE_5_3_SYNTHETIC_MAP.md)), and offline street-map trials ([5.4](docs/PHASE_5_4_STREET_MAPS.md), [Monaco](docs/PHASE_5_4B_MONACO.md), [Alexandria](docs/PHASE_5_4C_ALEXANDRIA.md), [live synthetic street map](docs/LIVE_SYNTHETIC_STREET_MAP.md)). Freshness labels mark reports as last known at 90 seconds and hides them at 120. |
 | 6 | Geofence alerts | Arrival/departure deduplication and late/missed event behavior | Core [geofence alert policy](docs/GEOFENCE_ALERTS.md), plus fictional Places and alerts in the preview and paired lab. No OS geofences or system notifications yet. |
 | 7 | History | Query/pagination, trip summaries, retention/delete, privacy tests | Fictional, session-only trip history and replay in the preview and paired lab. No stored history, queries or retention yet. |
-| 8 | Reliability | Two Pixels, seven-day battery and latency comparison, offline/reboot/force-stop tests | In progress as independent workstreams. **8A** [physical Pixel checks](docs/PIXEL_FIELD_CHECK.md) are pending on both phones. **8B** battery tuning will use the 8A measurements. **8C** [private backend design](docs/PRIVATE_BACKEND_PLAN.md) is planning only, backed by paired emulator tests, including forced process interruption and restart. See also the [Alexandria Pixel benchmark](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
+| 8 | Reliability | One Pixel for initial independent controls, seven-day battery and offline/reboot/force-stop; both for genuine peer acceptance | In progress as independent workstreams. **8A** [physical Pixel checks](docs/PIXEL_FIELD_CHECK.md) can start on one available Pixel now; both-phone peer acceptance remains pending. **8B** battery tuning will use the 8A measurements. **8C** [private backend design](docs/PRIVATE_BACKEND_PLAN.md) is planning only, backed by paired emulator tests, including forced process interruption and restart. See also the [Alexandria Pixel benchmark](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
 | 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan | Not started. See [deployment notes](docs/DEPLOYMENT.md) and [cost model](docs/COST_MODEL.md). |
 
 The six initial 8C security-transition evidence increments have merged. The [connected-alpha integration blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) proposes the next increments, 8C.7–8C.11. Device-specific backend enforcement, durable integration, physical acceptance and explicit deployment approval remain open.
@@ -35,13 +35,14 @@ Do not confuse the simulator, preview or emulator lab with a working location-sh
 
 ## Continuous integration
 
-Five GitHub Actions workflows must pass on the exact commit before merging:
+Six GitHub Actions workflows must pass on the exact commit before merging:
 
 - Build and test
 - Android synthetic emulator lab
 - Firebase emulator security
 - Family preview UI
 - Paired family exchange, which uses two disposable emulators and includes the process-interruption test
+- Cloudflare local backend
 
 ## Start on another computer
 
