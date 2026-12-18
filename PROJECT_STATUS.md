@@ -1,5 +1,9 @@
 # Project status — 2026-12-18
 
+## Phase 8 — Device runtime integration
+
+PR #80 verified merged at af663842; all six PR and four main push workflows passed. Added separate retirement-enabled bundled runtime fixture using real local workerd and SQLite with generated fictional keys. Four new tests cover replacement/retirement encrypted state, restart, expiry and injected SQLite UPDATE failure; not executed locally. Expected 51 contract + 10 runtime tests, all six PR checks required. No deployment, actual identity, Android changes or physical results. Roadmap now uses sequential Phases 1–14; historical labels preserved. Next operator tooling, Android provisioning and security gates. See [runtime integration](docs/DEVICE_RUNTIME_INTEGRATION.md).
+
 ## Emergency retirement (8C.11D.2C.2D.2E)
 
 PR #79 verified merged at e9a835b; all six PR and four main push checks passed. User explicitly accepted public source/fictional CI while retaining private operation. Added opt-in distinct retirement scope, short-lived signed denial-only permit, terminal durable tombstone and atomic pair/session invalidation; retired role cannot obtain grants, renew, enroll, replace or pair. Eight new synthetic contract tests authored; not executed on branch locally (Node 22 and local GitHub DNS unavailable); all six CI checks required. No deployment, actual identity inputs, Android changes or physical acceptance. Next: bundled workerd/SQLite replacement and retirement, then operator/provisioning design. Public-source security settings/history/artifact audit and temporary credential cleanup remain unverified. See [emergency retirement](docs/EMERGENCY_RETIREMENT.md).

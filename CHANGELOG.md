@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 — Device runtime integration
+
+- Verified #80 and all ten associated checks. Added four bundled runtime integration tests for replacement and retirement, fixture-only SQLite write fault, and consistent simulated clock across restarts. CI pending. Simplified roadmap numbering; no hosted activation or real data.
+
 ## Emergency retirement
 
 - Added explicitly opt-in local denial-only retirement contract, atomic tombstone and revocation, retired credential rejection, eight new synthetic tests and public-source/private-operation policy. CI pending; no hosted endpoint, deployment or recovery.

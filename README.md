@@ -4,26 +4,18 @@ Private two-Pixel, mutually authorized location sharing project. The family app 
 
 ## Development roadmap
 
-The full gates live in [docs/DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md). No phase has been formally accepted yet. Much of the work runs early on fictional data, while the physical Pixel and production gates stay open. [PROJECT_STATUS.md](PROJECT_STATUS.md) has the latest results and [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The [development roadmap](docs/DEVELOPMENT_ROADMAP.md) is the source of truth for the 14 sequential phases. [PROJECT_STATUS.md](PROJECT_STATUS.md) records verified results and [CHANGELOG.md](CHANGELOG.md) lists changes. Implemented offline or synthetic features do not imply physical or production acceptance.
 
-| Phase | Scope | Acceptance gate | Current state |
-|---|---|---|---|
-| 0 | Requirements and repository | User reviews defaults; source repo synced | Public source repository; private operation required. See [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md) and [AGENTS.md](AGENTS.md). |
-| 1 | Build and offline demo | Core checks, Android assemble/lint and a Pixel demo pass | CI builds, lints and runs the standalone core checks on every change. Pixel demo acceptance is open. |
-| 2 | Local Android location adapters | Consent and permissions, notification, start/stop, activity/geofence events, stale data tests | Local-only tracking with explicit consent, a foreground notification and motion recognition ([Phase 2](docs/PHASE_2_LOCAL_TRACKING.md)). A separate [Pixel local trial](docs/PIXEL_LOCAL_TRIAL.md) APK is built in CI. Physical results are pending. |
-| 3 | Adaptive integration | Screen-off, movement, traffic, quiet hours and low battery tests; core integrated | Confidence-aware motion fusion, saved cadence, quiet hours and local boost ([Phase 3](docs/PHASE_3_ADAPTIVE_TRACKING.md), [tracking engine](docs/TRACKING_ENGINE.md)). Walking and driving target five seconds. Stationary uses 60/75 seconds, with a five-second minimum. Physical tests are pending. |
-| 4 | Secure backend | Emulator rules denial tests, pairing, revocation, atomic offline retry; no real data until approved | Emulator-only Firebase Auth and Firestore lab with rules tests ([4.1–4.2](docs/PHASE_4_1_2_EMULATOR_BACKEND.md)), synthetic sync ([4.3](docs/PHASE_4_3_SYNTHETIC_SYNC.md)), security and cost hardening ([4.4A](docs/PHASE_4_4_SECURITY_COST.md)), event listeners ([4.4B](docs/PHASE_4_4B_EVENT_SYNC.md)), a [durable synthetic outbox](docs/SYNTHETIC_DURABLE_OUTBOX.md) and [synthetic receipts](docs/ANDROID_SYNTHETIC_RECEIPTS.md). No production project. |
-| 5 | Live map | Both opt in; freshness/accuracy, peer status, no stale-as-live display | Offline family map preview ([5.1](docs/PHASE_5_1_FAMILY_MAP.md)), geographic overview ([5.2](docs/PHASE_5_2_GEOGRAPHIC_MAP.md)), paired synthetic map in the emulator lab ([5.3](docs/PHASE_5_3_SYNTHETIC_MAP.md)), and offline street-map trials ([5.4](docs/PHASE_5_4_STREET_MAPS.md), [Monaco](docs/PHASE_5_4B_MONACO.md), [Alexandria](docs/PHASE_5_4C_ALEXANDRIA.md), [live synthetic street map](docs/LIVE_SYNTHETIC_STREET_MAP.md)). Freshness labels mark reports as last known at 90 seconds and hides them at 120. |
-| 6 | Geofence alerts | Arrival/departure deduplication and late/missed event behavior | Core [geofence alert policy](docs/GEOFENCE_ALERTS.md), plus fictional Places and alerts in the preview and paired lab. No OS geofences or system notifications yet. |
-| 7 | History | Query/pagination, trip summaries, retention/delete, privacy tests | Fictional, session-only trip history and replay in the preview and paired lab. No stored history, queries or retention yet. |
-| 8 | Reliability | One Pixel for initial independent controls, seven-day battery and offline/reboot/force-stop; both for genuine peer acceptance | In progress as independent workstreams. **8A** [physical Pixel checks](docs/PIXEL_FIELD_CHECK.md) can start on one available Pixel now; both-phone peer acceptance remains pending. **8B** battery tuning will use the 8A measurements. **8C** [private backend design](docs/PRIVATE_BACKEND_PLAN.md) is planning only, backed by paired emulator tests, including forced process interruption and restart. See also the [Alexandria Pixel benchmark](docs/ALEXANDRIA_PIXEL_BENCHMARK.md). |
-| 9 | Private deployment | Signed APK, secure signing key backup, update procedure and rollback plan | Not started. See [deployment notes](docs/DEPLOYMENT.md) and [cost model](docs/COST_MODEL.md). |
+| Phases | Milestone | Status |
+|---|---|---|
+| 1–5 | Foundation, native Android, adaptive tracking, family map, Places and History prototypes | Implemented offline/fictional; physical gates open |
+| 6–7 | Signed encrypted backend, identity, device replacement and retirement contracts | Synthetic implementation; PR #80 green |
+| 8 | Backend integration and security | Current: [device runtime integration](docs/DEVICE_RUNTIME_INTEGRATION.md) |
+| 9 | Physical tests and battery tuning | Parallel: [Pixel A first](docs/PIXEL_FIELD_CHECK.md), [offline trial](docs/PIXEL_LOCAL_TRIAL.md) |
+| 10–12 | Hosted synthetic validation, connected Android and paired acceptance | Upcoming; explicit authorization required |
+| 13–14 | Private production release and advanced features | Upcoming; real-data gates, signing, retention and cost review |
 
-The six initial 8C security-transition evidence increments have merged. The [connected-alpha integration blueprint](docs/CONNECTED_ALPHA_ARCHITECTURE.md) proposes the next increments, 8C.7–8C.11. Device-specific backend enforcement, durable integration, physical acceptance and explicit deployment approval remain open.
-
-The [integrated synthetic sharing increment](docs/INTEGRATED_SYNTHETIC_SHARING.md) adds a durable signed gateway lifecycle, host-side source-to-map prototype and a separate two-emulator Android smoke exercise. New-path Android recovery, physical acceptance, privacy and deployment remain open.
-
-Do not confuse the simulator, preview or emulator lab with a working location-sharing app.
+Technical history remains in the linked roadmap and historical phase documents. Do not confuse the simulator, preview or emulator lab with a working location-sharing app. The closed Worker version is not hosted activation.
 
 ## Modules
 

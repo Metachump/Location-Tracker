@@ -19,8 +19,9 @@ export default {
 };
 export class HostedFamilyObject {
   #ctx;#config;#clock;#identity;#engine;#store;#budget;#failed=false;
-  constructor(ctx,env,clock=()=>Date.now(),keyResolver,enrollmentApproval){
+  constructor(ctx,env,clock=()=>Date.now(),keyResolver,enrollmentApproval,registerLocalRetirement){
     this.#ctx=ctx;this.#clock=clock;this.#config=hostedConfig(env);
+    if(registerLocalRetirement!==undefined&&(typeof registerLocalRetirement!=='function'||typeof keyResolver!=='function'||enrollmentApproval?.allowRetirement!==true))throw Error('Retirement adapter is local-test-only');
     if(!this.#config)return;
     // Both optional adapters are trusted constructor-only injection for offline tests.
     // The deployed runtime supplies only ctx and env; there is no env mock JWKS
@@ -31,6 +32,15 @@ export class HostedFamilyObject {
     this.#budget=new TrialBudget(ctx.storage);
     this.#engine=new SyntheticDeviceEngine({accounts,clock,enrollmentApproval,verifyCredential:t=>this.#identity.claims(t),
       store:()=>{this.#store=new SQLiteSnapshot(ctx.storage);return this.#store;}});
+    // No instance method or public RPC/HTTP surface. Only the trusted fixture can
+    // receive this closure, with both a local resolver and retirement policy.
+    if(registerLocalRetirement)registerLocalRetirement(async(account,permit)=>{
+      return this.#ctx.blockConcurrencyWhile(async()=>{
+        if(this.#failed||!this.#engine)return unavailable();
+        try{return reply(200,this.#engine.retireDevice(account,permit));}
+        catch(error){if(error?.code==='DENIED')return denied();this.#failed=true;return unavailable();}
+      });
+    });
   }
   async fetch(request){
     if(!admitted(this.#config,request,this.#clock()))return denied();

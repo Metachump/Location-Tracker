@@ -10,6 +10,8 @@ import {SignJWT} from 'jose';
 import {FictionalEncryption} from '../../firebase/client/fictional-encryption.mjs';
 import {fingerprint} from '../../firebase/gateway/encrypted-protocol.mjs';
 import {createOperatorProfile,issueInitialApproval} from '../operator-approval.mjs';
+import {independentEnrollment} from '../independent-enrollment.mjs';
+import {identityScopeDigest} from '../hosted-identity-scope.mjs';
 
 const root=fileURLToPath(new URL('../.hosted-build/',import.meta.url));
 const A='lab-alice',B='lab-bob';
@@ -38,38 +40,53 @@ test('actual bundled candidate remains closed with disabled configuration',async
   assert.equal(res.status,403);
   assert.equal(res.headers.get('cache-control'),'no-store');
 });
-async function fixture(t,{independent=false}={}){
+async function fixture(t,{independent=false,retirement=false}={}){
+  if(retirement)independent=true;
+  let offset=0;
+  const now=()=>Date.now()+offset;
   const dir=mkdtempSync(join(tmpdir(),'family-hosted-runtime-')),gate=random();
   const records={alice:{role:'alice',subject:subjects.alice,audience},bob:{role:'bob',subject:subjects.bob,audience}};
   const passphrase=random(); // disposable fictional profile; private key stays in test host
-  const profile=independent?createOperatorProfile(records.alice,records.bob,passphrase):null;
+  const profile=independent&&!retirement?createOperatorProfile(records.alice,records.bob,passphrase):null;
+  const admin=retirement?device():null;
+  const mode=retirement?independentEnrollment({identityScope:identityScopeDigest({audience,authorizedPresenters:[audience],subjects}),adminPublicKey:admin.encoded,allowReplacement:true,allowRetirement:true}):null;
   const bindings={HOSTED_SYNTHETIC_ENABLED:'1',TRIAL_ACCESS_KEY:gate,TRIAL_EXPIRES_AT:String(Date.now()+3600000),
     GOOGLE_AUDIENCE:audience,GOOGLE_PRESENTERS:JSON.stringify(independent?[audience]:[audience,presenter]),
     GOOGLE_SUBJECTS:JSON.stringify(subjects),TEST_PUBLIC_JWKS:JSON.stringify(jwks),
-    ...(profile?{TEST_INDEPENDENT_ADMIN_PUBLIC_KEY:profile.adminPublicKey}:{})};
+    ...(profile?{TEST_INDEPENDENT_ADMIN_PUBLIC_KEY:profile.adminPublicKey}:{}),
+    ...(retirement?{TEST_INDEPENDENT_ADMIN_PUBLIC_KEY:admin.encoded,TEST_RETIREMENT_MODE:true}:{}),TEST_CLOCK_OFFSET:offset};
   let mf=new Miniflare(options('fixture',bindings,dir));
   t.after(async()=>{await mf.dispose();rmSync(dir,{recursive:true,force:true});});
   const devices={[A]:device(),[B]:device()},credentials={};
   const post=(path,body,credential,access=gate)=>mf.dispatchFetch('http://localhost'+path,{method:'POST',
     headers:{'content-type':'application/json','x-family-trial-access':access,...(credential?{authorization:'Bearer '+credential}:{})},
     body:JSON.stringify(body)});
-  function permit(account,now=Date.now()){
+  function signedPermit(account,d,purpose,generation,{issued=now(),expires=issued+120000,id=random()}={}){
+    assert.ok(mode);
+    const body=Buffer.from(JSON.stringify([purpose==='retire'?'family-tracker-emergency-retirement-v1':'family-tracker-independent-enrollment-v1',mode.scope,id,account,digest(Buffer.from(d.encoded,'base64url')),purpose,generation,issued,expires]));
+    return body.toString('base64url')+'.'+sign('sha256',body,admin.privateKey).toString('base64url');
+  }
+  function oldProof(account,old,next,approval,generation){
+    const body=Buffer.from(JSON.stringify(['family-tracker-old-device-replacement-v1',mode.scope,account,generation,digest(Buffer.from(old.encoded,'base64url')),digest(Buffer.from(next.encoded,'base64url')),digest(approval)]));
+    return {oldPublicKey:old.encoded,oldSignature:sign('sha256',body,old.privateKey).toString('base64url')};
+  }
+  function permit(account,time=now()){
+    if(retirement)return signedPermit(account,devices[account],'enroll',0,{issued:time});
     assert.ok(profile);const role=account===A?'alice':'bob',d=devices[account];
     return issueInitialApproval(profile,records.alice,records.bob,passphrase,
-      {role,purpose:'enroll',generation:0,publicKey:d.encoded},role,digest(Buffer.from(d.encoded,'base64url')),now).permit;
+      {role,purpose:'enroll',generation:0,publicKey:d.encoded},role,digest(Buffer.from(d.encoded,'base64url')),time).permit;
   }
-  async function login(account,purpose,generation,overrides={},approval){
-    const d=devices[account];
+  async function login(account,purpose,generation,overrides={},approval,d=devices[account],prior){
     const r=await post('/identity/begin',{purpose,generation,publicKey:d.encoded});
-    assert.equal(r.status,200,'identity challenge');const c=await r.json(),sec=Math.floor(Date.now()/1000);
+    assert.equal(r.status,200,'identity challenge');const c=await r.json(),sec=Math.floor(now()/1000);
     const idToken=await new SignJWT({iss:'https://accounts.google.com',aud:audience,azp:independent?audience:presenter,
       sub:account===A?subjects.alice:subjects.bob,nonce:c.nonce,iat:sec,exp:sec+300,...(independent?{}:{auth_time:sec}),...overrides})
       .setProtectedHeader({alg:'RS256',kid:'runtime-test-key'}).sign(rsa.privateKey);
-    const signature=sign('sha256',Buffer.from(JSON.stringify([c.message,digest(idToken),...(approval===undefined?[]:[digest(approval)])])),d.privateKey).toString('base64url');
-    return post('/identity/exchange',{nonce:c.nonce,idToken,signature,...(approval===undefined?{}:{enrollmentApproval:approval})});
+    const signature=sign('sha256',Buffer.from(JSON.stringify([c.message,digest(idToken),...(approval===undefined?[]:[digest(approval)]),...(prior?[digest(prior.oldPublicKey),digest(prior.oldSignature)]:[])])),d.privateKey).toString('base64url');
+    return post('/identity/exchange',{nonce:c.nonce,idToken,signature,...(approval===undefined?{}:{enrollmentApproval:approval}),...prior});
   }
-  async function grant(account,purpose,generation,approval){
-    const r=await login(account,purpose,generation,{},approval);assert.equal(r.status,200,'grant');
+  async function grant(account,purpose,generation,approval,d,prior){
+    const r=await login(account,purpose,generation,{},approval,d,prior);assert.equal(r.status,200,'grant');
     return (await r.json()).credential;
   }
   const challenge=async(account,request,credential=credentials[account])=>{
@@ -87,12 +104,13 @@ async function fixture(t,{independent=false}={}){
     if(r.status===403)return;
     assert.equal(r.status,200);assert.equal((await execute(account,request,await r.json(),credential)).status,403);
   }
-  async function internal(path,method='GET',body){
+  async function internalResponse(path,method='GET',body){
     const ns=await mf.getDurableObjectNamespace('TRIAL_FAMILY');
     const stub=ns.get(ns.idFromName('hosted-fictional-family-v1'));
     const r=await stub.fetch('http://localhost/__test/'+path,{method,...(body?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
-    assert.equal(r.status,200);return r.json();
+    return r;
   }
+  async function internal(path,method='GET',body){const r=await internalResponse(path,method,body);assert.equal(r.status,200);return r.json();}
   async function enroll(){
     for(const account of [A,B]){
       const initial=await grant(account,'enroll',0,independent?permit(account):undefined);
@@ -128,7 +146,7 @@ async function fixture(t,{independent=false}={}){
     }
     return {p,a,b,id};
   }
-  const advance=ms=>internal('advance','POST',{ms});
+  const advance=async ms=>{await internal('advance','POST',{ms});offset+=ms;};
   async function sample(account,e,s,slot,motion){
     const {capture}=await op(account,'capture',s);
     const scope={...s,sender:account,deviceGeneration:1,sequence:1,capture,keyId:e.id};
@@ -137,8 +155,8 @@ async function fixture(t,{independent=false}={}){
     return {scope,request,result:await op(account,'publish-encrypted',request)};
   }
   return {post,login,grant,op,denyOp,challenge,execute,credentials,enroll,pair,advance,sample,permit,devices,
-    state:()=>internal('state'),sweep:()=>internal('alarm','POST'),
-    restart:async()=>{await mf.dispose();mf=new Miniflare(options('fixture',bindings,dir));}};
+    state:()=>internal('state'),sweep:()=>internal('alarm','POST'),now,signedPermit,oldProof,internal,internalResponse,
+    restart:async()=>{await mf.dispose();mf=new Miniflare(options('fixture',{...bindings,TEST_CLOCK_OFFSET:offset},dir));}};
 }
 
 test('bundled hosted fixture exercises Google-shaped identity and two-way opaque exchange, retry, Stop and expiry',async t=>{
@@ -248,4 +266,89 @@ test('bundled independent registry survives restart without restoring credential
   assert.equal(after.enrollmentApprovalScope,before.enrollmentApprovalScope);
   assert.equal((await f.login(A,'replace',1,{auth_time:Math.floor(Date.now()/1000)})).status,403);
   await f.denyOp(A,'read',{pair:e.p});
+});
+
+async function activeEncrypted(f){
+  await f.enroll();const e=await f.pair();
+  const sa={pair:e.p,session:(await f.op(A,'start',{pair:e.p,session:0})).session};
+  const sb={pair:e.p,session:(await f.op(B,'start',{pair:e.p,session:0})).session};
+  await f.advance(5000);
+  const a=await f.sample(A,e,sa,2,'WALKING'),b=await f.sample(B,e,sb,1,'DRIVING');
+  assert.deepEqual(e.b.open((await f.op(B,'read',{pair:e.p})).report,a.scope),{slot:2,motion:'WALKING'});
+  assert.deepEqual(e.a.open((await f.op(A,'read',{pair:e.p})).report,b.scope),{slot:1,motion:'DRIVING'});
+  await f.advance(5000);await f.op(B,'capture',sb);
+  return {e,a,b};
+}
+function revoked(state){
+  assert.equal(state.pair.status,'revoked');
+  assert.ok(state.pair.sessions.every(s=>!s.enabled&&!s.report&&!s.ticket));
+  assert.ok(!Object.hasOwn(state.pair,'keys')&&!Object.hasOwn(state.pair,'confirmations'));
+}
+test('bundled replacement rotates the exact key, clears encrypted state and persists fences',async t=>{
+  const f=await fixture(t,{retirement:true});const {e}=await activeEncrypted(f);
+  const old=f.devices[A],next=device(),oldGrant=f.credentials[A],r={operation:'status',generation:1},c=await f.challenge(A,r);
+  await f.advance(60000); // reset login budget, remain within the report lease
+  const p=f.signedPermit(A,next,'replace',1),prior=f.oldProof(A,old,next,p,1);
+  assert.equal((await f.login(A,'replace',1,{},p,next)).status,403);
+  assert.equal((await f.login(A,'replace',1,{},p,next,f.oldProof(A,f.devices[B],next,p,1))).status,403);
+  const grant=await f.grant(A,'replace',1,p,next,prior);
+  const req={operation:'replace',generation:1,publicKey:next.encoded};
+  const proof=await f.challenge(A,req,grant),duplicate=await f.challenge(A,req,grant);
+  assert.equal((await f.execute(A,req,proof,grant)).status,403,'old key cannot execute proposed-key challenge');
+  f.devices[A]=next;
+  assert.equal((await f.op(A,'replace',{publicKey:next.encoded},1,grant)).generation,2);
+  assert.equal((await f.execute(A,req,duplicate,grant)).status,403);
+  assert.equal((await f.execute(A,r,c,oldGrant)).status,403);
+  const before=(await f.state()).state;revoked(before);
+  assert.equal(before.devices.find(d=>d.account===A).generation,2);
+  assert.equal(before.usedKeys.length,3);assert.equal(before.usedEnrollmentApprovals.length,3);
+  await f.restart();await f.advance(60000);
+  assert.equal((await f.login(A,'renew',1,{},undefined,old)).status,403);
+  assert.equal((await f.login(A,'replace',1,{},p,next,prior)).status,403);
+  f.credentials[A]=await f.grant(A,'renew',2);
+  assert.equal((await f.op(A,'status',{},2)).pair.status,'revoked');
+  await f.denyOp(A,'read',{pair:e.p},2);
+  const after=(await f.state()).state;
+  assert.deepEqual(after.devices,before.devices);assert.deepEqual(after.usedEnrollmentApprovals,before.usedEnrollmentApprovals);
+});
+test('bundled replacement expiration between challenge and commit leaves registry unchanged',async t=>{
+  const f=await fixture(t,{retirement:true});await f.enroll();
+  const next=device(),old=f.devices[A],p=f.signedPermit(A,next,'replace',1,{expires:f.now()+10000});
+  const g=await f.grant(A,'replace',1,p,next,f.oldProof(A,old,next,p,1));
+  const req={operation:'replace',generation:1,publicKey:next.encoded},c=await f.challenge(A,req,g);
+  const before=(await f.state()).state;f.devices[A]=next;await f.advance(11000);
+  assert.equal((await f.execute(A,req,c,g)).status,403);
+  assert.deepEqual((await f.state()).state,before);
+});
+test('bundled retirement is private, revokes ciphertext and remains terminal after restart',async t=>{
+  const f=await fixture(t,{retirement:true});const {e}=await activeEncrypted(f);
+  const p=f.signedPermit(A,f.devices[A],'retire',1),r={operation:'status',generation:1};
+  assert.equal((await f.post('/__test/retire',{account:A,permit:p})).status,404);
+  assert.equal((await f.post('/challenge',{request:{operation:'retire',generation:1}},f.credentials[A])).status,403);
+  assert.equal((await f.internalResponse('retire','POST',{account:B,permit:p})).status,403);
+  const ca=await f.challenge(A,r),cb=await f.challenge(B,r);
+  assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,200);
+  const before=(await f.state()).state;revoked(before);
+  assert.equal(before.retirements.length,1);assert.equal(before.usedKeys.length,2);
+  assert.equal((await f.execute(A,r,ca)).status,403);assert.equal((await f.execute(B,r,cb)).status,403);
+  assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,403);
+  await f.denyOp(B,'read',{pair:e.p});assert.equal((await f.op(B,'status')).pair.status,'revoked');
+  await f.restart();await f.advance(60000);
+  assert.equal((await f.login(A,'renew',1)).status,403);
+  assert.equal((await f.login(A,'enroll',0,{},f.permit(A))).status,403);
+  f.credentials[B]=await f.grant(B,'renew',1);
+  await f.denyOp(B,'invite-encrypted',{peer:A,revision:before.revision});
+  assert.deepEqual((await f.state()).state.retirements,before.retirements);
+});
+test('SQLite failed retirement write leaves prior snapshot intact, fails closed, and requires retry',async t=>{
+  const f=await fixture(t,{retirement:true});await activeEncrypted(f);
+  const p=f.signedPermit(A,f.devices[A],'retire',1),before=(await f.state()).state;
+  await f.internal('fail-save','POST');
+  assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,503);
+  assert.deepEqual((await f.state()).state,before);
+  assert.equal((await f.post('/challenge',{request:{operation:'status',generation:1}},f.credentials[A])).status,503);
+  await f.internal('restore-save','POST');await f.restart();
+  const reopened=(await f.state()).state;revoked(reopened);assert.deepEqual(reopened.retirements,[]);
+  assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,200);
+  const after=(await f.state()).state;revoked(after);assert.equal(after.retirements.length,1);
 });
