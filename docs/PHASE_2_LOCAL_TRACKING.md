@@ -1,5 +1,7 @@
 # Phase 2 — Native local tracking (0.2.0)
 
+Current physical acceptance: [single-Pixel-first field checks](PIXEL_FIELD_CHECK.md) supersede the historical both-devices-first wording below. A can satisfy initial independent functional checks; B must separately consent and pass its essential compatibility checks before joining. Historical cadence values below describe this earlier phase; use the current app's displayed targets.
+
 ## Implementation
 - Existing synthetic simulator preserved; local mode is separate. Every session requires explicit opt-in and a visible Start action. Grant precise location, physical activity and notifications; deny any permission and no collection starts. No background-location permission is requested. Notification visibility and system location are checked at startup and each policy evaluation.
 - Location foreground service started only by the visible activity, with persistent notification and Stop action. No boot receiver, automatic restart, remote start, Firebase, or location database. Stop/pause clears in-memory coordinates, state and counters; callbacks are removed/canceled and late callbacks ignored. Android/Google Play services may independently handle location and network behavior; app requests no direct INTERNET permission and has no network client.
