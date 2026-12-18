@@ -1,5 +1,9 @@
 # Project status — 2026-12-17
 
+## Secure operator issuance (8C.11D.2C.2D.2B)
+
+PR #76 merged at 806a5c8; six automatic workflows passed. User reports physical Pixel A testing underway; no results accepted yet. Added local-only operator approval tooling with distinct private subject/audience checks, passphrase-encrypted P-256 administrator profile, signed identity-scope pin, independent fingerprint/role review and exact expiring initial-enrollment permit generation. No real keys created, hosted runtime wiring, deployment or billing. Four new offline tests added (expected 37 contracts + 3 existing bundled runtime tests); CI required. Do not initialize actual profile before Android presenter/request design is reviewed. Replacement/recovery remains denied. See [operator approval](docs/OPERATOR_APPROVAL.md).
+
 ## Single-Pixel-first physical testing (8A)
 
 PR #75 merged at 65ab2a5; all six required workflows passed on fdcccef. User confirmed one physical Pixel is available and approved one-device-first testing for independent behavior. The verified isolated Pixel Trial artifact from successful Build and test run 50193527622, artifact 17179384612, package family.tracker.app.pixeltrial, versionCode 5, no INTERNET or background location permission; APK SHA-256 from packaging log: 1f2b4dcb9c9c73a8a2ccaaad67b80305dea9336aae6c597fb03bd82d006fbca8. Artifact expires 2026-12-31 ET. This is not a connected APK. User can begin A immediately using this build and the [field check](docs/PIXEL_FIELD_CHECK.md).

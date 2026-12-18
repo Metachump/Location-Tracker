@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test/local.test.mjs test/identity.test.mjs test/hosted-preflight.test.mjs test/closed-deployment-guard.test.mjs test/google-probe.test.mjs test/independent-enrollment.test.mjs",
+    "test": "node --test test/local.test.mjs test/identity.test.mjs test/hosted-preflight.test.mjs test/closed-deployment-guard.test.mjs test/google-probe.test.mjs test/independent-enrollment.test.mjs test/operator-approval.test.mjs",
     "build:hosted:local": "node build-hosted-local.mjs",
     "test:hosted:runtime": "node --test test/hosted-runtime.test.mjs"
   },
