@@ -17,10 +17,12 @@ function deviceKey(encoded){
 }
 
 export class DeviceCredentialLifecycle {
-  #verifyIdentity; #clock; #current; #last=-1; #pending=new Map(); #grants=new Map();
+  #verifyIdentity; #enrollmentApproval; #clock; #current; #last=-1; #pending=new Map(); #grants=new Map();
   #order=0; #latest=new Map(); #inflight=0; #closed=false;
-  constructor({verifyIdentity,clock,currentDevice}){
+  constructor({verifyIdentity,clock,currentDevice,enrollmentApproval}){
     check(typeof verifyIdentity==='function'&&typeof clock==='function'&&typeof currentDevice==='function');
+    check(enrollmentApproval===undefined||typeof enrollmentApproval?.verify==='function');
+    this.#enrollmentApproval=enrollmentApproval;
     this.#verifyIdentity=verifyIdentity;this.#clock=clock;this.#current=currentDevice;
   }
   #now(){
@@ -45,40 +47,51 @@ export class DeviceCredentialLifecycle {
   }
 
   exchange(request){
-    const now=this.#now();exact(request,['nonce','idToken','signature']);
+    const now=this.#now();
+    const independentlyApproved=Object.hasOwn(request??{},'enrollmentApproval');
+    exact(request,['nonce','idToken','signature',...(independentlyApproved?['enrollmentApproval']:[])]);
     const p=this.#pending.get(request.nonce);check(p);
     this.#pending.delete(request.nonce);
     check(typeof request.idToken==='string'&&request.idToken.length<=6000);
-    const proof=Buffer.from(JSON.stringify([p.message,digest(request.idToken)]));
+    const permit=independentlyApproved?request.enrollmentApproval:undefined;
+    if(independentlyApproved)check(this.#enrollmentApproval&&p.purpose==='enroll'&&typeof permit==='string'&&permit.length<=2048);
+    const proof=Buffer.from(JSON.stringify([p.message,digest(request.idToken),...(independentlyApproved?[digest(permit)]:[])]));
     check(verify('sha256',proof,p.key,bytes(request.signature,80)));
     check(this.#inflight<4);
     const identity=this.#verifyIdentity(request.idToken,request.nonce,now);
     if(identity&&typeof identity.then==='function'){
       this.#inflight++;
-      return Promise.resolve(identity).then(i=>this.#finish(p,i)).finally(()=>this.#inflight--);
+      return Promise.resolve(identity).then(i=>this.#finish(p,i,permit)).finally(()=>this.#inflight--);
     }
-    return this.#finish(p,identity);
+    return this.#finish(p,identity,permit);
   }
-  #finish(p,identity){
+  #finish(p,identity,permit){
     const now=this.#now();
     check(identity&&['lab-alice','lab-bob'].includes(identity.account)&&Number.isSafeInteger(identity.authAt)&&
       identity.authAt>=0&&identity.authAt<=now&&Number.isSafeInteger(identity.expiresAt)&&identity.expiresAt>now&&
       now<p.expiresAt&&p.order>(this.#latest.get(identity.account)??0));
     const current=this.#current(identity.account);
+    let approval;
     if(p.purpose==='renew')check(current&&current.generation===p.generation&&current.fingerprint===p.fingerprint);
-    else {
+    else if(this.#enrollmentApproval){
+      // Independent registry requires a separate permit for initial enrollment.
+      // All replacement/recovery is deliberately blocked until old-device proof is implemented.
+      check(p.purpose==='enroll'&&!current&&permit!==undefined);
+      approval=this.#enrollmentApproval.verify(permit,{account:identity.account,fingerprint:p.fingerprint,
+        purpose:p.purpose,generation:p.generation,now});
+    } else {
       check(identity.authAt>0&&now-identity.authAt<60000);
       if(p.purpose==='enroll')check(!current);
       else check(current&&current.generation===p.generation&&p.generation<32&&identity.authAt>current.changedAt&&current.fingerprint!==p.fingerprint);
     }
     this.#latest.set(identity.account,p.order);
-    const token=nonce(),expiresAt=Math.min(now+300000,identity.expiresAt);
+    const token=nonce(),expiresAt=Math.min(now+300000,identity.expiresAt,approval?.expiresAt??Infinity);
     // At most one grant per account/purpose family: a new successful exchange
     // invalidates all earlier grants for that account. No refresh token is stored.
     for(const [id,g] of this.#grants)if(g.account===identity.account)this.#grants.delete(id);
     this.#grants.set(digest(token),{account:identity.account,audience:GATEWAY_AUDIENCE,
       authAt:identity.authAt,issuedAt:now,expiresAt,boundFingerprint:p.fingerprint,
-      boundGeneration:p.generation,purpose:p.purpose});
+      boundGeneration:p.generation,purpose:p.purpose,...(approval?{enrollmentApproval:permit}:{})});
     return {credential:token,expiresAt};
   }
 

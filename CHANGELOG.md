@@ -1,5 +1,9 @@
 # Changelog
 
+## Independent initial enrollment contract
+
+- Verified PR #74 green and recorded both live Google identity probes as successful except missing auth_time. Added opt-in locally tested signed, key/role/scope-bound, expiring single-use enrollment permits with atomic durable consumption and pinned scope, with all independent-mode replacement/recovery denied. Seven new tests: 33 local contract plus three existing bundled runtime tests passed, both dry-run builds and disabled preflight passed. No hosted wiring, admin signing tool, billing, deployment or real data.
+
 ## Google identity feasibility
 
 - Recorded successful closed Cloudflare deployment. Added private loopback Google identity probe, four offline tests and independent device authorization proposal; existing enrollment security unchanged. No activation or real data.

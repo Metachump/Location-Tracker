@@ -1,5 +1,6 @@
 // Google verifier adapter, not a public endpoint. No live calls in tests.
 import {createRemoteJWKSet,decodeProtectedHeader,jwtVerify} from 'jose';
+import {identityScopeDigest} from './hosted-identity-scope.mjs';
 import {DeviceCredentialLifecycle} from './device-credential-lifecycle.mjs';
 export const GOOGLE_JWKS='https://www.googleapis.com/oauth2/v3/certs';
 const issuers=['https://accounts.google.com','accounts.google.com'];
@@ -34,7 +35,9 @@ export function googleIdentityVerifier({audience,authorizedPresenters,subjects,k
   };
 }
 export class GoogleIdentity extends DeviceCredentialLifecycle {
-  constructor({clock,currentDevice,...config}){
-    super({clock,currentDevice,verifyIdentity:googleIdentityVerifier(config)});
+  constructor({clock,currentDevice,enrollmentApproval,...config}){
+    const verifyIdentity=googleIdentityVerifier(config);
+    check(enrollmentApproval===undefined||enrollmentApproval?.identityScope===identityScopeDigest(config));
+    super({clock,currentDevice,enrollmentApproval,verifyIdentity});
   }
 }
