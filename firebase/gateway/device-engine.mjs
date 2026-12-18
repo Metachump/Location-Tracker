@@ -73,7 +73,8 @@ export class SyntheticDeviceEngine {
     this.#verifyCredential = verifyCredential;
     requireValid(enrollmentApproval===undefined||(store&&typeof enrollmentApproval?.verify==='function'&&
       typeof enrollmentApproval.scope==='string'&&/^[A-Za-z0-9_-]{43}$/.test(enrollmentApproval.scope)&&
-      (!enrollmentApproval.allowReplacement||typeof enrollmentApproval.verifyReplacement==='function')));
+      (!enrollmentApproval.allowReplacement||typeof enrollmentApproval.verifyReplacement==='function')&&
+      (!enrollmentApproval.allowRetirement||enrollmentApproval.allowReplacement&&typeof enrollmentApproval.verifyRetirement==='function')));
     this.#enrollmentApproval=enrollmentApproval;
     this.#clock = clock ?? (()=>Math.floor(performance.now()));
     const initial={accounts:[...accounts].sort(),devices:[],usedKeys:[],revision:0,pair:null,last:-1};
@@ -100,9 +101,28 @@ export class SyntheticDeviceEngine {
         requireValid(!Object.hasOwn(this.#state,'usedEnrollmentApprovals'));
         if(enrollmentApproval){
           requireValid(this.#state.devices.length===0&&this.#state.usedKeys.length===0&&!this.#state.pair);
-          this.#commit({...this.#state,enrollmentApprovalScope:enrollmentApproval.scope,usedEnrollmentApprovals:[]},now);
+          this.#commit({...this.#state,enrollmentApprovalScope:enrollmentApproval.scope,usedEnrollmentApprovals:[],...(enrollmentApproval.allowRetirement?{retirements:[]}: {})},now);
         }
       }
+      // Terminal tombstones are separate from the enrollment/generation accounting.
+      if(enrollmentApproval?.allowRetirement){
+        const retired=this.#state.retirements;
+        requireValid(Array.isArray(retired)&&retired.length<=2&&
+          new Set(retired.map(t=>t.account)).size===retired.length&&new Set(retired.map(t=>t.approvalId)).size===retired.length);
+        for(const t of retired){
+          exactKeys(t,['account','fingerprint','generation','approvalId','retiredAt']);
+          const d=this.#state.devices.find(d=>d.account===t.account);
+          requireValid(d&&d.fingerprint===t.fingerprint&&d.generation===t.generation&&
+            typeof t.approvalId==='string'&&/^[A-Za-z0-9_-]{43}$/.test(t.approvalId)&&
+            !this.#state.usedEnrollmentApprovals.includes(t.approvalId)&&integer(t.retiredAt)&&
+            t.retiredAt>=d.changedAt&&t.retiredAt<=this.#state.last);
+        }
+        if(retired.length&&this.#state.pair){
+          requireValid(this.#state.pair.status==='revoked'&&
+            this.#state.pair.sessions.every(s=>!s.enabled&&!s.report&&!s.ticket)&&
+            !Object.hasOwn(this.#state.pair,'keys')&&!Object.hasOwn(this.#state.pair,'confirmations'));
+        }
+      }else requireValid(!Object.hasOwn(this.#state,'retirements'));
       // Recover keys and generation fences, but never restore sharing or invitations.
       for(const d of this.#state.devices) requireValid(this.#accounts.has(d.account)&&
         keyFrom(d.publicKey).fingerprint===d.fingerprint&&this.#state.usedKeys.includes(d.fingerprint));
@@ -125,10 +145,31 @@ export class SyntheticDeviceEngine {
     if(Object.values(removed).some(Boolean)) this.#commit(next,now);
     return Object.freeze(removed);
   }
+  #retired(account){return Boolean(this.#state.retirements?.some(t=>t.account===account));}
+  /** Trusted in-process denial only; never exposed through normalize or HTTP. */
+  retireDevice(account,permit){
+    const now=this.#now();
+    requireValid(this.#enrollmentApproval?.allowRetirement&&this.#accounts.has(account)&&!this.#retired(account));
+    const d=this.#state.devices.find(d=>d.account===account);
+    requireValid(d);
+    const approval=this.#enrollmentApproval.verifyRetirement(permit,{account,fingerprint:d.fingerprint,
+      purpose:'retire',generation:d.generation,now});
+    requireValid(typeof approval?.id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(approval.id)&&
+      !this.#state.usedEnrollmentApprovals.includes(approval.id)&&
+      !this.#state.retirements.some(t=>t.approvalId===approval.id));
+    const next=structuredClone(this.#state);
+    next.retirements.push({account,fingerprint:d.fingerprint,generation:d.generation,approvalId:approval.id,retiredAt:now});
+    next.devices.find(d=>d.account===account).value=null;
+    invalidatePair(next);
+    this.#commit(next,now);
+    this.#pending.clear();
+    return Object.freeze({retired:true,generation:d.generation});
+  }
   /** Trusted identity adapter only: return public device metadata, never client-facing. */
   currentDevice(account) {
+    requireValid(!this.#closed&&!this.#failed);
     const d=this.#state.devices.find(d=>d.account===account);
-    return d?{generation:d.generation,fingerprint:d.fingerprint,changedAt:d.changedAt}:null;
+    return d?{generation:d.generation,fingerprint:d.fingerprint,changedAt:d.changedAt,...(this.#retired(account)?{retired:true}:{})}:null;
   }
   close() { this.#closed=true;this.#pending.clear();this.#store?.close(); }
 
@@ -170,6 +211,8 @@ export class SyntheticDeviceEngine {
         boundGeneration:claims.boundGeneration,purpose:claims.purpose}:{})};
   }
   #eligible(p, r, now) {
+    requireValid(!this.#retired(p.account));
+    if(r.op==='invite'||r.op==='invite-encrypted')requireValid(!this.#retired(r.request.peer));
     const current = this.#state.devices.find(d=>d.account===p.account);
     if(p.purpose) {
       requireValid(p.boundGeneration===r.generation&&
@@ -191,7 +234,8 @@ export class SyntheticDeviceEngine {
           approval=this.#enrollmentApproval.verifyReplacement(p.enrollmentApproval,{...context,currentFingerprint:current.fingerprint},p.replacementProof);
         }
         requireValid(typeof approval?.id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(approval.id)&&
-          !this.#state.usedEnrollmentApprovals.includes(approval.id));
+          !this.#state.usedEnrollmentApprovals.includes(approval.id)&&
+          !this.#state.retirements?.some(t=>t.approvalId===approval.id));
       }else requireValid(now - p.authAt < REAUTH_TTL_MS);
       if (r.op === 'enroll') requireValid(!current);
       else requireValid(current && current.generation === r.generation &&
