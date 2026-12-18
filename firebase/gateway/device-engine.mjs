@@ -62,15 +62,18 @@ function normalize(request) {
  * No asynchronous work occurs between checking authorization and mutating state.
  */
 export class SyntheticDeviceEngine {
-  #accounts; #verifyCredential; #clock; #last = -1; #instance = randomUUID();
+  #accounts; #verifyCredential; #enrollmentApproval; #clock; #last = -1; #instance = randomUUID();
   #state; #store; #closed=false; #failed=false; #pending = new Map();
 
-  constructor({accounts, verifyCredential, clock, store}) {
+  constructor({accounts, verifyCredential, clock, store, enrollmentApproval}) {
     requireValid(Array.isArray(accounts) && accounts.length === 2 &&
       new Set(accounts).size === 2 && accounts.every(a => typeof a === 'string' && /^lab-[a-z0-9-]{1,64}$/.test(a)) &&
       typeof verifyCredential === 'function' && (clock === undefined || typeof clock === 'function') && (!store || typeof clock === 'function'));
     this.#accounts = new Set(accounts);
     this.#verifyCredential = verifyCredential;
+    requireValid(enrollmentApproval===undefined||(store&&typeof enrollmentApproval?.verify==='function'&&
+      typeof enrollmentApproval.scope==='string'&&/^[A-Za-z0-9_-]{43}$/.test(enrollmentApproval.scope)));
+    this.#enrollmentApproval=enrollmentApproval;
     this.#clock = clock ?? (()=>Math.floor(performance.now()));
     const initial={accounts:[...accounts].sort(),devices:[],usedKeys:[],revision:0,pair:null,last:-1};
     this.#store=store?.();
@@ -81,6 +84,20 @@ export class SyntheticDeviceEngine {
         integer(this.#state.revision));
       this.#last=this.#state.last;
       const now=this.#now();
+      // Pin independent mode, identity scope and administrator key on first use.
+      // Never silently migrate an existing enrolled registry or reopen it in legacy mode.
+      if(Object.hasOwn(this.#state,'enrollmentApprovalScope')){
+        requireValid(enrollmentApproval&&this.#state.enrollmentApprovalScope===enrollmentApproval.scope&&
+          Array.isArray(this.#state.usedEnrollmentApprovals)&&this.#state.usedEnrollmentApprovals.length<=2&&this.#state.usedEnrollmentApprovals.length===this.#state.devices.length&&
+          new Set(this.#state.usedEnrollmentApprovals).size===this.#state.usedEnrollmentApprovals.length&&
+          this.#state.usedEnrollmentApprovals.every(id=>typeof id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(id)));
+      }else{
+        requireValid(!Object.hasOwn(this.#state,'usedEnrollmentApprovals'));
+        if(enrollmentApproval){
+          requireValid(this.#state.devices.length===0&&this.#state.usedKeys.length===0&&!this.#state.pair);
+          this.#commit({...this.#state,enrollmentApprovalScope:enrollmentApproval.scope,usedEnrollmentApprovals:[]},now);
+        }
+      }
       // Recover keys and generation fences, but never restore sharing or invitations.
       for(const d of this.#state.devices) requireValid(this.#accounts.has(d.account)&&
         keyFrom(d.publicKey).fingerprint===d.fingerprint&&this.#state.usedKeys.includes(d.fingerprint));
@@ -130,7 +147,12 @@ export class SyntheticDeviceEngine {
     if(scoped) requireValid(typeof claims.boundFingerprint==='string'&&/^[A-Za-z0-9_-]{43}$/.test(claims.boundFingerprint)&&
       integer(claims.boundGeneration)&&claims.boundGeneration>=0&&claims.boundGeneration<=MAX_GENERATION&&
       ['enroll','replace','renew'].includes(claims.purpose));
+    if(this.#enrollmentApproval)requireValid(scoped);
+    const independent=Object.hasOwn(claims,'enrollmentApproval');
+    if(independent)requireValid(this.#enrollmentApproval&&scoped&&claims.purpose==='enroll'&&
+      typeof claims.enrollmentApproval==='string'&&claims.enrollmentApproval.length<=2048);
     return {account:claims.account, authAt:claims.authAt, expiresAt:claims.expiresAt,
+      ...(independent?{enrollmentApproval:claims.enrollmentApproval}:{}),
       credentialHash:hash(credential),...(scoped?{boundFingerprint:claims.boundFingerprint,
         boundGeneration:claims.boundGeneration,purpose:claims.purpose}:{})};
   }
@@ -142,11 +164,19 @@ export class SyntheticDeviceEngine {
         p.boundFingerprint===(r.rotation?r.proposed.fingerprint:current?.fingerprint));
     }
     if (r.rotation) {
-      requireValid(now - p.authAt < REAUTH_TTL_MS && !this.#state.usedKeys.includes(r.proposed.fingerprint));
+      requireValid(!this.#state.usedKeys.includes(r.proposed.fingerprint));
+      let approval;
+      if(this.#enrollmentApproval){
+        requireValid(r.op==='enroll'&&p.purpose==='enroll'&&p.enrollmentApproval);
+        approval=this.#enrollmentApproval.verify(p.enrollmentApproval,{account:p.account,fingerprint:r.proposed.fingerprint,
+          purpose:r.op,generation:r.generation,now});
+        requireValid(typeof approval?.id==='string'&&/^[A-Za-z0-9_-]{43}$/.test(approval.id)&&
+          !this.#state.usedEnrollmentApprovals.includes(approval.id));
+      }else requireValid(now - p.authAt < REAUTH_TTL_MS);
       if (r.op === 'enroll') requireValid(!current);
       else requireValid(current && current.generation === r.generation &&
         current.generation < MAX_GENERATION && p.authAt > current.changedAt);
-      return r.proposed;
+      return {...r.proposed,...(approval?{approvalId:approval.id}:{})};
     }
     requireValid(current && current.generation === r.generation);
     return {...current,...keyFrom(current.publicKey)};
@@ -190,6 +220,8 @@ export class SyntheticDeviceEngine {
     if (r.rotation) {
       const generation=r.generation+1;
       next.usedKeys.push(signer.fingerprint);
+      // Approval consumption and device registration share one durable snapshot commit.
+      if(signer.approvalId)next.usedEnrollmentApprovals.push(signer.approvalId);
       next.devices=next.devices.filter(d=>d.account!==p.account);
       next.devices.push({account:p.account,publicKey:signer.key.export({format:'der',type:'spki'}).toString('base64url'),
         fingerprint:signer.fingerprint,generation,changedAt:now,value:null});
