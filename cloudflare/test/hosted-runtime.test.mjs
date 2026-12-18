@@ -9,6 +9,7 @@ import {Miniflare} from 'miniflare';
 import {SignJWT} from 'jose';
 import {FictionalEncryption} from '../../firebase/client/fictional-encryption.mjs';
 import {fingerprint} from '../../firebase/gateway/encrypted-protocol.mjs';
+import {createOperatorProfile,issueInitialApproval} from '../operator-approval.mjs';
 
 const root=fileURLToPath(new URL('../.hosted-build/',import.meta.url));
 const A='lab-alice',B='lab-bob';
@@ -37,29 +38,38 @@ test('actual bundled candidate remains closed with disabled configuration',async
   assert.equal(res.status,403);
   assert.equal(res.headers.get('cache-control'),'no-store');
 });
-async function fixture(t){
+async function fixture(t,{independent=false}={}){
   const dir=mkdtempSync(join(tmpdir(),'family-hosted-runtime-')),gate=random();
+  const records={alice:{role:'alice',subject:subjects.alice,audience},bob:{role:'bob',subject:subjects.bob,audience}};
+  const passphrase=random(); // disposable fictional profile; private key stays in test host
+  const profile=independent?createOperatorProfile(records.alice,records.bob,passphrase):null;
   const bindings={HOSTED_SYNTHETIC_ENABLED:'1',TRIAL_ACCESS_KEY:gate,TRIAL_EXPIRES_AT:String(Date.now()+3600000),
-    GOOGLE_AUDIENCE:audience,GOOGLE_PRESENTERS:JSON.stringify([audience,presenter]),
-    GOOGLE_SUBJECTS:JSON.stringify(subjects),TEST_PUBLIC_JWKS:JSON.stringify(jwks)};
+    GOOGLE_AUDIENCE:audience,GOOGLE_PRESENTERS:JSON.stringify(independent?[audience]:[audience,presenter]),
+    GOOGLE_SUBJECTS:JSON.stringify(subjects),TEST_PUBLIC_JWKS:JSON.stringify(jwks),
+    ...(profile?{TEST_INDEPENDENT_ADMIN_PUBLIC_KEY:profile.adminPublicKey}:{})};
   let mf=new Miniflare(options('fixture',bindings,dir));
   t.after(async()=>{await mf.dispose();rmSync(dir,{recursive:true,force:true});});
   const devices={[A]:device(),[B]:device()},credentials={};
   const post=(path,body,credential,access=gate)=>mf.dispatchFetch('http://localhost'+path,{method:'POST',
     headers:{'content-type':'application/json','x-family-trial-access':access,...(credential?{authorization:'Bearer '+credential}:{})},
     body:JSON.stringify(body)});
-  async function login(account,purpose,generation,overrides={}){
+  function permit(account,now=Date.now()){
+    assert.ok(profile);const role=account===A?'alice':'bob',d=devices[account];
+    return issueInitialApproval(profile,records.alice,records.bob,passphrase,
+      {role,purpose:'enroll',generation:0,publicKey:d.encoded},role,digest(Buffer.from(d.encoded,'base64url')),now).permit;
+  }
+  async function login(account,purpose,generation,overrides={},approval){
     const d=devices[account];
     const r=await post('/identity/begin',{purpose,generation,publicKey:d.encoded});
     assert.equal(r.status,200,'identity challenge');const c=await r.json(),sec=Math.floor(Date.now()/1000);
-    const idToken=await new SignJWT({iss:'https://accounts.google.com',aud:audience,azp:presenter,
-      sub:account===A?subjects.alice:subjects.bob,nonce:c.nonce,iat:sec,exp:sec+300,auth_time:sec,...overrides})
+    const idToken=await new SignJWT({iss:'https://accounts.google.com',aud:audience,azp:independent?audience:presenter,
+      sub:account===A?subjects.alice:subjects.bob,nonce:c.nonce,iat:sec,exp:sec+300,...(independent?{}:{auth_time:sec}),...overrides})
       .setProtectedHeader({alg:'RS256',kid:'runtime-test-key'}).sign(rsa.privateKey);
-    const signature=sign('sha256',Buffer.from(JSON.stringify([c.message,digest(idToken)])),d.privateKey).toString('base64url');
-    return post('/identity/exchange',{nonce:c.nonce,idToken,signature});
+    const signature=sign('sha256',Buffer.from(JSON.stringify([c.message,digest(idToken),...(approval===undefined?[]:[digest(approval)])])),d.privateKey).toString('base64url');
+    return post('/identity/exchange',{nonce:c.nonce,idToken,signature,...(approval===undefined?{}:{enrollmentApproval:approval})});
   }
-  async function grant(account,purpose,generation){
-    const r=await login(account,purpose,generation);assert.equal(r.status,200,'grant');
+  async function grant(account,purpose,generation,approval){
+    const r=await login(account,purpose,generation,{},approval);assert.equal(r.status,200,'grant');
     return (await r.json()).credential;
   }
   const challenge=async(account,request,credential=credentials[account])=>{
@@ -85,7 +95,7 @@ async function fixture(t){
   }
   async function enroll(){
     for(const account of [A,B]){
-      const initial=await grant(account,'enroll',0);
+      const initial=await grant(account,'enroll',0,independent?permit(account):undefined);
       await op(account,'enroll',{publicKey:devices[account].encoded},0,initial);
       credentials[account]=await grant(account,'renew',1);
     }
@@ -126,7 +136,7 @@ async function fixture(t){
     const request={...rest,...(account===A?e.a:e.b).seal(scope,slot,motion)};
     return {scope,request,result:await op(account,'publish-encrypted',request)};
   }
-  return {post,login,grant,op,denyOp,challenge,execute,credentials,enroll,pair,advance,sample,
+  return {post,login,grant,op,denyOp,challenge,execute,credentials,enroll,pair,advance,sample,permit,devices,
     state:()=>internal('state'),sweep:()=>internal('alarm','POST'),
     restart:async()=>{await mf.dispose();mf=new Miniflare(options('fixture',bindings,dir));}};
 }
@@ -174,5 +184,68 @@ test('bundled hosted fixture restart retains device registry but denies grants, 
   f.credentials[A]=await f.grant(A,'renew',1);
   const status=await f.op(A,'status');assert.equal(status.pair.status,'revoked');assert.equal(status.pair.enabled,false);
   assert.equal((await f.state()).state.devices.length,2);
+  await f.denyOp(A,'read',{pair:e.p});
+});
+
+test('bundled independent mode requires the offline operator permit and exchanges encrypted fictional reports',async t=>{
+  const f=await fixture(t,{independent:true});
+  // Two denied login exchanges and four valid ones fit the 12/minute budget.
+  assert.equal((await f.login(A,'enroll',0,{auth_time:Math.floor(Date.now()/1000)})).status,403,'fresh Google alone is insufficient');
+  assert.equal((await f.login(A,'enroll',0)).status,403,'missing auth_time and missing approval denied');
+  await f.enroll();
+  const saved=(await f.state()).state;
+  assert.equal(saved.devices.length,2);
+  assert.equal(saved.usedEnrollmentApprovals.length,2);
+  assert.equal(new Set(saved.usedEnrollmentApprovals).size,2);
+  assert.match(saved.enrollmentApprovalScope,/^[A-Za-z0-9_-]{43}$/);
+  const e=await f.pair();
+  const sa={pair:e.p,session:(await f.op(A,'start',{pair:e.p,session:0})).session};
+  const sb={pair:e.p,session:(await f.op(B,'start',{pair:e.p,session:0})).session};
+  await f.advance(5000);
+  const a=await f.sample(A,e,sa,2,'WALKING'),b=await f.sample(B,e,sb,1,'DRIVING');
+  assert.deepEqual(e.b.open((await f.op(B,'read',{pair:e.p})).report,a.scope),{slot:2,motion:'WALKING'});
+  assert.deepEqual(e.a.open((await f.op(A,'read',{pair:e.p})).report,b.scope),{slot:1,motion:'DRIVING'});
+  for(const s of (await f.state()).state.pair.sessions)assert.ok(s.report.ciphertext&&!('slot' in s.report)&&!('motion' in s.report));
+  await f.op(A,'stop',sa);
+  assert.equal((await f.op(B,'read',{pair:e.p})).report,null);
+  await f.op(B,'unpair',{pair:e.p});
+  await f.denyOp(A,'read',{pair:e.p});
+});
+test('bundled independent mode denies expired permits and expiration after challenge before execution',async t=>{
+  const f=await fixture(t,{independent:true}),request={operation:'enroll',generation:0,publicKey:f.devices[A].encoded};
+  assert.equal((await f.login(A,'enroll',0,{},f.permit(B))).status,403,'wrong role and key permit denied');
+  assert.equal((await f.login(A,'enroll',0,{},f.permit(A,Date.now()-121000))).status,403);
+  const permit=f.permit(A,Date.now()-110000);
+  const initial=await f.grant(A,'enroll',0,permit);
+  const c=await f.challenge(A,request,initial);
+  await f.advance(12000);
+  assert.equal((await f.execute(A,request,c,initial)).status,403);
+  const state=(await f.state()).state;
+  assert.equal(state.devices.length,0);
+  assert.equal(state.usedEnrollmentApprovals.length,0);
+  const retry=await f.grant(A,'enroll',0,f.permit(A));
+  assert.equal((await f.op(A,'enroll',{publicKey:request.publicKey},0,retry)).generation,1);
+  const committed=(await f.state()).state;
+  assert.equal(committed.usedEnrollmentApprovals.length,1);
+  assert.ok(!JSON.stringify(committed).includes(permit));
+});
+test('bundled independent registry survives restart without restoring credentials or consent; replacement stays denied',async t=>{
+  const f=await fixture(t,{independent:true});
+  await f.enroll();
+  const e=await f.pair();
+  await f.op(A,'start',{pair:e.p,session:0});
+  const before=(await f.state()).state;
+  const old=f.credentials[A],request={operation:'status',generation:1},c=await f.challenge(A,request);
+  await f.restart();
+  assert.equal((await f.execute(A,request,c,old)).status,403);
+  assert.equal((await f.post('/challenge',{request},old)).status,403);
+  f.credentials[A]=await f.grant(A,'renew',1);
+  const status=await f.op(A,'status');
+  assert.equal(status.pair.status,'revoked');assert.equal(status.pair.enabled,false);
+  const after=(await f.state()).state;
+  assert.deepEqual(after.devices,before.devices);
+  assert.deepEqual(after.usedEnrollmentApprovals,before.usedEnrollmentApprovals);
+  assert.equal(after.enrollmentApprovalScope,before.enrollmentApprovalScope);
+  assert.equal((await f.login(A,'replace',1,{auth_time:Math.floor(Date.now()/1000)})).status,403);
   await f.denyOp(A,'read',{pair:e.p});
 });

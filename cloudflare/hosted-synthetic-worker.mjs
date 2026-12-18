@@ -19,15 +19,17 @@ export default {
 };
 export class HostedFamilyObject {
   #ctx;#config;#clock;#identity;#engine;#store;#budget;#failed=false;
-  constructor(ctx,env,clock=()=>Date.now(),keyResolver){
+  constructor(ctx,env,clock=()=>Date.now(),keyResolver,enrollmentApproval){
     this.#ctx=ctx;this.#clock=clock;this.#config=hostedConfig(env);
     if(!this.#config)return;
-    // The optional resolver is trusted constructor-only injection for offline tests.
-    // The deployed runtime supplies only ctx and env; there is no env mock JWKS.
-    this.#identity=new GoogleIdentity({...this.#config,clock,keyResolver,currentDevice:a=>this.#engine.currentDevice(a)});
+    // Both optional adapters are trusted constructor-only injection for offline tests.
+    // The deployed runtime supplies only ctx and env; there is no env mock JWKS
+    // or independent enrollment switch. Never enable this through request JSON.
+    if(enrollmentApproval!==undefined&&typeof keyResolver!=='function')throw Error('Independent enrollment is local-test-only');
+    this.#identity=new GoogleIdentity({...this.#config,clock,keyResolver,enrollmentApproval,currentDevice:a=>this.#engine.currentDevice(a)});
     bindIdentityScope(ctx.storage,this.#config);
     this.#budget=new TrialBudget(ctx.storage);
-    this.#engine=new SyntheticDeviceEngine({accounts,clock,verifyCredential:t=>this.#identity.claims(t),
+    this.#engine=new SyntheticDeviceEngine({accounts,clock,enrollmentApproval,verifyCredential:t=>this.#identity.claims(t),
       store:()=>{this.#store=new SQLiteSnapshot(ctx.storage);return this.#store;}});
   }
   async fetch(request){
