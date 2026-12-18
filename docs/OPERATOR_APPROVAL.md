@@ -30,3 +30,7 @@ node run-operator-approval.mjs issue "$privateDir" alice
 ```
 
 No replacement, recovery, revocation-based re-enrollment or Google-only bypass is allowed. No actual signer key generated for users in this change; tests use disposable fictional identities and keys. Physical Pixel A local tests can continue. Next: local bundled independent-mode integration, old-device proof and retirement/recovery review, then private synthetic hosted activation gates; verify preview URLs, token retirement and retention before deployment. No real-location transmission or billing.
+
+## Verification
+
+Node 22.16.0: all four new core tests passed; tested source, test and both imported verifier/scope files match committed Git blobs. The exact CLI blob passed a disposable Linux pseudo-terminal test of check/init/issue, hidden passphrase, mode 0600 outputs, overwrite denial and rejection of a repository path. Initial attempt was correctly denied because the authoring container sets CI=true. Fictional test records and generated keys were removed with the temporary directory. Windows terminal and NTFS ACL behavior have not been tested, and the Node 24 full CI suite is pending (37 contracts and three existing bundled runtime tests expected). No live account or provider requests were made.

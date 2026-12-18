@@ -2,7 +2,7 @@
 
 ## Secure local operator approval
 
-- Added local-only protected administrator profile and reviewed initial enrollment permit issuance, four offline tests, and private setup guide. No hosted activation, real credentials, location data or billing.
+- Added local-only protected administrator profile and reviewed initial enrollment permit issuance, four passing local offline tests and a passing fictional Linux CLI smoke, and private setup guide. No hosted activation, real credentials, location data or billing.
 
 ## Single-Pixel-first physical acceptance
 
