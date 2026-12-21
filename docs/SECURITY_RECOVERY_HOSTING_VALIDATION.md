@@ -1,5 +1,7 @@
 # Security, recovery and cloud-hosting acceptance
 
+Update: the separate signed checkpoint authority, local guarded engine and fictional quota model are implemented in [recovery and hosting preparation](RECOVERY_AND_HOSTING_PREPARATION.md). Production independent authority and operator reconciliation remain open; the hosted candidate stays closed. Workflow actions now use pinned SHAs and duplicate preview check names have been distinguished; owner must confirm the next PR checks and configure rulesets. Historical notes about missing action pins below describe #88 at the time of review.
+
 ## Current evidence and scope
 
 PR #87 merged at c1d681b9. All six PR and four main workflows passed. Paired emulator run 50866248688 passed all ten offline storage, identity-key and provisioning phases after force-stop, including provisioning create, reopen and absent. This demonstrates fictional Android sign-in/provisioning, not independent real owner identity, real registry commitment, hosted activation or physical device acceptance.

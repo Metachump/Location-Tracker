@@ -67,6 +67,14 @@ export class SQLiteSnapshot {
       this.#storage.transactionSync(()=>this.#read());
     }catch{this.#closed=true;throw invalid();}
   }
+  /** Trusted local inspection only. No initialization or repair. */
+  readCheckpoint(){
+    this.#ready();
+    try{
+      const {sequence,checksum}=this.#storage.transactionSync(()=>this.#read());
+      return Object.freeze({scope:this.#scope,sequence,checksum});
+    }catch{this.#closed=true;throw invalid();}
+  }
   /**
    * Read-only quarantine check for a separately retained, trusted exact checkpoint.
    * Not a client route, not permission to resume; never bootstrap a missing registry.
