@@ -40,6 +40,19 @@ test('actual bundled candidate remains closed with disabled configuration',async
   assert.equal(res.status,403);
   assert.equal(res.headers.get('cache-control'),'no-store');
 });
+test('actual candidate cannot activate via bindings or direct Durable Object access',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'family-hosted-hard-closed-')),gate=random();
+  const bindings={HOSTED_SYNTHETIC_ENABLED:'1',TRIAL_ACCESS_KEY:gate,TRIAL_EXPIRES_AT:String(Date.now()+3600000),
+    GOOGLE_AUDIENCE:audience,GOOGLE_PRESENTERS:JSON.stringify([audience]),GOOGLE_SUBJECTS:JSON.stringify(subjects)};
+  const mf=new Miniflare(options('candidate',bindings,dir));
+  t.after(async()=>{await mf.dispose();rmSync(dir,{recursive:true,force:true});});
+  const request={method:'POST',headers:{'content-type':'application/json','x-family-trial-access':gate},
+    body:JSON.stringify({purpose:'enroll',generation:0,publicKey:device().encoded})};
+  assert.equal((await mf.dispatchFetch('http://localhost/identity/begin',request)).status,403);
+  const ns=await mf.getDurableObjectNamespace('TRIAL_FAMILY');
+  const direct=await ns.get(ns.idFromName('hosted-fictional-family-v1')).fetch('http://localhost/identity/begin',request);
+  assert.equal(direct.status,403);
+});
 async function fixture(t,{independent=false,retirement=false}={}){
   if(retirement)independent=true;
   let offset=0;
@@ -342,13 +355,35 @@ test('bundled retirement is private, revokes ciphertext and remains terminal aft
 });
 test('SQLite failed retirement write leaves prior snapshot intact, fails closed, and requires retry',async t=>{
   const f=await fixture(t,{retirement:true});await activeEncrypted(f);
-  const p=f.signedPermit(A,f.devices[A],'retire',1),before=(await f.state()).state;
+  const p=f.signedPermit(A,f.devices[A],'retire',1),snapshot=await f.state(),before=snapshot.state;
   await f.internal('fail-save','POST');
   assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,503);
-  assert.deepEqual((await f.state()).state,before);
+  const failed=await f.state();assert.deepEqual(failed.state,before);assert.equal(failed.commitSequence,snapshot.commitSequence);
   assert.equal((await f.post('/challenge',{request:{operation:'status',generation:1}},f.credentials[A])).status,503);
   await f.internal('restore-save','POST');await f.restart();
   const reopened=(await f.state()).state;revoked(reopened);assert.deepEqual(reopened.retirements,[]);
   assert.equal((await f.internalResponse('retire','POST',{account:A,permit:p})).status,200);
   const after=(await f.state()).state;revoked(after);assert.equal(after.retirements.length,1);
+});
+
+
+test('bundled registry rejects a valid pre-retirement row restored without its current fence',async t=>{
+  const f=await fixture(t,{retirement:true});await activeEncrypted(f);
+  const before=await f.state();
+  await f.internal('capture-old-row','POST');
+  const permit=f.signedPermit(A,f.devices[A],'retire',1);
+  assert.equal((await f.internalResponse('retire','POST',{account:A,permit})).status,200);
+  const after=await f.state();revoked(after.state);
+  assert.equal(after.state.retirements.length,1);
+  assert.ok(after.commitSequence>before.commitSequence);
+  assert.equal((await f.post('/__test/restore-old-row',{})).status,404);
+  await f.internal('restore-old-row','POST');
+  const stale=await f.state();
+  assert.deepEqual(stale.state,before.state);assert.equal(stale.commitSequence,after.commitSequence);
+  const request={operation:'status',generation:1};
+  assert.equal((await f.post('/challenge',{request},f.credentials[B])).status,503);
+  assert.equal((await f.post('/identity/begin',{purpose:'renew',generation:1,publicKey:f.devices[A].encoded})).status,503);
+  await f.restart();
+  assert.equal((await f.post('/identity/begin',{purpose:'enroll',generation:0,publicKey:f.devices[A].encoded})).status,503);
+  assert.equal((await f.post('/challenge',{request},f.credentials[B])).status,503);
 });

@@ -6,7 +6,6 @@ name: Cloudflare local backend
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   local-worker:
     runs-on: ubuntu-latest
@@ -16,26 +15,12 @@ jobs:
         working-directory: cloudflare
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Check whether reviewed lock is committed
-        id: lock
-        run: |
-          if [ -f package-lock.json ]; then
-            echo "missing=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Retrieve exact reviewed lock (temporary until committed)
-        if: steps.lock.outputs.missing == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: cloudflare-dependency-lock
-          run-id: 50159944225
-          github-token: ${{ github.token }}
-          path: cloudflare
       - name: Verify exact reviewed lock and install
         run: |
           node reviewed-lock.mjs
@@ -52,10 +37,3 @@ jobs:
         run: npm run build:hosted:local
       - name: Exercise bundled candidate in local workerd
         run: npm run test:hosted:runtime
-      - name: Preserve resolved dependency lock for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: cloudflare-dependency-lock
-          path: cloudflare/package-lock.json
-          retention-days: 7
-          if-no-files-found: error

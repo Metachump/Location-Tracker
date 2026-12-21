@@ -66,12 +66,14 @@ export class FamilyObject {
     return this.#ctx.blockConcurrencyWhile(async()=>{
       if(this.#failed)return unavailable();
       try{
+        this.#store.assertCurrent();
         if(identityRoute)return reply(200,path==='/identity/begin'?this.#identity.begin(body):this.#identity.exchange(body));
         if(!(this.#identity?this.#identity.claims(credential):claims(this.#env,credential)))return denied();
         if(path==='/execute'&&['start','capture','publish-encrypted'].includes(body.request.operation)){
           const next=this.#clock()+30000;
           const current=await this.#ctx.storage.getAlarm();
           if(current===null||current>next)await this.#ctx.storage.setAlarm(next);
+          this.#store.assertCurrent();
         }
         const result=path==='/challenge'?this.#engine.issueChallenge(credential,body.request):
           this.#engine.execute(credential,body.request,body.nonce,body.signature);
@@ -85,6 +87,7 @@ export class FamilyObject {
   async alarm(){
     if(!this.#engine||this.#failed)throw Error('Synthetic gateway unavailable');
     try{
+      this.#store.assertCurrent();
       this.#engine.sweepExpired();
       // Only re-arm while there is live state to retire. No idle write loop.
       if(this.#store.needsSweep())await this.#ctx.storage.setAlarm(this.#clock()+30000);

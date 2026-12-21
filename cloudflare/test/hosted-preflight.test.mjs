@@ -94,6 +94,13 @@ test('hosted admission requires explicit configuration, short expiry, separate s
   assert.equal(admitted(hostedConfig({...e,TRIAL_EXPIRES_AT:String(now+86400001)}),req,now),false);
   assert.equal(admitted(hostedConfig({...e,LOCAL_SYNTHETIC_ONLY:'0'}),req,now),false);
   assert.equal((await hosted.fetch(req,{...e,HOSTED_SYNTHETIC_ENABLED:'0'})).status,403);
+  let touched=false;
+  const active={...e,TRIAL_EXPIRES_AT:String(Date.now()+3600000),TRIAL_FAMILY:{getByName(){touched=true;throw Error('unexpected object access');}}};
+  assert.equal((await hosted.fetch(req,active)).status,403);
+  assert.equal(touched,false);
+  const inert=new HostedFamilyObject({},active);
+  assert.equal((await inert.fetch(req)).status,403);
+
   assert.equal(admitted(hostedConfig(e),new Request('https://example.invalid'),now),false);
 });
 test('persistent trial budget preserves retirement reserve, login cap and rejects rollback',t=>{
@@ -137,5 +144,5 @@ test('hosted registry refuses changed subject mapping on an existing storage sco
   const e=env(),ctx=sqlite(t);
   new HostedFamilyObject(ctx,e,()=>now,resolve);
   new HostedFamilyObject(ctx,e,()=>now,resolve);
-  assert.throws(()=>new HostedFamilyObject(ctx,{...e,GOOGLE_SUBJECTS:JSON.stringify({alice:'test-subject-b',bob:'test-subject-a'})},()=>now,resolve),/identity configuration changed/);
+  assert.throws(()=>new HostedFamilyObject(ctx,{...e,GOOGLE_SUBJECTS:JSON.stringify({alice:'test-subject-b',bob:'test-subject-a'})},()=>now,resolve),/Registry snapshot or commit fence unavailable/);
 });

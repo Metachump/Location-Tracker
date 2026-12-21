@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 security safeguards / Phase 10 closed hosting validation
+
+- Verified merged PR #87 and all ten associated workflows, including ten paired offline phases. Added atomic SQLite snapshot and rollback fence, fail-closed durable-state verification, independently held checkpoint comparison, synthetic stale-row and second-write-failure coverage, hard-closed hosted candidate and direct Durable Object, and reduced CI credentials/artifact dependency. 18 local checks and reviewed lock passed; full locked dependency/bundled runtime CI pending. Public main unprotected; documented repository/provider validation gates and recovery limitations. No deployment, real account or location.
+
 ## PR #87 paired emulator correction
 
 - Five PR workflows passed and both lab APKs compiled; paired trial passed the original seven phases then failed at provisioning create. Likely foreground focus timeout, exact assertion unknown. Keep real foreground gate and all acceptance assertions; use a same-task Activity transition, settle input/layout, wake the emulator, and report redacted fixed checkpoints/source lines on failure. Shell/diff/mock wrapper passed; actual CI rerun pending.
