@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 — Synthetic Android sign-in, provisioning and trusted metadata
+
+- Verified PR #86 and all ten associated workflows. Added isolated fictional sign-in Activity, owner/pin comparison, cancellable single-use attempts, separate fixture authority, atomic signed commit metadata and same-key restart renewal. Three new existing-paired-CI phases cover real UI interactions, cancellation, metadata substitution, malformed/interrupted storage and missing trust/device keys. Shell, diff, manifest and mocked adb wrapper checks passed locally; actual Android compilation/instrumentation pending. Same-app authority is a fixture only; private independent provisioning and trusted registry verification remain production gates.
+
 ## Phase 8 — Synthetic Android Keystore adapter
 
 - Verified PR #85 and all ten associated workflows. Added isolated lab key creation, pinned non-exportable P-256 reopen and signing, three offline forced-stop instrumentation phases with fictional enrollment/renewal proofs, stale-key denial and missing-key persistence. Existing paired CI extended without a new workflow. Shell syntax, diff and mocked adb wrapper passed; real Android execution/compilation pending. No real provider, deployment, consent or location changes.

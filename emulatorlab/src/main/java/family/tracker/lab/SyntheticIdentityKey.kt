@@ -57,22 +57,32 @@ internal class SyntheticIdentityKey private constructor(
             return "family.tracker.lab.identity.v1.$run.${role.name.lowercase(Locale.ROOT)}"
         }
 
+        // The fictional operator has a distinct alias namespace and is never the device key.
+        internal fun authorityAliasFor(run: String, role: IdentityPresentation.Role): String {
+            require(run.matches(Regex("[a-f0-9]{32}")))
+            return "family.tracker.lab.fixture-authority.v1.$run.${role.name.lowercase(Locale.ROOT)}"
+        }
+
         fun createForEnrollment(run: String, role: IdentityPresentation.Role): SyntheticIdentityKey =
-            guarded {
-                synchronized(lock) {
-                    val alias = aliasFor(run, role)
-                    check(!keyStore().containsAlias(alias))
-                    KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, STORE).apply {
-                        initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
-                            .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                            .setDigests(KeyProperties.DIGEST_SHA256)
-                            .build())
-                        generateKeyPair()
-                    }
-                    // Leave any partially created alias in place on failure. Never silently reset.
-                    fromEntry(alias, checkedEntry(alias))
+            create(aliasFor(run, role))
+
+        internal fun createFixtureAuthority(run: String, role: IdentityPresentation.Role): SyntheticIdentityKey =
+            create(authorityAliasFor(run, role))
+
+        private fun create(alias: String): SyntheticIdentityKey = guarded {
+            synchronized(lock) {
+                check(!keyStore().containsAlias(alias))
+                KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, STORE).apply {
+                    initialize(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+                        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                        .setDigests(KeyProperties.DIGEST_SHA256)
+                        .build())
+                    generateKeyPair()
                 }
+                // Leave any partially created alias in place on failure. Never silently reset.
+                fromEntry(alias, checkedEntry(alias))
             }
+        }
 
         fun openExisting(run: String, role: IdentityPresentation.Role, expectedFingerprint: String):
             SyntheticIdentityKey = guarded {
@@ -82,6 +92,16 @@ internal class SyntheticIdentityKey private constructor(
                     fromEntry(alias, checkedEntry(alias)).also {
                         check(it.fingerprint == expectedFingerprint)
                     }
+                }
+            }
+
+        // Trust is rooted in the independently selected local fixture authority alias,
+        // not public keys from a receipt; this is deliberately not real operator provisioning.
+        internal fun openFixtureAuthority(run: String, role: IdentityPresentation.Role): SyntheticIdentityKey =
+            guarded {
+                synchronized(lock) {
+                    val alias = authorityAliasFor(run, role)
+                    fromEntry(alias, checkedEntry(alias))
                 }
             }
 
