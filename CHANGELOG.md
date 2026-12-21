@@ -1,5 +1,9 @@
 # Changelog
 
+## PR #88 Cloudflare fault-test correction
+
+- Five PR suites passed; Cloudflare 70/71 before bundled tests. Align independent enrollment regression with redacted SQLite failure, prove injected fault, exact state/fence rollback, continuing denial after fault removal and one successful permit consumption on restart. Local real SQLite/engine signed-permit smoke, 18 existing local tests and reviewed lock passed; full CI pending. No runtime changes.
+
 ## Phase 8 security safeguards / Phase 10 closed hosting validation
 
 - Verified merged PR #87 and all ten associated workflows, including ten paired offline phases. Added atomic SQLite snapshot and rollback fence, fail-closed durable-state verification, independently held checkpoint comparison, synthetic stale-row and second-write-failure coverage, hard-closed hosted candidate and direct Durable Object, and reduced CI credentials/artifact dependency. 18 local checks and reviewed lock passed; full locked dependency/bundled runtime CI pending. Public main unprotected; documented repository/provider validation gates and recovery limitations. No deployment, real account or location.
