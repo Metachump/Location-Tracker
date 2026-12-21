@@ -1,5 +1,9 @@
 # Changelog
 
+## PR #89 paired emulator foreground correction
+
+- Paired trial passed seven storage/Keystore phases, then timed out at actual initial owner focus. Explicit disposable emulator display preparation, bounded unlocked/interactive/resumed/visible/attached/focused wait, single retry before owner UI operations, redacted fixed boolean diagnostics. Keep all authorization and paired lifecycle assertions; mocked adb and shell/diff checks passed, actual CI pending.
+
 ## Independent recovery and hosting preparation
 
 - Verified #88 merged and six PR checks passed. Implement separate signed fictional checkpoint authority, local checkpoint-gated engine, rollback/outage/acknowledgment-loss and logical retention tests; fixed two-device Free-tier modeling and SQLite retirement reserve validation. Pin action SHAs resolved in successful #88 CI and give the duplicate preview checks unique names. 36 local checks passed; full CI and owner/provider acceptance pending. No deployment or real data.

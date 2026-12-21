@@ -1,14 +1,18 @@
 package family.tracker.lab
 
-import android.app.Activity
 import android.app.Instrumentation
+import android.app.KeyguardManager
 import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import java.util.Base64
 import family.tracker.core.IdentityPresentation
@@ -21,6 +25,9 @@ private val peer = IdentityPresentation.Role.BOB
 /** Only fixed stages, exception types and source lines are reported; never exception messages or fixture data. */
 internal class ProvisioningTrialFailure(val diagnostic: String) : IllegalStateException()
 
+// Only fixed booleans; never dump window titles, view content or fixture metadata.
+private class ProvisioningFocusFailure(val flags: String) : IllegalStateException()
+
 internal fun Instrumentation.identityProvisioningTrial(run: String, phase: String) {
     var stage = "initial-guard"
     try {
@@ -32,7 +39,8 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
                 && it.lineNumber > 0
         }
         val location = source?.let { " ${it.fileName}:${it.lineNumber}" }.orEmpty()
-        throw ProvisioningTrialFailure("${failure.javaClass.simpleName} stage=$stage$location")
+        val flags = (failure as? ProvisioningFocusFailure)?.let { " ${it.flags}" }.orEmpty()
+        throw ProvisioningTrialFailure("${failure.javaClass.simpleName} stage=$stage$location$flags")
     }
 }
 
@@ -47,6 +55,8 @@ private fun Instrumentation.runProvisioningTrial(run: String, phase: String, che
     val authorityAlias = SyntheticIdentityKey.authorityAliasFor(run, peer)
     when (phase) {
         "identity-provision-create" -> {
+            checkpoint("disposable-display-ready")
+            waitProvisioningDisplay()
             checkpoint("prepare-peer")
             check(!record.exists() && !ownerRecord.exists())
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
@@ -191,28 +201,102 @@ private fun Instrumentation.provisioningOnMain(action: () -> Unit) {
     failure?.let { throw it }
 }
 
-private fun Instrumentation.exerciseProvisioningScreen(run: String, checkpoint: (String) -> Unit) {
-    fun waitFocus(activity: Activity) {
-        // Focus delivery follows resume asynchronously. Keep the real foreground gate intact.
-        repeat(200) {
-            var focused = false
-            provisioningOnMain { focused = activity.hasWindowFocus() && !activity.isFinishing }
-            if (focused) return
-            Thread.sleep(100)
-        }
-        error("Fictional identity activity not focused")
+private data class ProvisioningDisplay(
+    val interactive: Boolean, val keyguardLocked: Boolean, val deviceSecure: Boolean
+) {
+    val ready: Boolean get() = interactive && !keyguardLocked && !deviceSecure
+    fun flags() = "interactive=$interactive keyguardLocked=$keyguardLocked deviceSecure=$deviceSecure"
+}
+
+private fun Instrumentation.provisioningDisplay(): ProvisioningDisplay {
+    val power = checkNotNull(targetContext.getSystemService(PowerManager::class.java))
+    val keyguard = checkNotNull(targetContext.getSystemService(KeyguardManager::class.java))
+    return ProvisioningDisplay(power.isInteractive, keyguard.isKeyguardLocked, keyguard.isDeviceSecure)
+}
+
+private fun Instrumentation.waitProvisioningDisplay() {
+    check(SyntheticIdentityFlow.offline(targetContext))
+    val deadline = SystemClock.elapsedRealtime() + 15_000
+    var display = provisioningDisplay()
+    while (!display.ready && !display.deviceSecure && SystemClock.elapsedRealtime() < deadline) {
+        Thread.sleep(100)
+        display = provisioningDisplay()
     }
+    if (!display.ready) throw ProvisioningFocusFailure(display.flags())
+}
+
+private data class ProvisioningWindow(
+    val display: ProvisioningDisplay, val resumed: Boolean, val visible: Boolean,
+    val attached: Boolean, val focused: Boolean, val finishing: Boolean, val destroyed: Boolean
+) {
+    val ready: Boolean get() = display.ready && resumed && visible && attached && focused && !finishing && !destroyed
+    fun flags() = "${display.flags()} resumed=$resumed visible=$visible attached=$attached focused=$focused finishing=$finishing destroyed=$destroyed"
+}
+
+private fun Instrumentation.waitProvisioningFocus(activity: SyntheticIdentityActivity) {
+    val deadline = SystemClock.elapsedRealtime() + 20_000
+    do {
+        lateinit var state: ProvisioningWindow
+        provisioningOnMain {
+            val decor = activity.window.peekDecorView()
+            state = ProvisioningWindow(provisioningDisplay(),
+                activity.lifecycle.currentState == Lifecycle.State.RESUMED,
+                decor?.let { it.isShown && it.windowVisibility == View.VISIBLE } == true,
+                decor?.isAttachedToWindow == true, activity.hasWindowFocus(),
+                activity.isFinishing, activity.isDestroyed)
+        }
+        if (state.ready) return
+        if (state.display.deviceSecure || state.finishing || state.destroyed ||
+            SystemClock.elapsedRealtime() >= deadline) throw ProvisioningFocusFailure(state.flags())
+        Thread.sleep(100)
+    } while (true)
+}
+
+/** One retry before any owner control is touched, on the offline disposable emulator only. */
+private fun Instrumentation.prepareProvisioningDisplayForRetry() {
+    check(SyntheticIdentityFlow.offline(targetContext) && !provisioningDisplay().deviceSecure)
+    // Fixed commands with no user-controlled arguments or log output. Dismiss
+    // only the non-secure emulator keyguard; never disable or bypass a secure lock.
+    val commands = listOf("input keyevent KEYCODE_WAKEUP", "wm dismiss-keyguard",
+        "input keyevent KEYCODE_HOME", "cmd statusbar collapse", "wm dismiss-keyguard")
+    for (command in commands) {
+        ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(command)).use { output ->
+            val buffer = ByteArray(1024)
+            while (output.read(buffer) != -1) { /* discard shell output */ }
+        }
+    }
+    waitProvisioningDisplay()
+}
+
+private fun Instrumentation.exerciseProvisioningScreen(run: String, checkpoint: (String) -> Unit) {
 
     fun nodes(view: View): List<View> = listOf(view) +
         (if (view is ViewGroup) (0 until view.childCount).flatMap { nodes(view.getChildAt(it)) }
             else emptyList())
 
-    checkpoint("launch-owner-screen")
-    val activity = startActivitySync(Intent(targetContext, SyntheticIdentityActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as SyntheticIdentityActivity
+    // Clear only this fictional app's Activity task. This cannot delete its
+    // files/keys, and the first attempt has not prepared the owner's device.
+    fun launchOwnerScreen(): SyntheticIdentityActivity {
+        repeat(2) { attempt ->
+            checkpoint(if (attempt == 0) "launch-owner-screen" else "relaunch-owner-screen")
+            val candidate = startActivitySync(Intent(targetContext, SyntheticIdentityActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as SyntheticIdentityActivity
+            try {
+                checkpoint(if (attempt == 0) "initial-owner-focus" else "retry-owner-focus")
+                waitProvisioningFocus(candidate)
+                return candidate
+            } catch (failure: ProvisioningFocusFailure) {
+                provisioningOnMain { candidate.finish() }
+                waitForIdleSync()
+                if (attempt != 0) throw failure
+                checkpoint("retry-disposable-display")
+                prepareProvisioningDisplayForRetry()
+            }
+        }
+        error("Fictional owner screen launch failed")
+    }
+    val activity = launchOwnerScreen()
     try {
-        checkpoint("initial-owner-focus")
-        waitFocus(activity)
         lateinit var all: List<View>
         provisioningOnMain { all = nodes(activity.window.decorView) }
         fun button(text: String) = all.filterIsInstance<Button>().single { it.text.toString() == text }
@@ -278,14 +362,14 @@ private fun Instrumentation.exerciseProvisioningScreen(run: String, checkpoint: 
             provisioningOnMain {
                 activity.startActivity(Intent(activity, SyntheticIdentityActivity::class.java))
             }
-            checkNotNull(waitForMonitorWithTimeout(monitor, 15000L))
+            checkNotNull(waitForMonitorWithTimeout(monitor, 15000L)) as SyntheticIdentityActivity
         } finally {
             removeMonitor(monitor)
         }
         check(cover !== activity)
         try {
             checkpoint("cover-focus-and-pause")
-            waitFocus(cover)
+            waitProvisioningFocus(cover)
             provisioningOnMain {
                 check(!button("Return fictional sign-in response").isEnabled)
                 check(label("Paused").text.toString().endsWith("Sharing off"))
@@ -294,7 +378,7 @@ private fun Instrumentation.exerciseProvisioningScreen(run: String, checkpoint: 
             provisioningOnMain { cover.finish() }
         }
         checkpoint("restored-owner-focus")
-        waitFocus(activity)
+        waitProvisioningFocus(activity)
         provisioningOnMain {
             check(!button("Return fictional sign-in response").isEnabled)
         }
