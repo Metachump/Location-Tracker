@@ -14,7 +14,7 @@ for attempt in {1..20}; do
   [[ "$(adb -s "$serial" shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] && break
   sleep 1
 done
-for phase in enqueue retry revoke verify; do
+for phase in enqueue retry revoke verify identity-key-create identity-key-reopen identity-key-absent; do
   adb -s "$serial" shell am force-stop "$pkg"
   if adb -s "$serial" shell pidof "$pkg" >/dev/null 2>&1; then echo "::error::$pkg still running before $phase"; exit 1; fi
   out=$(adb -s "$serial" shell am instrument -w -e phase "$phase" -e run "$run" "$runner" | tr -d '\r')

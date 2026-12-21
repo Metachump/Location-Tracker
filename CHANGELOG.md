@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 — Synthetic Android Keystore adapter
+
+- Verified PR #85 and all ten associated workflows. Added isolated lab key creation, pinned non-exportable P-256 reopen and signing, three offline forced-stop instrumentation phases with fictional enrollment/renewal proofs, stale-key denial and missing-key persistence. Existing paired CI extended without a new workflow. Shell syntax, diff and mocked adb wrapper passed; real Android execution/compilation pending. No real provider, deployment, consent or location changes.
+
 ## Phase 8 — Android identity presentation contract
 
 - Verified PRs #83 and #84 and all twenty associated workflow results. Added offline client request/challenge/permit/proof helper for initial enrollment and same-key renewal, one-use cancellation and clock limits. Ten local JVM checks and fictional Java-to-Node gateway interop passed. No real identity, provider SDK, UI, transport or deployment. Actual Java 17 Gradle/Android CI pending.
