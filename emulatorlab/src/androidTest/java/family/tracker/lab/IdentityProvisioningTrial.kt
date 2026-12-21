@@ -1,5 +1,6 @@
 package family.tracker.lab
 
+import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.view.View
@@ -17,8 +18,26 @@ import java.security.KeyStore
 private val owner = IdentityPresentation.Role.ALICE
 private val peer = IdentityPresentation.Role.BOB
 
-/** Actual lab Activity and flow, offline, with disposable Android Keystore keys. */
+/** Only fixed stages, exception types and source lines are reported; never exception messages or fixture data. */
+internal class ProvisioningTrialFailure(val diagnostic: String) : IllegalStateException()
+
 internal fun Instrumentation.identityProvisioningTrial(run: String, phase: String) {
+    var stage = "initial-guard"
+    try {
+        runProvisioningTrial(run, phase) { stage = it }
+    } catch (failure: Exception) {
+        val source = failure.stackTrace.firstOrNull {
+            it.fileName in setOf("IdentityProvisioningTrial.kt", "SyntheticIdentityFlow.kt",
+                "SyntheticIdentityActivity.kt", "SyntheticIdentityKey.kt", "IdentityPresentation.java")
+                && it.lineNumber > 0
+        }
+        val location = source?.let { " ${it.fileName}:${it.lineNumber}" }.orEmpty()
+        throw ProvisioningTrialFailure("${failure.javaClass.simpleName} stage=$stage$location")
+    }
+}
+
+/** Actual lab Activity and flow, offline, with disposable Android Keystore keys. */
+private fun Instrumentation.runProvisioningTrial(run: String, phase: String, checkpoint: (String) -> Unit) {
     val context = targetContext
     check(SyntheticIdentityFlow.offline(context))
     val record = SyntheticIdentityFlow.metadataFile(context, run, peer)
@@ -28,11 +47,13 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
     val authorityAlias = SyntheticIdentityKey.authorityAliasFor(run, peer)
     when (phase) {
         "identity-provision-create" -> {
+            checkpoint("prepare-peer")
             check(!record.exists() && !ownerRecord.exists())
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
             val f = SyntheticIdentityFlow.create(context, run, peer)
             check(f.authorityFingerprint != f.deviceFingerprint)
             check(runCatching { SyntheticIdentityFlow.create(context, run, peer) }.isFailure)
+            checkpoint("deny-wrong-pins")
             check(runCatching { f.begin() }.isFailure)
             check(runCatching { f.review(owner, f.scope, f.authorityFingerprint, f.deviceFingerprint) }.isFailure)
             check(runCatching { f.review(peer, f.deviceFingerprint, f.authorityFingerprint, f.deviceFingerprint) }.isFailure)
@@ -40,6 +61,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             check(runCatching { f.review(peer, f.scope, f.authorityFingerprint, f.authorityFingerprint) }.isFailure)
             check(runCatching { f.begin() }.isFailure)
             fun approve() = f.review(peer, f.scope, f.authorityFingerprint, f.deviceFingerprint)
+            checkpoint("cancel-peer")
             approve()
             val stale = f.begin()
             check(runCatching { f.begin() }.isFailure)
@@ -47,11 +69,13 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             check(runCatching { f.complete(stale) }.isFailure)
             check(!f.isSignedIn() && !f.isEnrolled() && !record.exists())
             check(runCatching { f.begin() }.isFailure)
+            checkpoint("deny-wrong-token")
             approve()
             val rejected = f.begin()
             check(runCatching { f.complete(rejected, "ZmljdGlvbmFs.ZGVuaWVk.ZmljdGlvbmFs") }.isFailure)
             check(runCatching { f.complete(rejected) }.isFailure)
             check(!record.exists())
+            checkpoint("commit-peer")
             approve()
             val valid = f.begin()
             check(runCatching { f.complete(stale) }.isFailure)
@@ -61,17 +85,20 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             f.cancel()
             check(!f.isSignedIn() && f.isEnrolled())
             // Separate fictional role: exercise the actual button-driven foreground UI.
-            exerciseProvisioningScreen(run)
+            exerciseProvisioningScreen(run, checkpoint)
+            checkpoint("verify-owner-record")
             check(ownerRecord.isFile)
             check(SyntheticIdentityFlow.reopen(context, run, owner).isEnrolled())
         }
         "identity-provision-reopen" -> {
+            checkpoint("reopen-receipts")
             check(record.isFile && ownerRecord.isFile)
             val f = SyntheticIdentityFlow.reopen(context, run, peer)
             val other = SyntheticIdentityFlow.reopen(context, run, owner)
             check(f.scope != other.scope && f.deviceFingerprint != other.deviceFingerprint)
             check(f.authorityFingerprint != other.authorityFingerprint)
             check(f.isEnrolled() && !f.isSignedIn() && other.isEnrolled() && !other.isSignedIn())
+            checkpoint("renew-peer")
             val ticket = f.begin()
             f.complete(ticket)
             check(f.isSignedIn())
@@ -85,6 +112,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
                 check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
                 check(runCatching { f.begin() }.isFailure)
             }
+            checkpoint("deny-substituted-receipts")
             rejected(otherBytes) // different role, scope, key and authority
             // A valid signature alone must not authorize the wrong scope, role or generation.
             val signer = SyntheticIdentityKey.openFixtureAuthority(run, peer)
@@ -107,6 +135,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             })
             rejected(ByteArray(4097) { 65.toByte() })
             record.writeBytes(current)
+            checkpoint("deny-incomplete-receipt")
             val pending = File(record.path + ".new")
             check(pending.createNewFile())
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
@@ -117,6 +146,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             check(runCatching { SyntheticIdentityFlow.create(context, run, peer) }.isFailure)
             record.writeBytes(current)
             // Physical loss simulated with exact disposable aliases, never a production reset path.
+            checkpoint("deny-lost-device")
             val withoutDevice = f.begin()
             store.deleteEntry(deviceAlias)
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
@@ -127,6 +157,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
         }
         "identity-provision-absent" -> {
+            checkpoint("deny-persistent-key-loss")
             check(record.isFile && !store.containsAlias(deviceAlias) && !store.containsAlias(authorityAlias))
             check(runCatching { SyntheticIdentityFlow.reopen(context, run, peer) }.isFailure)
             check(runCatching { SyntheticIdentityFlow.create(context, run, peer) }.isFailure)
@@ -134,6 +165,7 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
             check(record.delete())
             val other = SyntheticIdentityFlow.reopen(context, run, owner)
             check(other.isEnrolled() && !other.isSignedIn())
+            checkpoint("deny-lost-authority")
             val ownerTicket = other.begin()
             store.deleteEntry(SyntheticIdentityKey.authorityAliasFor(run, owner))
             check(runCatching { other.complete(ownerTicket) }.isFailure)
@@ -146,14 +178,25 @@ internal fun Instrumentation.identityProvisioningTrial(run: String, phase: Strin
     }
 }
 
-private fun Instrumentation.exerciseProvisioningScreen(run: String) {
-    fun launch(overlay: Boolean = false) = startActivitySync(Intent(targetContext, SyntheticIdentityActivity::class.java)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or (if (overlay) Intent.FLAG_ACTIVITY_MULTIPLE_TASK else 0))) as SyntheticIdentityActivity
+/** Propagate assertions to the instrumentation thread instead of crashing the UI thread. */
+private fun Instrumentation.provisioningOnMain(action: () -> Unit) {
+    var failure: Exception? = null
+    runOnMainSync {
+        try {
+            action()
+        } catch (caught: Exception) {
+            failure = caught
+        }
+    }
+    failure?.let { throw it }
+}
 
-    fun waitFocus(activity: SyntheticIdentityActivity) {
-        repeat(100) {
+private fun Instrumentation.exerciseProvisioningScreen(run: String, checkpoint: (String) -> Unit) {
+    fun waitFocus(activity: Activity) {
+        // Focus delivery follows resume asynchronously. Keep the real foreground gate intact.
+        repeat(200) {
             var focused = false
-            runOnMainSync { focused = activity.hasWindowFocus() }
+            provisioningOnMain { focused = activity.hasWindowFocus() && !activity.isFinishing }
             if (focused) return
             Thread.sleep(100)
         }
@@ -164,11 +207,14 @@ private fun Instrumentation.exerciseProvisioningScreen(run: String) {
         (if (view is ViewGroup) (0 until view.childCount).flatMap { nodes(view.getChildAt(it)) }
             else emptyList())
 
-    val activity = launch()
+    checkpoint("launch-owner-screen")
+    val activity = startActivitySync(Intent(targetContext, SyntheticIdentityActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as SyntheticIdentityActivity
     try {
+        checkpoint("initial-owner-focus")
         waitFocus(activity)
         lateinit var all: List<View>
-        runOnMainSync { all = nodes(activity.window.decorView) }
+        provisioningOnMain { all = nodes(activity.window.decorView) }
         fun button(text: String) = all.filterIsInstance<Button>().single { it.text.toString() == text }
         fun enter(hint: String, value: String) =
             all.filterIsInstance<EditText>().single { it.hint.toString() == hint }.setText(value)
@@ -179,42 +225,82 @@ private fun Instrumentation.exerciseProvisioningScreen(run: String) {
         }
         val spins = all.filterIsInstance<Spinner>()
         check(spins.size == 2)
+
+        // Spinner selection and layout are asynchronous. Let each input update settle before clicking.
         fun review() {
-            val lines = label("Role:").text.toString().lines()
-            check(lines.size == 4 && lines[0] == "Role: ALICE")
-            spins[1].setSelection(1)
-            enter("Reviewed fictional scope", lines[1].substringAfter("Scope: "))
-            enter("Reviewed authority fingerprint", lines[2].substringAfter("Authority: "))
-            enter("Reviewed device fingerprint", lines[3].substringAfter("Device: "))
-            click("Confirm simulated owner review")
+            provisioningOnMain {
+                val lines = label("Role:").text.toString().lines()
+                check(lines.size == 4 && lines[0] == "Role: ALICE")
+                spins[1].setSelection(1, false)
+                enter("Reviewed fictional scope", lines[1].substringAfter("Scope: "))
+                enter("Reviewed authority fingerprint", lines[2].substringAfter("Authority: "))
+                enter("Reviewed device fingerprint", lines[3].substringAfter("Device: "))
+            }
+            waitForIdleSync()
+            provisioningOnMain {
+                check(spins[1].selectedItemPosition == 1)
+                click("Confirm simulated owner review")
+                check(button("Start fictional sign-in").isEnabled)
+            }
         }
-        runOnMainSync {
+        checkpoint("prepare-owner-screen")
+        provisioningOnMain {
             enter("Fictional run ID (32 hex)", run)
-            spins[0].setSelection(1)
+            spins[0].setSelection(1, false)
             check(!button("Start fictional sign-in").isEnabled)
+        }
+        waitForIdleSync()
+        provisioningOnMain {
+            check(spins[0].selectedItemPosition == 1)
             click("Prepare new fictional device")
-            review()
+            check(label("Prepared").text.toString().contains("Awaiting"))
+        }
+        checkpoint("cancel-owner-screen")
+        review()
+        provisioningOnMain {
             click("Start fictional sign-in")
+            check(button("Return fictional sign-in response").isEnabled)
             click("Cancel / sign out")
             check(!button("Return fictional sign-in response").isEnabled)
-            review()
-            click("Start fictional sign-in")
         }
-        // Background the first screen through an actual Activity transition.
-        val overlay = launch(overlay = true)
+        checkpoint("start-background-attempt")
+        review()
+        provisioningOnMain {
+            click("Start fictional sign-in")
+            check(button("Return fictional sign-in response").isEnabled)
+        }
+
+        // Launch a second Activity from the first Activity, in its existing task (not a
+        // detached MULTIPLE_TASK). Finishing it returns to the same original instance.
+        checkpoint("launch-same-task-cover")
+        val monitor = addMonitor(SyntheticIdentityActivity::class.java.name, null, false)
+        val cover = try {
+            provisioningOnMain {
+                activity.startActivity(Intent(activity, SyntheticIdentityActivity::class.java))
+            }
+            checkNotNull(waitForMonitorWithTimeout(monitor, 15000L))
+        } finally {
+            removeMonitor(monitor)
+        }
+        check(cover !== activity)
         try {
-            waitFocus(overlay)
-            runOnMainSync {
+            checkpoint("cover-focus-and-pause")
+            waitFocus(cover)
+            provisioningOnMain {
                 check(!button("Return fictional sign-in response").isEnabled)
                 check(label("Paused").text.toString().endsWith("Sharing off"))
             }
         } finally {
-            runOnMainSync { overlay.finish() }
+            provisioningOnMain { cover.finish() }
         }
+        checkpoint("restored-owner-focus")
         waitFocus(activity)
-        runOnMainSync {
+        provisioningOnMain {
             check(!button("Return fictional sign-in response").isEnabled)
-            review()
+        }
+        checkpoint("complete-owner-screen")
+        review()
+        provisioningOnMain {
             click("Start fictional sign-in")
             click("Return fictional sign-in response")
             check(label("Synthetic identity accepted").text.toString().endsWith("Sharing off"))
@@ -222,7 +308,7 @@ private fun Instrumentation.exerciseProvisioningScreen(run: String) {
             check(label("Signed out").text.toString().endsWith("Sharing off"))
         }
     } finally {
-        runOnMainSync { activity.finish() }
+        provisioningOnMain { activity.finish() }
         waitForIdleSync()
     }
 }

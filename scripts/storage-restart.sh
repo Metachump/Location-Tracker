@@ -17,6 +17,12 @@ done
 for phase in enqueue retry revoke verify identity-key-create identity-key-reopen identity-key-absent identity-provision-create identity-provision-reopen identity-provision-absent; do
   adb -s "$serial" shell am force-stop "$pkg"
   if adb -s "$serial" shell pidof "$pkg" >/dev/null 2>&1; then echo "::error::$pkg still running before $phase"; exit 1; fi
+  # The foreground screen trial needs the disposable emulator display awake.
+  # Match the paired workflow's swipe-to-unlock key event; do not change lock settings.
+  if [[ "$phase" == identity-provision-create && "$serial" == emulator-* ]]; then
+    adb -s "$serial" shell input keyevent KEYCODE_WAKEUP
+    adb -s "$serial" shell input keyevent 82
+  fi
   out=$(adb -s "$serial" shell am instrument -w -e phase "$phase" -e run "$run" "$runner" | tr -d '\r')
   grep -Fq "storage_result=PASS $phase" <<< "$out" || { echo "::error::storage phase $phase failed"; grep -F storage_result <<< "$out" || true; exit 1; }
   echo "storage phase $phase: PASS after forced stop"
