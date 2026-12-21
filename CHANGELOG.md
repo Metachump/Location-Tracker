@@ -1,5 +1,9 @@
 # Changelog
 
+## Independent recovery and hosting preparation
+
+- Verified #88 merged and six PR checks passed. Implement separate signed fictional checkpoint authority, local checkpoint-gated engine, rollback/outage/acknowledgment-loss and logical retention tests; fixed two-device Free-tier modeling and SQLite retirement reserve validation. Pin action SHAs resolved in successful #88 CI and give the duplicate preview checks unique names. 36 local checks passed; full CI and owner/provider acceptance pending. No deployment or real data.
+
 ## PR #88 Cloudflare fault-test correction
 
 - Five PR suites passed; Cloudflare 70/71 before bundled tests. Align independent enrollment regression with redacted SQLite failure, prove injected fault, exact state/fence rollback, continuing denial after fault removal and one successful permit consumption on restart. Local real SQLite/engine signed-permit smoke, 18 existing local tests and reviewed lock passed; full CI pending. No runtime changes.

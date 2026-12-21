@@ -1,5 +1,7 @@
 # 8C.11D.2C.2B — Reviewed lock and closed deployment preparation
 
+See [independent recovery and hosting preparation](RECOVERY_AND_HOSTING_PREPARATION.md) for the local no-network quota report, pinned CI actions and owner/provider validation checklist; this is not permission to deploy.
+
 Current update: the committed reviewed lock is mandatory in every workflow; temporary cross-run retrieval and duplicate lock uploads have been removed. The new hosted candidate and direct Durable Object deny requests regardless of runtime bindings; only separate local fictional fixtures can operate. No deployment is authorized and the previously uploaded disabled version is unchanged. See [security and hosting acceptance](SECURITY_RECOVERY_HOSTING_VALIDATION.md) for outstanding checkpoint, quota, repository and provider gates. Historical preparation notes below describe the earlier temporary lock process, which is superseded.
 
 Update: successful closed deployment run 50173972554 verified; lock committed through PR #73. See [Google identity feasibility](GOOGLE_IDENTITY_FEASIBILITY.md) for post-deployment verification and next gates.
