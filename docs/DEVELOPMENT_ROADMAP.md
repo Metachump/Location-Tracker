@@ -11,7 +11,7 @@ Use sequential major phases and descriptive PR titles. Historical nested identif
 | 5 | Geofence and location history prototypes | Fictional interfaces and policy implemented; no persistent real history or OS geofences |
 | 6 | Secure backend and encrypted communication | Synthetic gateway and encrypted relay implemented; no live data |
 | 7 | Identity, device authorization and retirement contracts | Implemented through PR #80, six PR and four post-merge checks passed |
-| 8 | Backend integration and security | Current: replacement/retirement bundled workerd and SQLite tests; then operator approval tooling, Android provisioning, rollback/recovery review |
+| 8 | Backend integration and security | Current: bundled replacement/retirement integration merged; scoped local operator approval tooling implemented, PR CI pending; next Android provisioning, trusted metadata/owner review and rollback/recovery review |
 | 9 | Physical device testing and battery optimization | Parallel: Pixel A first; independent permission, Stop, cadence, reboot and matched seven-day battery evidence |
 | 10 | Cloud hosting and security validation | Upcoming: public-repo review, free-tier configuration, access and quota gates, explicit deployment approval and hosted fictional test |
 | 11 | Connected Android application | Upcoming: identity, enrollment, keys, encrypted communication and revocation-first reconnect; synthetic APK |
@@ -23,7 +23,7 @@ Use sequential major phases and descriptive PR titles. Historical nested identif
 
 Phase 8 and 9 can proceed in parallel. A's independent test results do not establish B's hardware performance. B completes essential installation, permission, consent, Stop and own-key checks, then both phones perform genuinely paired tests. See [physical checks](PIXEL_FIELD_CHECK.md) and [local trial](PIXEL_LOCAL_TRIAL.md). Preserve all six PR suites.
 
-Phase 8 next increments: bundled runtime integration (proposed PR #81), operator approval tooling, Android identity and device provisioning design, security/recovery validation. PR numbers after #81 are not reservations. Historical Phase 8C documents, including [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md), [replacement](DEVICE_REPLACEMENT.md) and [retirement](EMERGENCY_RETIREMENT.md), retain technical detail. See [runtime integration](DEVICE_RUNTIME_INTEGRATION.md).
+Phase 8: bundled runtime integration merged in PR #81. Scoped operator issuance implemented locally after PR #82; PR CI required. Next increments: Android identity and device provisioning design, trusted registry metadata and private owner-review/delivery design, security/recovery validation. PR numbers are not reservations. Historical Phase 8C documents, including [connected-alpha architecture](CONNECTED_ALPHA_ARCHITECTURE.md), [replacement](DEVICE_REPLACEMENT.md) and [retirement](EMERGENCY_RETIREMENT.md), retain technical detail. See [runtime integration](DEVICE_RUNTIME_INTEGRATION.md).
 
 Phase 10 must verify secret scanning/push protection, dependency alerts, outside-contributor workflow approval, least-privilege permissions, action pinning, history/artifact audit and temporary deployment credential cleanup. Public source and fictional CI accepted 2026-12-18; private provisioning and operation mandatory. Settings and cleanup not yet verified. No provider deployment, paid billing or real location transmission without explicit authorization. A previously uploaded disabled Worker version does not establish hosted activation.
 

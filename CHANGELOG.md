@@ -1,8 +1,12 @@
 # Changelog
 
+## Phase 8 — Scoped local operator approvals
+
+- Verified PR #82 and all ten associated workflows. Added explicitly fresh scoped encrypted operator profiles, independent review and local permit issuance for replacement and terminal retirement. Legacy enrollment default unchanged; no repinning, real inputs or hosted route. 24 focused tests and fictional Linux interactive CLI smoke passed locally; full CI, Windows and physical acceptance pending.
+
 ## Pixel Trial diagnostics
 
-- Add Collect test logs for explicit coordinate-free summaries in Downloads. Preserve screenshot protection and Stop. Static checks passed, CI and Pixel A verification pending.
+- Add Collect test logs for explicit coordinate-free summaries in Downloads. Preserve screenshot protection and Stop. Static checks and all ten associated #82 workflows passed; Pixel A verification pending.
 
 
 ## Phase 8 — Device runtime integration

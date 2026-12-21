@@ -1,8 +1,12 @@
 # Project status — 2026-12-21
 
+## Phase 8 — Scoped local operator approvals
+
+PR #82 verified merged at 0b21bd2f; all six PR and four main workflows passed. Pixel A export/Stop acceptance remains open. Added fresh explicitly scoped operator profiles for replacement-only or replacement-plus-retirement, signed pins, independent role/action/scope/current generation/key review, scoped initial issuance, existing verifier-compatible short-lived permits and local CLI commands. No repin, auto-recovery or deployment. Node 24.24.0: 24 focused tests passed, including four new operator tests and actual lifecycle/gateway replay and restart checks. Fictional Linux PTY smoke passed local check/init/three issuance actions, private files, hidden passphrase, overwrite, wrong generation/key and CI/repository denial. Local direct GitHub clone unavailable (certificate chain error); tested exact fetched source files, full JOSE/workerd and Android suites await the six PR CI checks. Windows and real provisioning untested. No live registry initialization or real inputs. Next: Android identity presenter and provisioning design, private trusted registry metadata review/delivery, then rollback/retention/outage and hosted security gates. See [operator approval](docs/OPERATOR_APPROVAL.md).
+
 ## Pixel Trial diagnostics
 
-PR #81 merged at 7aa59974 with six PR and four main workflows green. Added manual Downloads snapshots during active Pixel Trial runs. Static field and screenshot guard checks passed. Gradle unavailable locally, two new core tests and Android checks pending CI. Next verify waiting and active snapshots, repeated saves and Stop on Pixel A before returning to operator tooling. No physical acceptance or deployment.
+PR #81 merged at 7aa59974 with six PR and four main workflows green. Added manual Downloads snapshots during active Pixel Trial runs. Static field and screenshot guard checks passed; all six #82 PR and four main push checks subsequently passed. Verify waiting and active snapshots, repeated saves and Stop on Pixel A in parallel with operator tooling. No physical acceptance or deployment.
 
 ## Phase 8 — Device runtime integration
 
