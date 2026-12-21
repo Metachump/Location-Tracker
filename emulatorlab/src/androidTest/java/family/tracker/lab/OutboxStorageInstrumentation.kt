@@ -59,6 +59,11 @@ class OutboxStorageInstrumentation : Instrumentation() {
             val run = args.getString("run").orEmpty()
             require(run.matches(Regex("[a-f0-9]{32}")))
             check(Settings.Global.getInt(targetContext.contentResolver, Settings.Global.AIRPLANE_MODE_ON) == 1)
+            if (phase in setOf("identity-key-create", "identity-key-reopen", "identity-key-absent")) {
+                identityKeyTrial(targetContext, run, phase)
+                finish(Activity.RESULT_OK, Bundle().apply { putString("storage_result", "PASS $phase") })
+                return
+            }
             val work = File(targetContext.cacheDir, "outbox-test-$run")
             val fixture = File(work, "fixture")
             val box = SyntheticOutbox(File(work, "outbox").toPath())
