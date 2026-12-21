@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 8 — Android identity presentation contract
+
+- Verified PRs #83 and #84 and all twenty associated workflow results. Added offline client request/challenge/permit/proof helper for initial enrollment and same-key renewal, one-use cancellation and clock limits. Ten local JVM checks and fictional Java-to-Node gateway interop passed. No real identity, provider SDK, UI, transport or deployment. Actual Java 17 Gradle/Android CI pending.
+
 ## Phase 8 — Scoped local operator approvals
 
 - Verified PR #82 and all ten associated workflows. Added explicitly fresh scoped encrypted operator profiles, independent review and local permit issuance for replacement and terminal retirement. Legacy enrollment default unchanged; no repinning, real inputs or hosted route. 24 focused tests and fictional Linux interactive CLI smoke passed locally; full CI, Windows and physical acceptance pending.
