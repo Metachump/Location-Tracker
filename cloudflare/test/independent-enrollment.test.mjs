@@ -20,14 +20,14 @@ const device=()=>{const k=generateKeyPairSync('ec',{namedCurve:'prime256v1'}),de
 const denied=e=>e.code==='DENIED';
 const request=d=>({operation:'enroll',generation:0,publicKey:d.encoded});
 function fixture(t){
-  let now=1700000000000,identity,engine,failSave=false;
+  let now=1700000000000,identity,engine,failSave=false,precommitFaults=0;
   const db=new DatabaseSync(':memory:');t.after(()=>db.close());
   const storage={sql:{exec(sql,...args){
     const statement=db.prepare(sql);
     if(/^SELECT\b/i.test(sql))return {toArray:()=>statement.all(...args)};
     statement.run(...args);return {toArray:()=>[]};
   }},transactionSync(fn){
-    db.exec('BEGIN');try{const result=fn();if(failSave)throw Error('Injected precommit failure');db.exec('COMMIT');return result;}
+    db.exec('BEGIN');try{const result=fn();if(failSave){precommitFaults++;throw Error('Injected precommit failure');}db.exec('COMMIT');return result;}
     catch(e){db.exec('ROLLBACK');throw e;}
   }};
   const admin=device(),mode=independentEnrollment({identityScope:identityScopeDigest(settings),adminPublicKey:admin.encoded});
@@ -56,7 +56,9 @@ function fixture(t){
     return engine.execute(g,r,c.nonce,sign('sha256',Buffer.from(c.message,'base64url'),d.privateKey).toString('base64url'));
   }
   return {admin,mode,options,storage,permit,exchange,execute,now:clock,advance:ms=>now+=ms,
-    engine:()=>engine,identity:()=>identity,failSave:v=>failSave=v,
+    engine:()=>engine,identity:()=>identity,failSave:v=>failSave=v,precommitFaults:()=>precommitFaults,
+    snapshotRows:()=>({state:db.prepare('SELECT * FROM family_state WHERE id=1').get(),
+      fence:db.prepare('SELECT * FROM family_state_fence WHERE id=1').get()}),
     reboot(){identity.close();engine.close();boot();},state:()=>new SQLiteSnapshot(storage).load({})};
 }
 
@@ -126,16 +128,27 @@ test('competing challenges and duplicated permit identifier cannot register mult
 
 test('precommit fault rolls back both registration and consumption; in-memory engine fails closed',async t=>{
   const f=fixture(t),a=device(),p=f.permit(a),g=(await f.exchange(a,{approval:p})).credential;
-  const c=f.engine().issueChallenge(g,request(a));
+  const c=f.engine().issueChallenge(g,request(a)),before=f.snapshotRows();
   f.failSave(true);
-  assert.throws(()=>f.execute(g,a,request(a),c),/precommit failure/);
+  // The adapter deliberately redacts the underlying SQL/transaction exception.
+  assert.throws(()=>f.execute(g,a,request(a),c),{message:'Registry snapshot or commit fence unavailable'});
+  assert.equal(f.precommitFaults(),1);
+  assert.deepEqual(f.snapshotRows(),before); // state and fence roll back together
+  assert.throws(()=>f.engine().issueChallenge(g,request(a)),denied);
+  // Disable the fixture fault before opening a fresh read transaction; the
+  // failed engine must remain closed even after storage is healthy again.
+  f.failSave(false);
   assert.equal(f.state().devices.length,0);
   assert.equal(f.state().usedEnrollmentApprovals.length,0);
   assert.throws(()=>f.engine().issueChallenge(g,request(a)),denied);
-  f.failSave(false);f.reboot();
+  f.reboot();
   const retry=(await f.exchange(a,{approval:p})).credential;
   assert.equal(f.execute(retry,a,request(a)).generation,1);
   assert.equal(f.state().usedEnrollmentApprovals.length,1);
+  assert.equal(f.state().devices.length,1);
+  const after=f.snapshotRows();
+  assert.equal(after.fence.sequence,before.fence.sequence+1);
+  assert.equal(after.state.checksum,after.fence.checksum);
 });
 
 test('independent mode pins identity and admin key; missing or changed configuration cannot reopen registry',t=>{

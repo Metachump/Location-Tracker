@@ -1,15 +1,19 @@
 import {readFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
-import hosted from './hosted-synthetic-worker.mjs';
+import hosted,{HostedFamilyObject} from './hosted-synthetic-worker.mjs';
+import {verifyClosedConfig} from './closed-deployment-guard.mjs';
 const config=JSON.parse(readFileSync(new URL('./wrangler.hosted.example.json',import.meta.url),'utf8'));
-assert.equal(config.name,'family-tracker-synthetic-trial');
-assert.equal(config.main,'hosted-synthetic-worker.mjs');
-assert.equal(config.workers_dev,false);
-assert.equal(config.preview_urls,false);
-assert.deepEqual(config.observability,{enabled:false});
-assert.ok(!('routes'in config)&&!('route'in config)&&!('account_id'in config)&&!('env'in config)&&!('triggers'in config)&&!('previews'in config));
-assert.deepEqual(config.vars,{HOSTED_SYNTHETIC_ENABLED:'0'});
-assert.deepEqual(config.durable_objects.bindings,[{name:'TRIAL_FAMILY',class_name:'HostedFamilyObject'}]);
-assert.deepEqual(config.migrations,[{tag:'v1',new_sqlite_classes:['HostedFamilyObject']}]);
-assert.equal((await hosted.fetch(new Request('https://example.invalid/challenge',{method:'POST'}),config.vars)).status,403);
-console.log('hosted_preflight=PASS disabled example, no public routes, no credentials');
+verifyClosedConfig(config);
+const secret=randomBytes(32).toString('base64url');
+let accessed=false;
+const activeLooking={HOSTED_SYNTHETIC_ENABLED:'1',TRIAL_ACCESS_KEY:secret,TRIAL_EXPIRES_AT:String(Date.now()+60000),
+  GOOGLE_AUDIENCE:'fictional.apps.googleusercontent.com',GOOGLE_PRESENTERS:'["fictional.apps.googleusercontent.com"]',
+  GOOGLE_SUBJECTS:'{"alice":"fictional-alice","bob":"fictional-bob"}',
+  TRIAL_FAMILY:{getByName(){accessed=true;throw Error('Closed candidate attempted object access');}}};
+const req=new Request('https://example.invalid/identity/begin',{method:'POST',headers:{'x-family-trial-access':secret}});
+assert.equal((await hosted.fetch(req,config.vars)).status,403);
+assert.equal((await hosted.fetch(req,activeLooking)).status,403);
+assert.equal(accessed,false);
+assert.equal((await new HostedFamilyObject({},activeLooking).fetch(req)).status,403);
+console.log('hosted_preflight=PASS exact disabled config, hard-closed even with active-looking bindings, no credentials');
