@@ -66,6 +66,7 @@ fun main() {
             tabs.drop(1).forEach { check(it.back(false) == FamilyPage.MAP) }
         }
     }
+    IdentityPresentationChecks.run { name, check -> test(name) { check.run() } }
     localTrialChecks(::test)
     localSessionChecks(::test)
     phase3Checks(::test)
