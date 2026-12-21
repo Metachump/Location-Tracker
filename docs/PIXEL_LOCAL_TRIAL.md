@@ -24,6 +24,12 @@ This non-debuggable test APK uses the workflow runner's temporary debug signing 
 - Confirm access alone starts nothing. Choose Balanced, read the consent text, check the box and tap **Start local tracking**. Verify the ongoing notification offers Stop. If it is missing, stop in the app.
 - Try Stop from the notification. Reopen the trial and check that tracking is stopped, the fix is cleared and counters are zero. A new session requires fresh consent. Repeat using **Pause / stop and clear** in the app. Confirm reopening does not restart collection.
 
+## Save a test snapshot on Pixel A
+
+Screenshots are blocked by design. During a run, scroll just below **Pause / stop and clear** and tap **Collect test logs**. Wait for the saved message. In Files → Downloads, open the newest Pixel-Trial text file. Android may add a number to repeated saves. Check once while waiting for a fix and again after walking when safely stationary. Compare the elapsed seconds and counters. A waiting fix with zero accepted samples is useful evidence. A save failure can be retried while running.
+
+Stop still clears the live session. Verify both files remain readable after Stop and reopening, counters reset and the button disappears. No earlier cleared runs can be recovered. Downloads is shared storage and files can survive uninstall. Keep reports private, review before sharing and delete after use. Never post phone results to public GitHub.
+
 ## Compare two independent runs on Pixel A first
 
 On the available Pixel, unplug before starting. Repeat with the same phone; no second phone needed for this initial test. Keep brightness and usage comparable. In a safe outdoor location wait for the first accepted fused fix. Record time to first acceptance and estimated accuracy. This demonstrates a fresh fused fix, not satellite-only positioning. If no fix arrives within two minutes, note it and review Location, precise access and Google Play services. Do not send coordinates or raw device logs.
@@ -43,7 +49,7 @@ Try ten minutes stationary with the screen off, then five minutes walking. Check
 | Observed whole-phone charge change, µAh | | |
 | Cleared on stop and stayed stopped on reopen | | |
 
-Charge readings cover the entire phone. Zero can mean a coarse counter. Missing or increasing counter values do not establish zero use. Discard a run if the phone was connected to power, even briefly. Use a same-duration idle baseline for context. The trial does not save measurements or reconstruct a route. Preferences can remain on the phone.
+Charge readings cover the entire phone. Zero can mean a coarse counter. Missing or increasing counter values do not establish zero use. Discard a run if the phone was connected to power, even briefly. Use a same-duration idle baseline for context. Only explicitly saved summaries persist. They contain no route. Preferences can remain on the phone.
 
 ## Finish
 

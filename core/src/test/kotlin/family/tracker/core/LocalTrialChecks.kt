@@ -27,4 +27,17 @@ fun localTrialChecks(test: (String, () -> Unit) -> Unit) {
         val next = LocalTrialStats(10000, 72, 3900000, false)
         check(next.firstFixMs == null && next.usedMicroAh == null)
     }
+    test("trial log supports waiting and excludes internal readings") {
+        val log = start.testLog(3200, null, 0, 2, 0, Mode.ACQUIRING, null, false, false, null, null)
+        check("First accepted fix ms: waiting" in log && "Rejected: 2" in log)
+        check("1000" !in log && "4000000" !in log && "3200" !in log && "null" !in log)
+        check(log.trimEnd().lines().size == 17)
+    }
+    test("trial log uses relative fix age and separates local reports from samples") {
+        val log = start.observe(4400, 3999000, false, true).testLog(
+            9400, 79, 3, 1, 2, Mode.WALKING, Cadence(5, 10, Accuracy.HIGH), true, true, 6.5, 4400)
+        check("Elapsed seconds: 8" in log && "Fix age seconds: 5" in log)
+        check("Accepted: 3" in log && "Local reports: 2" in log && "4400" !in log)
+        check("Whole-phone charge used uAh: 1000" in log)
+    }
 }

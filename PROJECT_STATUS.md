@@ -1,4 +1,8 @@
-# Project status — 2026-12-18
+# Project status — 2026-12-21
+
+## Pixel Trial diagnostics
+
+PR #81 merged at 7aa59974 with six PR and four main workflows green. Added manual Downloads snapshots during active Pixel Trial runs. Static field and screenshot guard checks passed. Gradle unavailable locally, two new core tests and Android checks pending CI. Next verify waiting and active snapshots, repeated saves and Stop on Pixel A before returning to operator tooling. No physical acceptance or deployment.
 
 ## Phase 8 — Device runtime integration
 

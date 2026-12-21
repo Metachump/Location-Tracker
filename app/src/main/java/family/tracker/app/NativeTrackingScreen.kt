@@ -205,7 +205,7 @@ internal fun NativeTrackingScreen() {
                 stats.usedMicroAh == null -> "Charge counter unavailable or inconsistent"
                 else -> "Whole-phone charge used: ${stats.usedMicroAh} µAh"
             })
-            Text("Note the readings before stopping. Stop clears these measurements.", style = MaterialTheme.typography.bodySmall)
+            if (BuildConfig.BUILD_TYPE == "pixelTrial" && status.running) TrialLogButton(status, stats)
         }
         Text("Tracking diagnostics", style = MaterialTheme.typography.titleLarge)
         Text("Detected activity: ${status.activity}")
