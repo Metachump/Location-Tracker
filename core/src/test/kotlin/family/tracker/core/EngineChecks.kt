@@ -67,6 +67,7 @@ fun main() {
         }
     }
     IdentityPresentationChecks.run { name, check -> test(name) { check.run() } }
+    ConnectedIdentityChecks.run { name, check -> test(name) { check.run() } }
     localTrialChecks(::test)
     localSessionChecks(::test)
     phase3Checks(::test)

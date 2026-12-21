@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 11 — Connected identity and gateway session foundation
+
+- Verified #89 merged and all ten associated workflows green. Added one-attempt Java client coordination, cancellation/time/binding checks, ephemeral grant, signed initial enrollment or no-pair renewal status, unverified commit state and sharing always off. Twelve new JVM checks, ten existing identity checks and actual fictional loopback Node/Java enrollment/restart renewal/replay denial passed locally; Java 17 and full CI pending. No app permission, provider, deployment or real data changes.
+
 ## PR #89 paired emulator foreground correction
 
 - Paired trial passed seven storage/Keystore phases, then timed out at actual initial owner focus. Explicit disposable emulator display preparation, bounded unlocked/interactive/resumed/visible/attached/focused wait, single retry before owner UI operations, redacted fixed boolean diagnostics. Keep all authorization and paired lifecycle assertions; mocked adb and shell/diff checks passed, actual CI pending.

@@ -21,6 +21,13 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Exercise Java client against fictional loopback identity and registry
+        run: node ../scripts/connected-identity-contract.mjs
+
       - name: Verify exact reviewed lock and install
         run: |
           node reviewed-lock.mjs
