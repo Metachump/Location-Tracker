@@ -69,3 +69,8 @@ Node 24.24.0: 24 local focused tests passed (8 operator, 6 replacement, 8 retire
 ## Historical initial-only verification
 
 Node 22.16.0: all four new core tests passed; tested source, test and both imported verifier/scope files match committed Git blobs. The exact CLI blob passed a disposable Linux pseudo-terminal test of check/init/issue, hidden passphrase, mode 0600 outputs, overwrite denial and rejection of a repository path. Initial attempt was correctly denied because the authoring container sets CI=true. Fictional test records and generated keys were removed with the temporary directory. Windows terminal and NTFS ACL behavior have not been tested, and the Node 24 full CI suite is pending (37 contracts and three existing bundled runtime tests expected). No live account or provider requests were made.
+
+
+## Android owner review rehearsal
+
+The [offline synthetic sign-in and provisioning screen](ANDROID_SIGN_IN_PROVISIONING.md) rehearses a separate operator/owner comparison and receipt validation using disposable keys in the emulator app. Its co-located fictional authority is not the real operator profile or an independent owner authentication channel. Never export or install the actual administrator private key on Android. Follow the proposed private handoff and trusted registry acceptance gates in that document before real issuance.

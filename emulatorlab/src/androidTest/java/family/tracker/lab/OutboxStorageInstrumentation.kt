@@ -64,6 +64,11 @@ class OutboxStorageInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, Bundle().apply { putString("storage_result", "PASS $phase") })
                 return
             }
+            if (phase in setOf("identity-provision-create", "identity-provision-reopen", "identity-provision-absent")) {
+                identityProvisioningTrial(run, phase)
+                finish(Activity.RESULT_OK, Bundle().apply { putString("storage_result", "PASS $phase") })
+                return
+            }
             val work = File(targetContext.cacheDir, "outbox-test-$run")
             val fixture = File(work, "fixture")
             val box = SyntheticOutbox(File(work, "outbox").toPath())
@@ -119,7 +124,9 @@ class OutboxStorageInstrumentation : Instrumentation() {
             finish(Activity.RESULT_OK, Bundle().apply { putString("storage_result", "PASS $phase") })
         } catch (failure: Exception) {
             finish(Activity.RESULT_CANCELED, Bundle().apply {
-                putString("storage_result", "FAIL $phase (${failure.javaClass.simpleName})")
+                val detail = if (failure is ProvisioningTrialFailure) failure.diagnostic
+                    else failure.javaClass.simpleName
+                putString("storage_result", "FAIL $phase ($detail)")
             })
         }
     }

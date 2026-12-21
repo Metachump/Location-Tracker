@@ -42,3 +42,8 @@ PR #85 merged at 5b37a050; all six PR and four post-merge workflows passed. This
 - Local verification: shell syntax and diff checks passed; mocked adb wrapper verified seven-phase ordering, force-stop calls, injected failure and airplane-mode cleanup. The mock is not an Android test. SDK/Kotlin compiler/Gradle/adb unavailable locally; compilation and real Keystore phases await the existing GitHub Actions workflows. No hardware-backed/StrongBox/user-authentication claim: those policies and behavior on physical Pixels need separate review. No real provisioning, Google identity, network submission, location permissions, sharing or deployment.
 
 Next: isolated synthetic foreground presenter and serialized cancellation/attempt coordinator; trusted private pin/metadata delivery and owner review, then separately gated recovery/security and hosted readiness. Keep actual account and location data out of all CI.
+
+
+## Follow-on: synthetic foreground sign-in and provisioning
+
+PR #86 merged at 657db111; all six PR and four post-merge workflows passed. See [synthetic sign-in, owner review and signed metadata](ANDROID_SIGN_IN_PROVISIONING.md) for the lab Activity, one-use attempt lifecycle, scoped fictional authority and device keys, restart-safe signed public metadata, additional offline tests and independent private provisioning design. This is not provider sign-in or real owner verification.
